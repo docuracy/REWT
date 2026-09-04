@@ -76,4 +76,4 @@ more usefully, [what goes wrong](background).
 
 ---
 
-*Stephen Gadd, [Docuracy Ltd](https://docuracy.co.uk).*
+*Stephen Gadd — [University of Cambridge](https://www.cam.ac.uk/); [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Docuracy Ltd](https://docuracy.co.uk).*
