@@ -212,4 +212,4 @@ it requires; [Evidence](https://docuracy.github.io/REWT/evidence) sets out the r
 
 ## Contact
 
-Stephen Gadd — [University of Cambridge](https://www.cam.ac.uk/); [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Docuracy Ltd](https://docuracy.co.uk).
+Stephen Gadd — [University of Cambridge](https://www.cam.ac.uk/); [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Institute of Historical Research, University of London](https://www.history.ac.uk/people/stephen-gadd); [Docuracy Ltd](https://docuracy.co.uk).
