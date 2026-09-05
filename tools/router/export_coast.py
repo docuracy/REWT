@@ -95,7 +95,7 @@ def main(cfg: dict = CONFIG) -> None:
     lat, lon, depth = g["lat"], g["lon"], g["depth_m"]
     stamp = json.loads(Path(cfg["summary"]).read_text()).get("generation") or generation()
 
-    mask, crs = land_polygons(cfg["masks"])
+    mask, crs = land_polygons(cfg["masks"])[:2]
     tree = STRtree(mask + os_coastline(crs))
     fwd = Transformer.from_crs(4326, crs, always_xy=True)
     X, Y = fwd.transform(lon, lat)

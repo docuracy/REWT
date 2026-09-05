@@ -6,12 +6,29 @@ better has been found, and the foreshore-network metadata did not help. So: for 
 can it be joined by a straight line that does not cross land to
 
   1  a SEA NETWORK node        the open-water mesh, res 7, 1 km offshore
-  2  a WATER SKELETON node     a medial-axis vertex, 58 m spacing
-  3  a WATER SKELETON edge     the nearest point ON a chain, not just a vertex
+  2  a WATER SKELETON node     a chain END: a medial-axis terminus or junction
+  3  a WATER SKELETON edge     the foot of the perpendicular ON a chain, between its ends
 
-taking the first that works. The land test is the exact Shapely one over both coastlines,
-with the first 250 m ignored — a seed sits at the high water mark and EMODnet at 232 m calls
-that land, so an untrimmed test refuses every line before it has gone anywhere.
+taking the first that works.
+
+TIER 2 WAS NOT A TIER. It offered EVERY SHAPE POINT of every chain, so "skeleton node"
+meant any of 3.9 M vertices spaced 58 m apart — the polyline's geometry, not the graph's
+nodes. Stephen caught it on os:node/CEE5E0B3-7559-4549-8C24-CAAEB07C1565, whose target is
+vertex 51 of an 80-vertex chain; 752 of the 882 tier-2 hits were mid-chain like that, only
+130 on a real end. It also explains why tier 3 scored a clean zero and I let that pass: at
+58 m spacing a vertex is always nearer than the foot of a perpendicular, so tier 2 consumed
+every case tier 3 existed for. The tiers were one tier with two labels. A node here is now
+a chain END — a terminus or a junction, which is what the medial axis's graph actually has.
+
+THE LAND TEST TRIM, AND WHY IT WAS THE WRONG FIX. A seed sits at the high water mark, so an
+untrimmed line starts on the coast and is refused before it goes anywhere; the answer was to
+ignore the first 250 m, sized to one 232 m EMODnet pixel. Stephen caught what that misses on
+os:node/BB1D954C-FEE9-4325-BF2A-84BEBACDF9B1: OS reads its 4.98 km sight-line as entirely
+water, while EMODnet calls the FIRST 1.35 KM land, because the seed is up an inlet a 232 m
+grid does not resolve at all. The blocked distance is not one pixel and no fixed trim is
+right — it is however far up an unresolved inlet the seed happens to sit. The trim stays,
+small, for the coastline the seed stands on; the real fix is in `landtest`, which no longer
+lets the coarse source veto the fine one where the fine one covers.
 
 WHY SEEDS AND NOT `sea_entry_node`. Because that column is unsound: of its 12,105 distinct
 entry nodes only 2,204 are seeds, and 576 are `terminus = inland` — an inland head marked as
@@ -49,7 +66,7 @@ CONFIG = {
 
 
 def main(cfg: dict = CONFIG) -> None:
-    crosses = land_crossing_test(cfg["masks"])
+    crosses = land_crossing_test(cfg["masks"], os_authoritative=True)
     to93 = Transformer.from_crs(27700, 32630, always_xy=True)
     to43 = Transformer.from_crs(32630, 4326, always_xy=True)
     fwd = Transformer.from_crs(4326, 32630, always_xy=True)
@@ -66,18 +83,22 @@ def main(cfg: dict = CONFIG) -> None:
     mesh = np.column_stack([MX, MY])
     mtree = cKDTree(mesh)
 
+    # A NODE IS A CHAIN END, an EDGE is what runs between two of them. Offering interior
+    # shape points as "nodes" is what made tier 2 swallow tier 3; see the note above.
     sk = json.loads(Path(cfg["skeleton"]).read_text())["features"]
-    sv, chains = [], []
-    for i, f in enumerate(sk):
+    ends, chains = set(), []
+    for f in sk:
         cs = [fwd.transform(lo, la) for lo, la in f["geometry"]["coordinates"]]
-        chains.append(LineString(cs) if len(cs) > 1 else None)
-        for c in cs:
-            sv.append(c)
-    sv = np.array(sv)
+        if len(cs) < 2:
+            continue
+        chains.append(LineString(cs))
+        ends.add((round(cs[0][0], 3), round(cs[0][1], 3)))
+        ends.add((round(cs[-1][0], 3), round(cs[-1][1], 3)))
+    sv = np.array(sorted(ends))
     stree = cKDTree(sv)
-    etree = STRtree([c for c in chains if c is not None])
-    print(f"  mesh {len(mesh):,} nodes; skeleton {len(sv):,} vertices, "
-          f"{sum(c is not None for c in chains):,} chains")
+    etree = STRtree(chains)
+    print(f"  mesh {len(mesh):,} nodes; skeleton {len(chains):,} chains with "
+          f"{len(sv):,} distinct ends (termini and junctions)")
 
     def clear(a_xy, b_xy):
         v = np.asarray(b_xy) - np.asarray(a_xy)
@@ -99,6 +120,7 @@ def main(cfg: dict = CONFIG) -> None:
 
     cap = cfg["cap_km"] * 1000.0
     out, tally = [], {"mesh": 0, "skeleton node": 0, "skeleton edge": 0, "none": 0}
+    ins_ok = 0
     D = cfg["coord_dp"]
     for i in range(len(seeds)):
         src = np.array([SX[i], SY[i]])
@@ -111,19 +133,21 @@ def main(cfg: dict = CONFIG) -> None:
             if t2 is not None:
                 tgt, dist, how = t2, d2, "skeleton node"
             else:
+                # NEAREST CLEAR, not clearance of the nearest: the closest chain is often
+                # the one behind the headland. Take every chain within the cap, foot the
+                # perpendicular on each, and walk them in order of distance.
                 p = Point(*src)
-                near = etree.query(p.buffer(cap), predicate="intersects")
-                best = None
-                for k_ in near:
+                cands = []
+                for k_ in etree.query(p.buffer(cap), predicate="intersects"):
                     ln = etree.geometries[k_]
                     q = ln.interpolate(ln.project(p))
-                    dq = p.distance(q)
-                    if best is None or dq < best[0]:
-                        if clear(src, (q.x, q.y)):
-                            best = (dq, (q.x, q.y))
-                if best:
-                    tgt, dist, how = best[1], best[0], "skeleton edge"
+                    cands.append((p.distance(q), q.x, q.y))
+                for dq, qx, qy in sorted(cands):
+                    if clear(src, (qx, qy)):
+                        tgt, dist, how = np.array([qx, qy]), dq, "skeleton edge"
+                        break
         tally[how or "none"] += 1
+        ins_ok += bool(insc[i]) and how is not None
         r = seeds.iloc[i]
         a = to43.transform(*src)
         f = {"type": "Feature",
@@ -156,21 +180,28 @@ def main(cfg: dict = CONFIG) -> None:
         print(f"  {k_:>15}: {v:>6,}  ({100*v/n:5.1f}%)")
     ok = n - tally["none"]
     print(f"  REACHED SOMETHING: {ok:,} of {n:,} ({100*ok/n:.1f}%)")
-    ins = [f for f in out if f["properties"]["in_scope"]]
-    oki = sum(1 for f in ins if f["properties"]["reached"] != "none")
-    print(f"  in scope: {oki:,} of {len(ins):,} ({100*oki/max(len(ins),1):.1f}%)")
+    # COUNT SEEDS, NOT FEATURES. A seed that reaches something writes two features (the
+    # sight-line and its own dot) and one that fails writes one, so tallying `out` scores
+    # every success twice: it read 918 of 933 (98.4%) where the truth is 459 of 474
+    # (96.8%). The overall figure above was always right because `tally` is per seed.
+    n_ins = int(insc.sum())
+    print(f"  in scope: {ins_ok:,} of {n_ins:,} ({100*ins_ok/max(n_ins,1):.1f}%)")
 
     props = {
         "generation": generation(),
         "what": "For each seed node, the first of three targets it can reach by a straight "
                 "line that does not cross land: a sea-network node, then a skeleton "
-                "vertex, then a point on a skeleton edge.",
+                "chain end, then the foot of a perpendicular on a skeleton edge.",
         "why_seeds": "sea_entry_node is unsound — of 12,105 distinct entry nodes only 2,204 "
                      "are seeds and 576 are terminus=inland. is_seed is the flag used here.",
-        "land_test": "exact Shapely over both coastlines, first 250 m ignored because a seed "
-                     "sits at high water and EMODnet at 232 m calls that land",
+        "land_test": "exact Shapely; OS Boundary-Line alone over GB, the 232 m EMODnet mask "
+                     "beyond it, first 250 m ignored because a seed sits at high water",
+        "skeleton_node": "a chain END - a medial-axis terminus or junction, not a shape "
+                         "point on a polyline",
         "cap_km": cfg["cap_km"], "seeds": n, "by_target": tally,
         "reached": ok, "reached_pct": round(100 * ok / n, 1),
+        "in_scope": n_ins, "in_scope_reached": ins_ok,
+        "in_scope_pct": round(100 * ins_ok / max(n_ins, 1), 1),
         "use_constraint": "DO NOT USE FOR NAVIGATION",
     }
     Path(cfg["out"]).write_text(json.dumps(

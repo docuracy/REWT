@@ -2720,3 +2720,77 @@ wanted and the joins are what he is deciding about.
 
 **And the lines were too thin.** Fixed width 2 px at every zoom; zoom-scaled 1.6 to 4.5 now.
 Third time a paint value chosen at one zoom has been wrong at another.
+
+## 62. Two labels for one tier, and a coarse source vetoing a fine one
+
+Stephen named two seed nodes, and each turned out to be a different structural fault rather
+than a bad case.
+
+**`os:node/CEE5E0B3-…` "claims to be reaching a skeleton node but seems instead to be joined
+to a centreline of navigable water skeleton edge".** It was. Its target is vertex 51 of an
+80-vertex chain. The candidate set I gave tier 2 was every coordinate of every chain — the
+polyline's shape points, 3.9 M of them at 58 m spacing — and I had called that "a skeleton
+node". Across all 882 tier-2 hits, **752 land mid-chain and only 130 on a real end**.
+
+This also explains a number I had reported without suspicion: **tier 3 scored 0.0%**. I wrote
+that up as "at 58 m spacing the vertex test already catches everything an edge would", which
+is true, and treated it as a fact about the geometry. It was a fact about my candidate set: a
+vertex 58 m apart is always nearer than the foot of a perpendicular, so tier 2 consumed every
+case tier 3 existed for. *The two tiers were one tier with two labels, and the empty tier was
+the evidence.* A clean zero in a category that was asked for separately should have been read
+as "this category never gets a chance", not as "this category is unnecessary". A node is now
+a chain END — terminus or junction, which is what the medial axis's graph actually has.
+
+**`os:node/BB1D954C-…` "has clear sight to the same mesh node as is reached by
+os:node/2525181C-…".** Measured: that 4.98 km line intersects **0 of the OS Boundary-Line
+pieces** and **1 EMODnet piece, which covers the first 1.35 km from the seed**. OS says water
+for the whole line; the 232 m bathymetry does not resolve the inlet the seed sits in.
+
+My trim existed for exactly this and was sized wrong on purpose: 250 m, one EMODnet pixel,
+because I had assumed the coarse land at a seed's own end was a pixel of edge effect. It is
+not — it is however far up an unresolved inlet the seed happens to sit, which here is more
+than five pixels, and **no fixed trim can be right** because the quantity varies per seed.
+
+The real fault was in `landtest`, and section 12 states it as a virtue: GB is tested against
+BOTH coastlines and refused if EITHER says land. That is the wrong way round. Where OS covers,
+OS *is* the answer — 5,229 rings, all islands, 1:10,000 — and unioning a 232 m raster with it
+can only add false land, never remove it. `land_crossing_test(os_authoritative=True)` now
+WITHDRAWS the mask where OS covers instead of unioning it. Of the 405 unreachable seeds,
+**339 (83.7%) were blocked by nothing but EMODnet's coarseness inside GB**.
+
+**The bounding box I nearly used would have deleted Ireland.** The obvious way to say "where
+OS covers" is the bbox of the OS data — and GB's bbox contains the eastern third of Ireland,
+so every mask piece there would have been withdrawn with no OS to replace it, and sight-lines
+would have run straight across Wexford. The test is proximity to OS land instead: 5 km, which
+clears Ireland (19.6 km at the Mull of Kintyre) and the continent (33 km at Calais). Lines
+across Ireland, the Isle of Man, Brittany, the Netherlands and Kintyre are asserted to still
+be refused, alongside the two open-water lines that must pass.
+
+The asymmetry section 12 confessed is unchanged in kind and larger in degree: GB is judged at
+1:10,000 and Brittany at 232 m. Still accepted, for the same reason.
+
+**Two things I got wrong on the way to it, both worth keeping.** The first vector form of
+"where OS covers" — union 5,229 rings, buffer the 192k-vertex result — was **killed by the
+OOM killer** after five minutes at a gigabyte. It is a per-pixel question and the mask is
+already a raster: rasterise OS land onto the mask's own grid, dilate 21 px, erase. Seconds,
+and cached bit-packed at 9 MB for the callers to share.
+
+The second is the one that would have done damage. `land_crossing_test` is called by TEN
+scripts, and I first wrote the improvement as a new DEFAULT. That would have silently
+changed the land test under `mesh.py`, whose 138,704 cells and 402,992 links Stephen has
+already inspected and which is on /check now — the exact shape of the generation-stamp
+failure, an input to another stage moving under a fixed claim. It defaults OFF. `seed_reach`
+opts in. Whether the others should is a decision about re-running them and re-stamping what
+they write, which is Stephen's to make, not a default to flip quietly.
+
+**And the in-scope percentage was counting each success twice.** With both fixes in, the run
+read *"in scope: 918 of 933 (98.4%)"* — but 474 seeds are in scope, not 933. A seed that
+reaches something writes TWO features (its sight-line and its own dot, added so Stephen could
+see where the lines start) and one that fails writes ONE, so tallying the output list scores
+every success double and every failure single. The true figure is **459 of 474, 96.8%**. The
+overall percentage was never wrong, because that one is tallied per seed as the loop runs.
+
+The tell was there to be read: 933 is not 474, and I had printed both in the same block. This
+is the third time an aggregate has been computed over the wrong population in this tool.
+Corrected in code and re-run rather than patched in the file — a summary edited under a
+standing generation is the "it is only prose" exception that makes the ledger decoration.

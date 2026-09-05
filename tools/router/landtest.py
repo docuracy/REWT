@@ -56,6 +56,8 @@ from shapely import LineString, STRtree
 from shapely.geometry import box, shape
 
 TILE_M = 50_000.0        # subdivision grid for the mask; see the note above
+GB_NEAR_M = 5_000.0      # a mask piece this close to OS land is GB, and OS is better there
+GB_ZONE = "tools/router/cache/gb_zone_5km.npz"
 TILE_OS_M = 10_000.0     # OS is far denser: 68k vertices per 50 km tile, 34k per 10 km
 SPLIT_ABOVE = 200        # vertices, beyond which a polygon is worth clipping
 BOUNDARY_LINE = "data/raw/os_boundary_line/extracted/Data/bdline_gb.gpkg"
@@ -115,27 +117,77 @@ def os_land_area(crs: str, path: str = BOUNDARY_LINE):
     return list(shapely.get_parts(shapely.polygonize([merged])))
 
 
-def land_polygons(masks_npz: str):
-    """The land side of the mask, as polygons clipped small enough to query quickly."""
+def gb_zone(shape, transform, crs: str, path: str = GB_ZONE):
+    """Where OS is the authority: OS land rasterised onto the mask's own grid, grown 5 km.
+
+    IN RASTER SPACE ON PURPOSE. The vector form of this — union 5,229 rings, buffer the
+    192k-vertex result — was killed by the OOM killer after five minutes at a gigabyte. The
+    question is a per-pixel one and the mask is already a raster; a dilation is 21 passes
+    over a boolean array and costs seconds. Cached bit-packed (9 MB) because several
+    callers want the same answer.
+    """
+    import os
+    import scipy.ndimage as ndi
+    if os.path.exists(path):
+        z = np.load(path)
+        if tuple(z["shape"]) == tuple(shape):
+            return np.unpackbits(z["bits"], count=shape[0] * shape[1]).astype(bool).reshape(shape)
+    r = rasterio.features.rasterize(
+        ((g, 1) for g in os_land_area(crs)), out_shape=shape, transform=transform,
+        dtype="uint8", all_touched=True).astype(bool)
+    px = abs(float(transform.a))
+    z = ndi.binary_dilation(r, structure=np.ones((3, 3), bool),
+                            iterations=int(round(GB_NEAR_M / px)))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    np.savez_compressed(path, bits=np.packbits(z.ravel()), shape=np.array(z.shape))
+    return z
+
+
+def land_polygons(masks_npz: str, withdraw_over_gb: bool = False):
+    """The land side of the mask, as polygons clipped small enough to query quickly.
+
+    `withdraw_over_gb` erases the mask's land wherever OS covers, so the coarse source
+    stops speaking about ground the fine source describes better. See the note in
+    `land_crossing_test`.
+    """
     mk = np.load(masks_npz, allow_pickle=True)
     fine, ftr = mk["fine_sea"], mk["fine_transform"]
     tr = rasterio.transform.Affine(*[float(v) for v in ftr[:6]])
-    land = (~fine).astype(np.uint8)
+    crs = str(mk["crs"][0])
+    land = ~fine
+    n_all = int(land.sum())
+    if withdraw_over_gb:
+        land = land & ~gb_zone(land.shape, tr, crs)
+    land = land.astype(np.uint8)
     polys = [shape(g) for g, v in
              rasterio.features.shapes(land, mask=land.astype(bool), transform=tr) if v == 1]
-
-    crs = str(mk["crs"][0])
-    return _subdivide(polys, TILE_M), crs
+    return _subdivide(polys, TILE_M), crs, n_all, int(land.sum())
 
 
-def land_crossing_test(masks_npz: str):
-    """Return `crosses(a, b)` for (lat, lon) pairs. Off the mask counts as land."""
-    pieces, crs = land_polygons(masks_npz)
-    n_mask = len(pieces)
-    pieces = pieces + os_coastline(crs)
+def land_crossing_test(masks_npz: str, os_authoritative: bool = False):
+    """Return `crosses(a, b)` for (lat, lon) pairs. Off the mask counts as land.
+
+    `os_authoritative` withdraws the 232 m mask WHERE OS COVERS, instead of unioning the
+    two. IT DEFAULTS OFF, and it is the better test: the default is there because ten
+    scripts call this one function, and turning it on for all of them would silently
+    change artefacts that have already been inspected and signed off — the mesh among
+    them. Callers opt in; `seed_reach.py` does. Whether the rest should is a decision
+    about re-running them, not a default to flip quietly. See the note above: unioned, the coarser source vetoes the finer one, and a seed
+    up an inlet EMODnet cannot resolve is walled in by land that is not there.
+
+    The test for "where OS covers" is proximity to OS land, NOT a bounding box. GB's bbox
+    contains the eastern third of Ireland, so dropping mask pieces inside it would delete
+    Ireland from the land test altogether and let sight-lines run straight across it. The
+    nearest point of Ireland to GB is about 19 km (Kintyre to Torr Head) and the continent
+    is 33 km off, so a 5 km skirt separates them cleanly; both are asserted in `main`.
+    """
+    pieces, crs, n_all, n_kept = land_polygons(masks_npz, withdraw_over_gb=os_authoritative)
+    osl = os_coastline(crs)
+    pieces = pieces + osl
     tree = STRtree(pieces)
-    print(f"  land test: {n_mask:,} mask pieces at 232 m + "
-          f"{len(pieces)-n_mask:,} OS Boundary-Line pieces over GB")
+    print(f"  land test: {len(pieces)-len(osl):,} mask pieces at 232 m + {len(osl):,} OS "
+          f"Boundary-Line pieces over GB; {n_all-n_kept:,} of {n_all:,} mask land pixels "
+          f"({100*(n_all-n_kept)/n_all:.1f}%) withdrawn where OS covers")
     fwd = Transformer.from_crs(4326, crs, always_xy=True)
     hull = shapely.box(*shapely.total_bounds(pieces))
 
