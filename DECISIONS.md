@@ -4663,3 +4663,20 @@ end, can be passed upwards. The register covers Canal & River Trust waters only.
 
 Also: the audit's sinks now allow for two-way links, and a queued stretch of two-way
 water is shown where it comes nearest to draining water.
+
+---
+
+## D-114 — The Stage 1 line is crossed for one purpose: the network before the canals
+
+*2026-12-07.* Decided by Stephen: "We can break that rule pragmatically."
+
+The aim is now the river network as it stood before the canals, or at least before the
+canal boom. Channels that are entirely artificial are to be taken out; those that adapted
+or replaced a river stay. Flow direction is not critical for the modern network, where
+gauge data exist, and is to be derived once the artificial channels are out.
+
+This needs to know what year it is, which the rule says is not Stage 1. The exception
+covers telling an artificial channel from a river and building the network without the
+former, and no more: dating, attestation, navigability and flow modelling stay out.
+Nothing is deleted. A channel is marked, with its evidence, and the pre-canal network is
+what the marks leave, so the modern network can still be had.

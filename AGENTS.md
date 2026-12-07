@@ -15,6 +15,9 @@ The failure mode is not refusing this outright; it is drifting into it a little 
 because a field looked easy to add. **If a task requires knowing what year it is, it is
 not Stage 1.** Say so and stop.
 
+**One exception, decided 7 December 2026 (D-114):** telling entirely artificial channels
+from rivers, and building the network as it stood before the canals. Nothing else.
+
 ## How to work
 
 - **Run everything from the repository root.** Paths in code are relative — `Path("data/raw")`.

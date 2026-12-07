@@ -12,6 +12,7 @@ sessions booting at once race the lock.
 Three things that override any default behaviour:
 
 1. **Stage 1 only.** If a task requires knowing what year it is, it is not Stage 1.
+   One exception, the network before the canals (D-114).
 2. **Run from the repository root.** Paths in code are relative.
 3. **This repository is intended to become public.** Nothing licence-encumbered may be
    committed or exported.
