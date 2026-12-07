@@ -205,7 +205,15 @@ function showTask() {
   $('prevtask').disabled = AT === 0;
   $('nexttask').disabled = AT >= QUEUE.tasks.length - 1;
   $('t_task').value = t.id;
-  if (MAP) MAP.flyTo({ center: [t.lon, t.lat], zoom: 17.5, duration: 0 });
+  for (const [id, value] of Object.entries(QUEUE.spec.prefill?.(t) ?? {})) $(id).value = value;
+  $('quickskips').replaceChildren(...(QUEUE.spec.skips ?? []).map((reason) => {
+    const b = document.createElement('button');
+    b.className = 'ghost';
+    b.textContent = `Skip: ${reason.toLowerCase()}`;
+    b.onclick = () => { $('skipreason').value = reason; skipTask(); };
+    return b;
+  }));
+  if (MAP) MAP.flyTo({ center: [t.lon, t.lat], zoom: t.zoom ?? 17.5, duration: 0 });
   TRACER?.cancel();
 }
 
@@ -700,7 +708,7 @@ async function recordTrace() {
     SESSION.sync.touch();
     /* Move on, because the unit of work is a place and the contributor has finished this
        one. Their slice is a view, so nothing about the queue position is recorded. */
-    if (QUEUE && AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); }
+    if (QUEUE && !QUEUE.spec.stay && AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); }
     await paint('trace recorded');
     await paintLedger();
   } catch (e) {

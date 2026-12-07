@@ -1,0 +1,2022 @@
+{
+ "_what": "Reservoirs in England and Wales: valleys the six-inch first edition may still show dry. Largest first.",
+ "_source": "Durant, M.J.; Counsell, C.J. (2018). Inventory of reservoirs amounting to 90% of total UK storage. NERC Environmental Information Data Centre. https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38 Open Government Licence v3.0. Positions from OS Open Map Local, contains OS data \u00a9 Crown copyright and database right.",
+ "_crs": "EPSG:4326",
+ "tasks": [
+  {
+   "id": "rv-rutland-water",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Rutland Water",
+    "completed 1976",
+    "1,139 ha"
+   ],
+   "lon": -0.620972,
+   "lat": 52.654865,
+   "zoom": 15
+  },
+  {
+   "id": "rv-bakethin",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Bakethin / Kielder",
+    "completed 1981",
+    "1,081 ha"
+   ],
+   "lon": -2.523436,
+   "lat": 55.196319,
+   "zoom": 15
+  },
+  {
+   "id": "rv-grafham-water",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Grafham Water",
+    "completed 1965",
+    "627 ha"
+   ],
+   "lon": -0.318725,
+   "lat": 52.298401,
+   "zoom": 15
+  },
+  {
+   "id": "rv-abberton",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Abberton",
+    "completed 1939",
+    "607 ha"
+   ],
+   "lon": 0.861471,
+   "lat": 51.824642,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-trawsfynydd",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Trawsfynydd",
+    "completed 1928",
+    "501 ha"
+   ],
+   "lon": -3.94466,
+   "lat": 52.909977,
+   "zoom": 15
+  },
+  {
+   "id": "rv-vyrnwy",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Vyrnwy",
+    "completed 1888",
+    "450 ha"
+   ],
+   "lon": -3.511672,
+   "lat": 52.78305,
+   "zoom": 15
+  },
+  {
+   "id": "rv-chew-valley-lake",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Chew Valley Lake",
+    "completed 1956",
+    "435 ha"
+   ],
+   "lon": -2.617468,
+   "lat": 51.336036,
+   "zoom": 15
+  },
+  {
+   "id": "rv-haweswater",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Haweswater",
+    "completed 1935",
+    "391 ha"
+   ],
+   "lon": -2.810457,
+   "lat": 54.512566,
+   "zoom": 15
+  },
+  {
+   "id": "rv-derwent-reservoir",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Derwent Reservoir",
+    "completed 1966",
+    "382 ha"
+   ],
+   "lon": -1.972835,
+   "lat": 54.865036,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-brenig",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Brenig",
+    "completed 1979",
+    "372 ha"
+   ],
+   "lon": -3.53211,
+   "lat": 53.092084,
+   "zoom": 15
+  },
+  {
+   "id": "rv-crummock-water",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Crummock Water",
+    "completion year unknown",
+    "358 ha"
+   ],
+   "lon": -3.295209,
+   "lat": 54.546828,
+   "zoom": 15
+  },
+  {
+   "id": "rv-colliford-lake",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Colliford Lake",
+    "completed 1983",
+    "351 ha"
+   ],
+   "lon": -4.575322,
+   "lat": 50.531135,
+   "zoom": 15
+  },
+  {
+   "id": "rv-hanningfield",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Hanningfield",
+    "completed 1957",
+    "347 ha"
+   ],
+   "lon": 0.503911,
+   "lat": 51.657037,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-celyn",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Celyn",
+    "completed 1965",
+    "328 ha"
+   ],
+   "lon": -3.698529,
+   "lat": 52.950378,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ennerdale-water",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ennerdale Water",
+    "completed 1902",
+    "325 ha"
+   ],
+   "lon": -3.296649,
+   "lat": 54.51131,
+   "zoom": 15
+  },
+  {
+   "id": "rv-thirlmere",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Thirlmere",
+    "completed 1894",
+    "325 ha"
+   ],
+   "lon": -3.062521,
+   "lat": 54.534153,
+   "zoom": 15
+  },
+  {
+   "id": "rv-cow-green",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Cow Green",
+    "completed 1970",
+    "317 ha"
+   ],
+   "lon": -2.342683,
+   "lat": 54.680264,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-alaw",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Alaw",
+    "completed 1965",
+    "314 ha"
+   ],
+   "lon": -4.421116,
+   "lat": 53.351065,
+   "zoom": 15
+  },
+  {
+   "id": "rv-bewl-bridge",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Bewl Bridge",
+    "completed 1975",
+    "300 ha"
+   ],
+   "lon": 0.365117,
+   "lat": 51.0675,
+   "zoom": 15
+  },
+  {
+   "id": "rv-roadford",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Roadford",
+    "completed 1989",
+    "290 ha"
+   ],
+   "lon": -4.228976,
+   "lat": 50.706725,
+   "zoom": 15
+  },
+  {
+   "id": "rv-carsington",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Carsington",
+    "completed 1992",
+    "290 ha"
+   ],
+   "lon": -1.630105,
+   "lat": 53.060595,
+   "zoom": 15
+  },
+  {
+   "id": "rv-queen-mary",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Queen Mary",
+    "completed 1925",
+    "287 ha"
+   ],
+   "lon": -0.460299,
+   "lat": 51.41599,
+   "zoom": 15
+  },
+  {
+   "id": "rv-claerwen",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Claerwen",
+    "completed 1952",
+    "272 ha"
+   ],
+   "lon": -3.710167,
+   "lat": 52.277117,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-clywedog",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Clywedog",
+    "completed 1967",
+    "242 ha"
+   ],
+   "lon": -3.644472,
+   "lat": 52.49368,
+   "zoom": 15
+  },
+  {
+   "id": "rv-nant-y-moch",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Nant-y-Moch",
+    "completed 1964",
+    "217 ha"
+   ],
+   "lon": -3.798306,
+   "lat": 52.485429,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-brianne",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Brianne",
+    "completed 1972",
+    "210 ha"
+   ],
+   "lon": -3.743667,
+   "lat": 52.145429,
+   "zoom": 15
+  },
+  {
+   "id": "rv-pitsford",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Pitsford",
+    "completed 1955",
+    "180 ha"
+   ],
+   "lon": -0.866177,
+   "lat": 52.318263,
+   "zoom": 15
+  },
+  {
+   "id": "rv-blagdon-bristol",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Blagdon (Bristol)",
+    "completed 1904",
+    "177 ha"
+   ],
+   "lon": -2.701389,
+   "lat": 51.335061,
+   "zoom": 15
+  },
+  {
+   "id": "rv-eyebrook",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Eyebrook",
+    "completed 1940",
+    "159 ha"
+   ],
+   "lon": -0.740712,
+   "lat": 52.551647,
+   "zoom": 15
+  },
+  {
+   "id": "rv-alwen-reservoir",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Alwen Reservoir",
+    "completed 1921",
+    "149 ha"
+   ],
+   "lon": -3.590378,
+   "lat": 53.077518,
+   "zoom": 15
+  },
+  {
+   "id": "rv-grimwith",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Grimwith",
+    "completed 1864",
+    "144 ha"
+   ],
+   "lon": -1.920029,
+   "lat": 54.092281,
+   "zoom": 15
+  },
+  {
+   "id": "rv-alton-water",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Alton Water",
+    "completed 1986",
+    "140 ha"
+   ],
+   "lon": 1.117235,
+   "lat": 51.98687,
+   "zoom": 15
+  },
+  {
+   "id": "rv-blithfield",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Blithfield",
+    "completed 1953",
+    "135 ha"
+   ],
+   "lon": -1.904197,
+   "lat": 52.8068,
+   "zoom": 15
+  },
+  {
+   "id": "rv-stocks",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Stocks",
+    "completed 1932",
+    "132 ha"
+   ],
+   "lon": -2.415032,
+   "lat": 54.004841,
+   "zoom": 15
+  },
+  {
+   "id": "rv-caban-coch",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Caban Coch / Garreg Ddu",
+    "completed 1904",
+    "128 ha"
+   ],
+   "lon": -3.589024,
+   "lat": 52.254111,
+   "zoom": 15
+  },
+  {
+   "id": "rv-gouthwaite",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Gouthwaite",
+    "completed 1901",
+    "125 ha"
+   ],
+   "lon": -1.806157,
+   "lat": 54.122345,
+   "zoom": 15
+  },
+  {
+   "id": "rv-usk",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Usk",
+    "completed 1955",
+    "116 ha"
+   ],
+   "lon": -3.71947,
+   "lat": 51.941942,
+   "zoom": 15
+  },
+  {
+   "id": "rv-balderhead",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Balderhead",
+    "completed 1965",
+    "114 ha"
+   ],
+   "lon": -2.123416,
+   "lat": 54.560475,
+   "zoom": 15
+  },
+  {
+   "id": "rv-selset",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Selset",
+    "completed 1960",
+    "114 ha"
+   ],
+   "lon": -2.14375,
+   "lat": 54.58602,
+   "zoom": 15
+  },
+  {
+   "id": "rv-weirwood",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Weirwood",
+    "completed 1954",
+    "113 ha"
+   ],
+   "lon": -0.008127,
+   "lat": 51.095682,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ladybower",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ladybower",
+    "completed 1943",
+    "111 ha"
+   ],
+   "lon": -1.73388,
+   "lat": 53.376638,
+   "zoom": 15
+  },
+  {
+   "id": "rv-bough-beech",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Bough Beech",
+    "completed 1968",
+    "109 ha"
+   ],
+   "lon": 0.138118,
+   "lat": 51.21434,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-cowlyd",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Cowlyd",
+    "completed 1897",
+    "107 ha"
+   ],
+   "lon": -3.905673,
+   "lat": 53.142085,
+   "zoom": 15
+  },
+  {
+   "id": "rv-pontsticill-taf-fechan",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Pontsticill (Taf Fechan)",
+    "completed 1927",
+    "104 ha"
+   ],
+   "lon": -3.371193,
+   "lat": 51.809215,
+   "zoom": 15
+  },
+  {
+   "id": "rv-catcleugh",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Catcleugh",
+    "completed 1905",
+    "99 ha"
+   ],
+   "lon": -2.411551,
+   "lat": 55.321945,
+   "zoom": 15
+  },
+  {
+   "id": "rv-stithians",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Stithians",
+    "completed 1967",
+    "98 ha"
+   ],
+   "lon": -5.203547,
+   "lat": 50.181582,
+   "zoom": 15
+  },
+  {
+   "id": "rv-foremark",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Foremark",
+    "completed 1977",
+    "91 ha"
+   ],
+   "lon": -1.508164,
+   "lat": 52.809142,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-cwellyn",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Cwellyn",
+    "completed 1976",
+    "91 ha"
+   ],
+   "lon": -4.153961,
+   "lat": 53.073919,
+   "zoom": 15
+  },
+  {
+   "id": "rv-craig-goch",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Craig Goch",
+    "completed 1904",
+    "90 ha"
+   ],
+   "lon": -3.619539,
+   "lat": 52.317772,
+   "zoom": 15
+  },
+  {
+   "id": "rv-derwent",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Derwent",
+    "completed 1916",
+    "86 ha"
+   ],
+   "lon": -1.719209,
+   "lat": 53.388595,
+   "zoom": 15
+  },
+  {
+   "id": "rv-rivington-lower",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Rivington Lower",
+    "completed 1857",
+    "83 ha"
+   ],
+   "lon": -2.567395,
+   "lat": 53.615255,
+   "zoom": 15
+  },
+  {
+   "id": "rv-staunton-harold",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Staunton Harold",
+    "completed 1964",
+    "82 ha"
+   ],
+   "lon": -1.442671,
+   "lat": 52.804588,
+   "zoom": 15
+  },
+  {
+   "id": "rv-mickletown-washland",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Mickletown Washland",
+    "completion year unknown",
+    "80 ha"
+   ],
+   "lon": -1.407644,
+   "lat": 53.743463,
+   "zoom": 15
+  },
+  {
+   "id": "rv-colt-crag",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Colt Crag",
+    "completed 1884",
+    "78 ha"
+   ],
+   "lon": -2.107567,
+   "lat": 55.099339,
+   "zoom": 15
+  },
+  {
+   "id": "rv-eccup",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Eccup",
+    "completed 1897",
+    "78 ha"
+   ],
+   "lon": -1.543681,
+   "lat": 53.870164,
+   "zoom": 15
+  },
+  {
+   "id": "rv-anglezarke",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Anglezarke",
+    "completed 1857",
+    "76 ha"
+   ],
+   "lon": -2.58506,
+   "lat": 53.646243,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ogston",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ogston",
+    "completed 1958",
+    "73 ha"
+   ],
+   "lon": -1.439079,
+   "lat": 53.137415,
+   "zoom": 15
+  },
+  {
+   "id": "rv-scar-house",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Scar House",
+    "completed 1936",
+    "69 ha"
+   ],
+   "lon": -1.905773,
+   "lat": 54.186276,
+   "zoom": 15
+  },
+  {
+   "id": "rv-tittesworth",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Tittesworth",
+    "completed 1858",
+    "68 ha"
+   ],
+   "lon": -2.012948,
+   "lat": 53.133551,
+   "zoom": 15
+  },
+  {
+   "id": "rv-howden",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Howden",
+    "completed 1916",
+    "66 ha"
+   ],
+   "lon": -1.744082,
+   "lat": 53.448149,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ardingly",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ardingly",
+    "completed 1979",
+    "64 ha"
+   ],
+   "lon": -0.109022,
+   "lat": 51.050556,
+   "zoom": 15
+  },
+  {
+   "id": "rv-torside",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Torside",
+    "completed 1864",
+    "64 ha"
+   ],
+   "lon": -1.896969,
+   "lat": 53.48557,
+   "zoom": 15
+  },
+  {
+   "id": "rv-darwell",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Darwell",
+    "completed 1949",
+    "63 ha"
+   ],
+   "lon": 0.437023,
+   "lat": 50.963294,
+   "zoom": 15
+  },
+  {
+   "id": "rv-burrator",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Burrator",
+    "completed 1898",
+    "62 ha"
+   ],
+   "lon": -4.038146,
+   "lat": 50.499817,
+   "zoom": 15
+  },
+  {
+   "id": "rv-fewston",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Fewston",
+    "completed 1879",
+    "61 ha"
+   ],
+   "lon": -1.724329,
+   "lat": 53.987257,
+   "zoom": 15
+  },
+  {
+   "id": "rv-swinsty",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Swinsty",
+    "completed 1877",
+    "59 ha"
+   ],
+   "lon": -1.701644,
+   "lat": 53.976633,
+   "zoom": 15
+  },
+  {
+   "id": "rv-cavendish-dock",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Cavendish Dock",
+    "completed 1879",
+    "59 ha"
+   ],
+   "lon": -3.205582,
+   "lat": 54.104607,
+   "zoom": 15
+  },
+  {
+   "id": "rv-thruscross",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Thruscross",
+    "completed 1966",
+    "58 ha"
+   ],
+   "lon": -1.779233,
+   "lat": 54.022773,
+   "zoom": 15
+  },
+  {
+   "id": "rv-siblyback",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Siblyback",
+    "completed 1969",
+    "58 ha"
+   ],
+   "lon": -4.49302,
+   "lat": 50.510966,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-peris",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Peris",
+    "completed 1979",
+    "58 ha"
+   ],
+   "lon": -4.104892,
+   "lat": 53.112925,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llwyn-on",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llwyn-On",
+    "completed 1926",
+    "56 ha"
+   ],
+   "lon": -3.441787,
+   "lat": 51.799799,
+   "zoom": 15
+  },
+  {
+   "id": "rv-hury",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Hury",
+    "completed 1894",
+    "55 ha"
+   ],
+   "lon": -2.063559,
+   "lat": 54.568607,
+   "zoom": 15
+  },
+  {
+   "id": "rv-langsett",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Langsett",
+    "completed 1904",
+    "54 ha"
+   ],
+   "lon": -1.685768,
+   "lat": 53.496362,
+   "zoom": 15
+  },
+  {
+   "id": "rv-cropston",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Cropston",
+    "completed 1870",
+    "53 ha"
+   ],
+   "lon": -1.198188,
+   "lat": 52.690597,
+   "zoom": 15
+  },
+  {
+   "id": "rv-grassholme",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Grassholme",
+    "completed 1915",
+    "53 ha"
+   ],
+   "lon": -2.098251,
+   "lat": 54.595146,
+   "zoom": 15
+  },
+  {
+   "id": "rv-clatworthy",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Clatworthy",
+    "completed 1958",
+    "53 ha"
+   ],
+   "lon": -3.369916,
+   "lat": 51.073872,
+   "zoom": 15
+  },
+  {
+   "id": "rv-woodhead",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Woodhead",
+    "completed 1877",
+    "52 ha"
+   ],
+   "lon": -1.871012,
+   "lat": 53.49372,
+   "zoom": 15
+  },
+  {
+   "id": "rv-hollowell",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Hollowell",
+    "completed 1939",
+    "51 ha"
+   ],
+   "lon": -0.993348,
+   "lat": 52.351822,
+   "zoom": 15
+  },
+  {
+   "id": "rv-hallington-west",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Hallington West",
+    "completed 1890",
+    "51 ha"
+   ],
+   "lon": -2.05632,
+   "lat": 55.077197,
+   "zoom": 15
+  },
+  {
+   "id": "rv-winscar",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Winscar",
+    "completed 1975",
+    "50 ha"
+   ],
+   "lon": -1.770073,
+   "lat": 53.522772,
+   "zoom": 15
+  },
+  {
+   "id": "rv-broomhead",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Broomhead",
+    "completed 1929",
+    "49 ha"
+   ],
+   "lon": -1.606291,
+   "lat": 53.459944,
+   "zoom": 15
+  },
+  {
+   "id": "rv-swithland",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Swithland",
+    "completed 1896",
+    "49 ha"
+   ],
+   "lon": -1.172457,
+   "lat": 52.722933,
+   "zoom": 15
+  },
+  {
+   "id": "rv-penygarreg",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Penygarreg",
+    "completed 1904",
+    "49 ha"
+   ],
+   "lon": -3.614442,
+   "lat": 52.298251,
+   "zoom": 15
+  },
+  {
+   "id": "rv-dale-dyke",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Dale Dyke / Strines",
+    "completed 1875",
+    "48 ha"
+   ],
+   "lon": -1.647236,
+   "lat": 53.412368,
+   "zoom": 15
+  },
+  {
+   "id": "rv-sutton-bingham",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Sutton Bingham",
+    "completed 1955",
+    "48 ha"
+   ],
+   "lon": -2.643741,
+   "lat": 50.892499,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ardleigh",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ardleigh",
+    "completed 1979",
+    "48 ha"
+   ],
+   "lon": 0.962949,
+   "lat": 51.91951,
+   "zoom": 15
+  },
+  {
+   "id": "rv-hallington-east",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Hallington East",
+    "completed 1872",
+    "47 ha"
+   ],
+   "lon": -2.041832,
+   "lat": 55.083295,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-aled",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Aled",
+    "completed 1934",
+    "47 ha"
+   ],
+   "lon": -3.618023,
+   "lat": 53.102846,
+   "zoom": 15
+  },
+  {
+   "id": "rv-scaling",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Scaling",
+    "completed 1958",
+    "46 ha"
+   ],
+   "lon": -0.853666,
+   "lat": 54.501843,
+   "zoom": 15
+  },
+  {
+   "id": "rv-damflask",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Damflask",
+    "completed 1867",
+    "44 ha"
+   ],
+   "lon": -1.589928,
+   "lat": 53.416503,
+   "zoom": 15
+  },
+  {
+   "id": "rv-burnhope",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Burnhope",
+    "completed 1937",
+    "43 ha"
+   ],
+   "lon": -2.248249,
+   "lat": 54.743685,
+   "zoom": 15
+  },
+  {
+   "id": "rv-scammonden",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Scammonden",
+    "completed 1969",
+    "43 ha"
+   ],
+   "lon": -1.924022,
+   "lat": 53.641274,
+   "zoom": 15
+  },
+  {
+   "id": "rv-blackmoorfoot",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Blackmoorfoot",
+    "completed 1876",
+    "41 ha"
+   ],
+   "lon": -1.852277,
+   "lat": 53.61047,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ravensthorpe",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ravensthorpe",
+    "completed 1890",
+    "41 ha"
+   ],
+   "lon": -1.006182,
+   "lat": 52.330276,
+   "zoom": 15
+  },
+  {
+   "id": "rv-llyn-cwmystradllyn",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Llyn Cwmystradllyn",
+    "completed 1959",
+    "41 ha"
+   ],
+   "lon": -4.143377,
+   "lat": 52.977947,
+   "zoom": 15
+  },
+  {
+   "id": "rv-underbank",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Underbank",
+    "completed 1904",
+    "41 ha"
+   ],
+   "lon": -1.627396,
+   "lat": 53.490303,
+   "zoom": 15
+  },
+  {
+   "id": "rv-chelmarsh",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Chelmarsh",
+    "completed 1963",
+    "40 ha"
+   ],
+   "lon": -2.393118,
+   "lat": 52.485941,
+   "zoom": 15
+  },
+  {
+   "id": "rv-cray",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Cray",
+    "completed 1906",
+    "40 ha"
+   ],
+   "lon": -3.625639,
+   "lat": 51.87983,
+   "zoom": 15
+  },
+  {
+   "id": "rv-wayoh",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Wayoh",
+    "completed 1876",
+    "39 ha"
+   ],
+   "lon": -2.406167,
+   "lat": 53.647235,
+   "zoom": 15
+  },
+  {
+   "id": "rv-widdop",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Widdop",
+    "completed 1878",
+    "38 ha"
+   ],
+   "lon": -2.106658,
+   "lat": 53.792835,
+   "zoom": 15
+  },
+  {
+   "id": "rv-banbury-fsa",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Banbury FSA",
+    "completed 2012",
+    "38 ha"
+   ],
+   "lon": -0.035148,
+   "lat": 51.604972,
+   "zoom": 15
+  },
+  {
+   "id": "rv-leighton",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Leighton",
+    "completed 1926",
+    "37 ha"
+   ],
+   "lon": -1.759787,
+   "lat": 54.200477,
+   "zoom": 15
+  },
+  {
+   "id": "rv-branston-island",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Branston Island",
+    "completion year unknown",
+    "37 ha"
+   ],
+   "lon": -0.492958,
+   "lat": 53.225258,
+   "zoom": 15
+  },
+  {
+   "id": "rv-watergrove",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Watergrove",
+    "completed 1938",
+    "37 ha"
+   ],
+   "lon": -2.141456,
+   "lat": 53.659886,
+   "zoom": 15
+  },
+  {
+   "id": "rv-dovestone",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Dovestone",
+    "completed 1966",
+    "37 ha"
+   ],
+   "lon": -1.9767,
+   "lat": 53.531357,
+   "zoom": 15
+  },
+  {
+   "id": "rv-lindley-wood",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Lindley Wood",
+    "completed 1874",
+    "37 ha"
+   ],
+   "lon": -1.674795,
+   "lat": 53.938925,
+   "zoom": 15
+  },
+  {
+   "id": "rv-fontburn",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Fontburn",
+    "completed 1903",
+    "36 ha"
+   ],
+   "lon": -1.926616,
+   "lat": 55.238006,
+   "zoom": 15
+  },
+  {
+   "id": "rv-angram",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Angram",
+    "completed 1918",
+    "36 ha"
+   ],
+   "lon": -1.94607,
+   "lat": 54.176413,
+   "zoom": 15
+  },
+  {
+   "id": "rv-fernilee",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Fernilee",
+    "completed 1938",
+    "34 ha"
+   ],
+   "lon": -1.979979,
+   "lat": 53.288308,
+   "zoom": 15
+  },
+  {
+   "id": "rv-audenshaw-no-1",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Audenshaw No.1",
+    "completed 1882",
+    "33 ha"
+   ],
+   "lon": -2.127803,
+   "lat": 53.467285,
+   "zoom": 15
+  },
+  {
+   "id": "rv-wet-sleddale",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Wet Sleddale",
+    "completed 1966",
+    "33 ha"
+   ],
+   "lon": -2.725794,
+   "lat": 54.487646,
+   "zoom": 15
+  },
+  {
+   "id": "rv-errwood",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Errwood",
+    "completed 1967",
+    "32 ha"
+   ],
+   "lon": -1.983297,
+   "lat": 53.268411,
+   "zoom": 15
+  },
+  {
+   "id": "rv-fernworthy",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Fernworthy",
+    "completed 1942",
+    "31 ha"
+   ],
+   "lon": -3.888259,
+   "lat": 50.641227,
+   "zoom": 15
+  },
+  {
+   "id": "rv-delph",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Delph",
+    "completed 1921",
+    "30 ha"
+   ],
+   "lon": -2.456416,
+   "lat": 53.637493,
+   "zoom": 15
+  },
+  {
+   "id": "rv-audenshaw-no-2",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Audenshaw No.2",
+    "completed 1882",
+    "29 ha"
+   ],
+   "lon": -2.131982,
+   "lat": 53.462054,
+   "zoom": 15
+  },
+  {
+   "id": "rv-blackbrook",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Blackbrook",
+    "completed 1906",
+    "29 ha"
+   ],
+   "lon": -1.322732,
+   "lat": 52.752228,
+   "zoom": 15
+  },
+  {
+   "id": "rv-blackton",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Blackton",
+    "completed 1896",
+    "28 ha"
+   ],
+   "lon": -2.10876,
+   "lat": 54.55434,
+   "zoom": 15
+  },
+  {
+   "id": "rv-bosley",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Bosley",
+    "completed 1931",
+    "28 ha"
+   ],
+   "lon": -2.120345,
+   "lat": 53.191145,
+   "zoom": 15
+  },
+  {
+   "id": "rv-agden",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Agden",
+    "completed 1869",
+    "27 ha"
+   ],
+   "lon": -1.621247,
+   "lat": 53.432615,
+   "zoom": 15
+  },
+  {
+   "id": "rv-marchlyn-mawr",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Marchlyn Mawr",
+    "completed 1979",
+    "27 ha"
+   ],
+   "lon": -4.069322,
+   "lat": 53.137019,
+   "zoom": 15
+  },
+  {
+   "id": "rv-seathwaite-tarn",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Seathwaite Tarn",
+    "completed 1907",
+    "26 ha"
+   ],
+   "lon": -3.151165,
+   "lat": 54.379644,
+   "zoom": 15
+  },
+  {
+   "id": "rv-willen-lake",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Willen Lake",
+    "completed 1972",
+    "26 ha"
+   ],
+   "lon": -0.716519,
+   "lat": 52.057808,
+   "zoom": 15
+  },
+  {
+   "id": "rv-audenshaw-no-3",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Audenshaw No.3",
+    "completed 1882",
+    "26 ha"
+   ],
+   "lon": -2.134914,
+   "lat": 53.467456,
+   "zoom": 15
+  },
+  {
+   "id": "rv-more-hall",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "More Hall",
+    "completed 1929",
+    "26 ha"
+   ],
+   "lon": -1.573505,
+   "lat": 53.458211,
+   "zoom": 15
+  },
+  {
+   "id": "rv-vale-house",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Vale House",
+    "completed 1870",
+    "25 ha"
+   ],
+   "lon": -1.946638,
+   "lat": 53.475874,
+   "zoom": 15
+  },
+  {
+   "id": "rv-meldon",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Meldon",
+    "completed 1972",
+    "25 ha"
+   ],
+   "lon": -4.033562,
+   "lat": 50.684498,
+   "zoom": 15
+  },
+  {
+   "id": "rv-waskerley",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Waskerley",
+    "completed 1877",
+    "25 ha"
+   ],
+   "lon": -1.967744,
+   "lat": 54.79271,
+   "zoom": 15
+  },
+  {
+   "id": "rv-greenbooth",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Greenbooth",
+    "completed 1962",
+    "24 ha"
+   ],
+   "lon": -2.217206,
+   "lat": 53.639445,
+   "zoom": 15
+  },
+  {
+   "id": "rv-tunstall",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Tunstall",
+    "completed 1879",
+    "24 ha"
+   ],
+   "lon": -1.899535,
+   "lat": 54.766694,
+   "zoom": 15
+  },
+  {
+   "id": "rv-jumbles",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Jumbles",
+    "completed 1971",
+    "24 ha"
+   ],
+   "lon": -2.401265,
+   "lat": 53.628469,
+   "zoom": 15
+  },
+  {
+   "id": "rv-yarrow",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Yarrow",
+    "completed 1877",
+    "24 ha"
+   ],
+   "lon": -2.56757,
+   "lat": 53.635909,
+   "zoom": 15
+  },
+  {
+   "id": "rv-barden-lower",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Barden Lower",
+    "completed 1873",
+    "23 ha"
+   ],
+   "lon": -1.946588,
+   "lat": 54.005805,
+   "zoom": 15
+  },
+  {
+   "id": "rv-barden-upper",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Barden Upper",
+    "completed 1873",
+    "22 ha"
+   ],
+   "lon": -1.981619,
+   "lat": 54.01743,
+   "zoom": 15
+  },
+  {
+   "id": "rv-baitings",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Baitings",
+    "completed 1956",
+    "22 ha"
+   ],
+   "lon": -1.990074,
+   "lat": 53.666038,
+   "zoom": 15
+  },
+  {
+   "id": "rv-rhodeswood",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Rhodeswood",
+    "completed 1855",
+    "22 ha"
+   ],
+   "lon": -1.932744,
+   "lat": 53.480463,
+   "zoom": 15
+  },
+  {
+   "id": "rv-gorple-upper",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Gorple Upper",
+    "completed 1934",
+    "22 ha"
+   ],
+   "lon": -2.119925,
+   "lat": 53.778788,
+   "zoom": 15
+  },
+  {
+   "id": "rv-beacons-reservoir",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Beacons Reservoir",
+    "completed 1897",
+    "22 ha"
+   ],
+   "lon": -3.472767,
+   "lat": 51.859039,
+   "zoom": 15
+  },
+  {
+   "id": "rv-roundhill",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Roundhill",
+    "completed 1910",
+    "22 ha"
+   ],
+   "lon": -1.774773,
+   "lat": 54.187169,
+   "zoom": 15
+  },
+  {
+   "id": "rv-bottoms-longdendale",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Bottoms (Longdendale)",
+    "completed 1877",
+    "21 ha"
+   ],
+   "lon": -1.96328,
+   "lat": 53.470316,
+   "zoom": 15
+  },
+  {
+   "id": "rv-midhope",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Midhope",
+    "completed 1903",
+    "21 ha"
+   ],
+   "lon": -1.665438,
+   "lat": 53.490956,
+   "zoom": 15
+  },
+  {
+   "id": "rv-kinder",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Kinder",
+    "completed 1912",
+    "20 ha"
+   ],
+   "lon": -1.909667,
+   "lat": 53.392399,
+   "zoom": 15
+  },
+  {
+   "id": "rv-leigh-barrier-medway-fsr",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Leigh Barrier (Medway) FSR",
+    "completed 1982",
+    "19 ha"
+   ],
+   "lon": 0.232096,
+   "lat": 51.189193,
+   "zoom": 15
+  },
+  {
+   "id": "rv-caldecott-lake",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Caldecott Lake",
+    "completed 1972",
+    "19 ha"
+   ],
+   "lon": -0.705303,
+   "lat": 52.012716,
+   "zoom": 15
+  },
+  {
+   "id": "rv-cantref-reservoir",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Cantref Reservoir",
+    "completed 1892",
+    "19 ha"
+   ],
+   "lon": -3.465463,
+   "lat": 51.840216,
+   "zoom": 15
+  },
+  {
+   "id": "rv-digley",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Digley",
+    "completed 1954",
+    "18 ha"
+   ],
+   "lon": -1.838354,
+   "lat": 53.559765,
+   "zoom": 15
+  },
+  {
+   "id": "rv-lamaload",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Lamaload",
+    "completed 1963",
+    "17 ha"
+   ],
+   "lon": -2.041898,
+   "lat": 53.271224,
+   "zoom": 15
+  },
+  {
+   "id": "rv-ffynnon-llugwy",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Ffynnon Llugwy",
+    "completed 1926",
+    "17 ha"
+   ],
+   "lon": -3.95576,
+   "lat": 53.145205,
+   "zoom": 15
+  },
+  {
+   "id": "rv-wentwood",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Wentwood",
+    "completed 1904",
+    "16 ha"
+   ],
+   "lon": -2.825264,
+   "lat": 51.635443,
+   "zoom": 15
+  },
+  {
+   "id": "rv-high-maynard",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "High Maynard / Low Maynard",
+    "completed 1870",
+    "16 ha"
+   ],
+   "lon": -0.045233,
+   "lat": 51.590898,
+   "zoom": 15
+  },
+  {
+   "id": "rv-barrow-2",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Barrow 2",
+    "completed 1850",
+    "15 ha"
+   ],
+   "lon": -2.664284,
+   "lat": 51.404119,
+   "zoom": 15
+  },
+  {
+   "id": "rv-leeming",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Leeming",
+    "completed 1878",
+    "8 ha"
+   ],
+   "lon": -1.940623,
+   "lat": 53.801662,
+   "zoom": 15
+  },
+  {
+   "id": "rv-doe-park",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Doe Park",
+    "completed 1862",
+    "8 ha"
+   ],
+   "lon": -1.881374,
+   "lat": 53.800228,
+   "zoom": 15
+  },
+  {
+   "id": "rv-hewenden",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Hewenden",
+    "completed 1846",
+    "7 ha"
+   ],
+   "lon": -1.889652,
+   "lat": 53.816339,
+   "zoom": 15
+  },
+  {
+   "id": "rv-little-swinburne",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Little Swinburne",
+    "completed 1879",
+    "3 ha"
+   ],
+   "lon": -2.086845,
+   "lat": 55.090137,
+   "zoom": 15
+  },
+  {
+   "id": "rv-chew-magna",
+   "cls": "reservoir",
+   "kind": "trace",
+   "captions": [
+    "Chew Magna",
+    "completed 1850",
+    "3 ha"
+   ],
+   "lon": -2.622648,
+   "lat": 51.367078,
+   "zoom": 15
+  }
+ ]
+}

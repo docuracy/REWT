@@ -30,6 +30,23 @@
  */
 
 const CLASSES = {
+  reservoir: {
+    file: './tasks/reservoirs.json',
+    label: 'Drowned valleys',
+    blurb: 'Trace what the first edition draws where today\'s water is: the main river first, '
+         + 'from where it comes in to the dam, then each side stream, one trace each. Press '
+         + '▶ when the place is done. If the sheet cannot give you a channel, skip it and say '
+         + 'why: that is a finding too. (Reservoir list: Durant & Counsell 2018, EIDC, OGL v3.)',
+    /* Several traces to a place, so recording one must not move on. */
+    stay: true,
+    skips: ['Already water on this sheet', 'The sheet draws no watercourse here'],
+    prefill: (task) => ({
+      t_name: '',
+      t_reason: `watercourse drawn where ${task.captions[0]} reservoir now stands`,
+      t_evidence: 'the sheet named in this record draws it where there is water today',
+      t_note: '',
+    }),
+  },
   assertion: {
     file: './tasks/assertions.json',
     label: 'Old Course / New Cut',

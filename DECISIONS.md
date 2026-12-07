@@ -4680,3 +4680,16 @@ covers telling an artificial channel from a river and building the network witho
 former, and no more: dating, attestation, navigability and flow modelling stay out.
 Nothing is deleted. A channel is marked, with its evidence, and the pre-canal network is
 what the marks leave, so the modern network can still be had.
+
+---
+
+## D-115 — Tracing drowned valleys is brought forward, as its own work package
+
+*2026-12-07.* Asked by Stephen: "We ought probably to parcel up and bring forward the work
+on tracing rivers that are evident on OS 6\"-1 but which were later drowned by reservoirs."
+
+The tracer gains a list of 155 reservoirs in England and Wales, opened with
+`docs/trace/#cls=reservoir`, built by `tools/tracer/gen_reservoirs.py` from the EIDC
+inventory (OGL v3). The inventory holds the large reservoirs, so small ones are not on the
+list. Traces are held and published by the tracer as before. **Nothing in the build reads
+them yet**: joining a traced course to the network is separate work.

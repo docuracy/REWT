@@ -131,7 +131,7 @@ sources:
   redistribution: permitted
   status: unverified
   stage: 2
-  used_by: docs
+  used_by: docs; tools/tracer/gen_reservoirs.py (D-115)
   format: csv
   crs: EPSG:27700
   redistribution_label: permitted

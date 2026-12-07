@@ -443,7 +443,7 @@ sources:
       https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38
     access: open
     redistribution: permitted
-    used_by: docs
+    used_by: docs; tools/tracer/gen_reservoirs.py (D-115)
     stage: 2
     format: [csv]
     crs: "EPSG:27700"

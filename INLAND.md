@@ -3,6 +3,9 @@
 > **Changed 7 December 2026 (D-114):** the aim is now the network as it stood before the
 > canals. A plan for that is being drawn up; the work packages below are on hold, and
 > places need not be judged by hand meanwhile.
+>
+> **Separate and under way (D-115):** tracing the valleys since drowned by reservoirs, at
+> <https://docuracy.github.io/REWT/trace/#cls=reservoir>.
 
 Agreed 7 December 2026. **WP0, WP1 and WP2 are done. WP3 is under way.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.
