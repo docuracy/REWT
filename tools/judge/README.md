@@ -16,6 +16,8 @@ Local only: it uses NLS layers that stay off the public viewer (D-043).
 ## Proposals
 
 `data/interim/proposals.json` (local, not committed) holds suggestions, keyed by the
-dead end's node. A place with one is marked ✎. Choosing it draws the suggestion: links to
-turn in green, a connector dashed in purple. **Accept** saves every part of it as pending,
-recorded as proposed by its author and confirmed by you. The build never reads the file.
+dead end's node. A place with one is marked ✎. Choosing it fills in the form and draws
+the suggestion: links to turn in green, a connector dashed in purple. **I have looked:
+save** keeps it, recorded as proposed by its author and confirmed by you, and moves to the
+next place. To disagree, press Clear or choose another answer. The build never reads the
+file.

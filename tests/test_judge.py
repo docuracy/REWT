@@ -124,3 +124,16 @@ def test_a_judged_connector_never_takes_a_name_already_in_use(sandbox):
     judge.apply()
     names = [c.subject for c in curated.read_all() if c.kind == "connector"]
     assert len(names) == len(set(names))
+
+
+def test_one_saved_judgement_can_be_taken_back(sandbox):
+    for ident in ("X", "Y"):
+        judge.save({"kind": "reversal", "publisher_id": ident, "reason": "seen",
+                    "evidence": "a map", "author": "a"})
+    judge.save(_connector())
+    assert [p["what"] for p in judge.remove({"file": "reversals.csv", "index": 0})
+            if p["file"] == "reversals.csv"] == ["Y"]
+    assert len(judge.remove({"file": "connectors.geojson", "index": 0})) == 1
+    for bad in ({"file": "../x", "index": 0}, {"file": "reversals.csv", "index": 5}):
+        with pytest.raises(judge.JudgeError):
+            judge.remove(bad)

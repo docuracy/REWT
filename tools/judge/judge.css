@@ -25,3 +25,6 @@ textarea, #author { width: 100%; box-sizing: border-box; font: inherit; }
 .maplibregl-popup, .maplibregl-popup * { pointer-events: none !important; }
 #proposal { border: 2px solid #1fbf3f; border-radius: 4px; padding: 0 .6em; }
 #proposal-text { white-space: pre-line; }
+/* What just happened must not be below the fold. */
+#result:not(:empty) { position: sticky; bottom: 0; margin: 0; padding: .6em; background: #fff3c4;
+  border: 1px solid #b58900; border-radius: 4px; white-space: pre-line; }

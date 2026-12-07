@@ -46,7 +46,10 @@ GET = {
 POST = {
     "/api/preview": judge.preview,
     "/api/save": lambda body: {"pending": judge.save(body)},
-    "/api/accept": lambda body: {"pending": judge.accept(body)},
+    "/api/accept": lambda body: {"pending": judge.accept(body),
+                                 "proposals": judge.proposals()},
+    "/api/remove": lambda body: {"pending": judge.remove(body),
+                                 "proposals": judge.proposals()},
     "/api/discard": lambda body: {"pending": judge.discard()},
     "/api/apply": lambda body: {"applied": judge.apply()},
 }

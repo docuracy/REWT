@@ -313,12 +313,17 @@ def preview(request: dict) -> dict:
     if request.get("kind") == "dead_end":
         raise JudgeError("leaving a dead end changes nothing to preview; save it")
     with tempfile.TemporaryDirectory() as tmp:
-        result = _compare(draft(request, Path(tmp)))
+        if request.get("proposed"):
+            directory = _with_pending(Path(tmp), _proposed(request))
+        else:
+            directory = draft(request, Path(tmp))
+        result = _compare(directory)
     freed = [i for i in result.before.stranded
              if i in result.after.length and i not in result.after.stranded]
     return {
         "gained_km": result.gained_km, "lost_km": result.lost_km,
-        "freed": freed, "warnings": _warnings(request),
+        "freed": freed,
+        "warnings": [] if request.get("proposed") else _warnings(request),
     }
 
 
@@ -337,15 +342,37 @@ def proposals() -> dict:
     if not PROPOSALS.exists():
         return {}
     out = json.loads(PROPOSALS.read_text(encoding="utf-8"))
+    judged = [row for directory in (paths.CURATED, PENDING)
+              for row in _judged(directory)]
     for proposal in out.values():
+        proposal["saved"] = all(_key(item) in judged for item in proposal["items"])
         for item in proposal["items"]:
             if item["kind"] == "connector":
                 item["lonlat"] = [list(_TO_WGS.transform(*c)) for c in item["coordinates"]]
     return out
 
 
-def accept(request: dict) -> list[dict]:
-    """A person agreeing with a suggestion: every part of it becomes pending, or none."""
+def _key(item: dict) -> tuple:
+    """What a judgement acts on, however it is worded."""
+    if item["kind"] == "connector":
+        return ("connector", *(round(v) for c in item["coordinates"] for v in c))
+    return ("reversal", item.get("publisher_id"))
+
+
+def _judged(directory: Path) -> list[tuple]:
+    out = [("reversal", r["publisher_id"]) for r in _read_csv(directory / "reversals.csv")]
+    path = directory / "connectors.geojson"
+    if path.exists():
+        out += [_key({"kind": "connector", "coordinates": f["geometry"]["coordinates"]})
+                for f in json.loads(path.read_text(encoding="utf-8"))["features"]
+                # A rule's refused connector is not a person's judgement of the place.
+                if "rule" not in f["properties"].get("author", "")]
+    return out
+
+
+def _proposed(request: dict) -> list[tuple[str, dict]]:
+    """The rows a suggestion becomes once this person agrees with it. A reason or
+    evidence they have rewritten replaces the suggested one in every part."""
     proposal = proposals().get(request.get("node_id"))
     author = (request.get("author") or "").strip()
     if not proposal:
@@ -353,20 +380,62 @@ def accept(request: dict) -> list[dict]:
     if not author:
         raise JudgeError("say who looked")
     by = proposal["by"]
-    entries = [entry({
-        **item, "name": proposal["name"], "author": f"{by}, confirmed by {author}",
-        "evidence": f"{item['evidence']} Proposed by {by}; confirmed on the map by {author}.",
-    }) for item in proposal["items"]]
+    out = []
+    for item in proposal["items"]:
+        reason = request.get("reason")
+        evidence = request.get("evidence")
+        reason = item["reason"] if reason is None else reason
+        evidence = item["evidence"] if evidence is None else evidence
+        if evidence.strip():
+            evidence = f"{evidence.strip()} Proposed by {by}; confirmed on the map by {author}."
+        out.append(entry({**item, "name": proposal["name"], "reason": reason,
+                          "evidence": evidence, "author": f"{by}, confirmed by {author}"}))
+    return out
+
+
+def _with_pending(directory: Path, entries: list[tuple[str, dict]]) -> Path:
+    """The pending judgements plus these, in `directory`, checked."""
+    if PENDING.is_dir():
+        shutil.copytree(PENDING, directory, dirs_exist_ok=True)
+    for filename, row in entries:
+        _append(directory, filename, row)
+    _check(directory)
+    return directory
+
+
+def accept(request: dict) -> list[dict]:
+    """A person agreeing with a suggestion: every part of it becomes pending, or none."""
+    entries = _proposed(request)
     with tempfile.TemporaryDirectory() as tmp:
-        directory = Path(tmp)
-        if PENDING.is_dir():
-            shutil.copytree(PENDING, directory, dirs_exist_ok=True)
-        for filename, row in entries:
-            _append(directory, filename, row)
-        _check(directory)
-        _compare(directory)
+        _compare(_with_pending(Path(tmp), entries))
     for filename, row in entries:
         _append(PENDING, filename, row)
+    return pending()
+
+
+def remove(request: dict) -> list[dict]:
+    """Take back one saved judgement, by its file and its place in that file."""
+    name, index = request.get("file"), request.get("index")
+    path = PENDING / str(name)
+    if name == "connectors.geojson" and path.exists():
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        rows = doc["features"]
+    elif name in _COLUMNS and path.exists():
+        rows = _read_csv(path)
+    else:
+        raise JudgeError("that is not saved")
+    if not isinstance(index, int) or not 0 <= index < len(rows):
+        raise JudgeError("that is not saved")
+    del rows[index]
+    if not rows:
+        path.unlink()
+    elif name == "connectors.geojson":
+        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n",
+                        encoding="utf-8")
+    else:
+        path.unlink()
+        for row in rows:
+            _append(PENDING, name, row)
     return pending()
 
 
@@ -374,14 +443,15 @@ def pending() -> list[dict]:
     out = []
     path = PENDING / "connectors.geojson"
     if path.exists():
-        for f in json.loads(path.read_text(encoding="utf-8"))["features"]:
+        for index, f in enumerate(json.loads(path.read_text(encoding="utf-8"))["features"]):
             line = _wgs(shapely.LineString(f["geometry"]["coordinates"]))
-            out.append({"file": path.name, "what": f["properties"]["name"],
+            out.append({"file": path.name, "index": index, "what": f["properties"]["name"],
                         "reason": f["properties"]["reason"],
                         "lonlat": shapely.get_coordinates(line).tolist()})
     for name, columns in _COLUMNS.items():
-        out += [{"file": name, "what": " → ".join(r[c] for c in columns[:-4]),
-                 "reason": r["reason"]} for r in _read_csv(PENDING / name)]
+        out += [{"file": name, "index": index, "what": " → ".join(r[c] for c in columns[:-4]),
+                 "reason": r["reason"]}
+                for index, r in enumerate(_read_csv(PENDING / name))]
     return out
 
 

@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const BEAT = 'https://docuracy.github.io/beat/';
 const empty = () => ({ type: 'FeatureCollection', features: [] });
 
-const state = { queue: [], proposals: {}, current: null, points: [], picked: {}, ready: false, renders: 0 };
+const state = { queue: [], proposals: {}, done: new Set(), asProposed: false, current: null, points: [], picked: {}, ready: false, renders: 0 };
 window.judge = state;                       // for the test harness
 
 async function api(path, body) {
@@ -99,15 +99,17 @@ map.on('load', async () => {
 });
 
 // --------------------------------------------------------------------- queue
+const isDone = r => r.explained || state.done.has(r.node_id) || !!state.proposals[r.node_id]?.saved;
+
 function showQueue() {
   const min = +$('min-km').value || 0;
   const rows = state.queue.filter(r => r.stranded_km >= min);
   $('count').textContent = `${rows.length} places`;
   $('queue').replaceChildren(...rows.map(r => {
     const li = document.createElement('li'), b = document.createElement('button');
-    li.className = r.explained ? 'explained' : '';
+    li.className = isDone(r) ? 'explained' : '';
     b.type = 'button';
-    b.textContent = `${r.rank}. ${r.stranded_km.toFixed(0)} km  ${r.name || 'unnamed'} (${r.basin || 'no basin'})${r.refused ? ' ⚠' : ''}${state.proposals[r.node_id] ? ' ✎' : ''}`;
+    b.textContent = `${r.rank}. ${r.stranded_km.toFixed(0)} km  ${r.name || 'unnamed'} (${r.basin || 'no basin'})${r.refused ? ' ⚠' : ''}${isDone(r) ? ' ✓ saved' : state.proposals[r.node_id] ? ' ✎' : ''}`;
     b.setAttribute('aria-current', r === state.current);
     b.onclick = () => choose(r);
     li.append(b);
@@ -126,6 +128,7 @@ async function choose(row) {
   $('facts').textContent = `${row.basin || 'no basin'} · ${row.form} · ${row.easting.toFixed(0)} E ${row.northing.toFixed(0)} N · nearest draining water ${row.draining_m.toFixed(0)} m` +
     (row.draining_name ? ` (${row.draining_name})` : '') + (row.refused ? ` · refused connector: ${row.refused}` : '');
   showProposal(row);
+  document.querySelector('#queue [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const here = [row.lon, row.lat];
   map.getSource('here').setData({ type: 'Point', coordinates: here });
   map.jumpTo({ center: here, zoom: 15 });
@@ -139,22 +142,42 @@ async function choose(row) {
 }
 
 // ----------------------------------------------------------------- proposals
-// Drawn, never saved, until a person says they have looked.
+// A proposal fills the form in. Nothing is saved until the person presses Save.
+const suggested = (p, field) => [...new Set(p.items.map(i => i[field]))].join('\n\n');
+
 function showProposal(row) {
   const p = state.proposals[row.node_id];
   $('proposal').hidden = !p;
   if (!p) return;
+  $('proposal-title').textContent = p.saved ? 'Already saved' : 'Proposed: check the map, then Save';
   $('proposal-text').textContent = `${p.by}: ${p.summary}`;
+  if (p.saved) return;
+  document.querySelector(`input[name=kind][value=${p.items[0].kind}]`).checked = true;
+  clearDraft();
+  state.asProposed = true;
+  $('save').textContent = 'I have looked: save';
+  $('hint').textContent = 'Filled in from the proposal. To judge it differently, press Clear or choose another answer.';
+  $('reason').value = suggested(p, 'reason');
+  $('evidence').value = suggested(p, 'evidence');
   const turn = p.items.filter(i => i.kind === 'reversal').map(i => i.publisher_id);
   map.setFilter('freed', ['in', ['get', 'publisher_id'], ['literal', turn]]);
   map.getSource('draft').setData({ type: 'FeatureCollection', features: p.items.filter(i => i.lonlat)
     .map(i => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: i.lonlat }, properties: {} })) });
 }
-$('accept').onclick = () => act('Checking that the build would apply it…', async () => {
-  const r = await api('api/accept', { node_id: state.current.node_id, author: $('author').value });
-  showPending(r.pending);
-  return 'Saved. Not applied yet.';
-});
+
+// What is sent when agreeing: only words the person changed replace the suggested ones.
+function agreement() {
+  const p = state.proposals[state.current.node_id];
+  const changed = field => $(field).value === suggested(p, field) ? null : $(field).value;
+  return { node_id: state.current.node_id, author: $('author').value, proposed: true,
+    reason: changed('reason'), evidence: changed('evidence') };
+}
+
+// The person is judging for themselves: the suggested words are not theirs.
+function ownJudgement() {
+  if (state.asProposed) { $('reason').value = ''; $('evidence').value = ''; }
+  clearDraft();
+}
 
 // ------------------------------------------------------------------- drawing
 const kind = () => document.querySelector('input[name=kind]:checked').value;
@@ -166,7 +189,8 @@ const HINTS = {
 };
 
 function clearDraft() {
-  state.points = []; state.picked = {};
+  state.points = []; state.picked = {}; state.asProposed = false;
+  $('save').textContent = 'Save';
   $('result').textContent = '';
   $('hint').textContent = HINTS[kind()];
   if (map.getSource('draft')) {
@@ -174,8 +198,8 @@ function clearDraft() {
     map.setFilter('freed', ['in', ['get', 'survey_id'], ['literal', []]]);
   }
 }
-$('clear').onclick = clearDraft;
-for (const radio of document.querySelectorAll('input[name=kind]')) radio.onchange = clearDraft;
+$('clear').onclick = ownJudgement;
+for (const radio of document.querySelectorAll('input[name=kind]')) radio.onchange = ownJudgement;
 clearDraft();
 
 function drawDraft() {
@@ -188,7 +212,8 @@ function drawDraft() {
 
 async function onClick(e) {
   const k = kind();
-  if (!state.current || k === 'dead_end') return;
+  // A stray click on the map must not throw a proposal away.
+  if (!state.current || k === 'dead_end' || state.asProposed) return;
   const metresPerPixel = 156543 * Math.cos(e.lngLat.lat * Math.PI / 180) / 2 ** (map.getZoom() + 1);
   const within = Math.max(2, Math.min(300, 10 * metresPerPixel));
   try {
@@ -231,7 +256,7 @@ async function act(label, fn) {
 }
 
 $('preview').onclick = () => act('Working through the repair…', async () => {
-  const r = await api('api/preview', request());
+  const r = await api('api/preview', state.asProposed ? { ...agreement(), kind: kind() } : request());
   map.setFilter('freed', ['in', ['get', 'survey_id'], ['literal', r.freed]]);
   return [`Pending and this: ${r.gained_km.toFixed(1)} km freed, ${r.lost_km.toFixed(1)} km newly stranded.`, ...r.warnings].join('\n');
 });
@@ -239,20 +264,45 @@ $('preview').onclick = () => act('Working through the repair…', async () => {
 function showPending(items) {
   $('pending-n').textContent = items.length;
   $('pending').replaceChildren(...items.map(i => {
-    const li = document.createElement('li');
-    li.textContent = `${i.file.split('.')[0]}: ${i.what}. ${i.reason}`;
+    const li = document.createElement('li'), x = document.createElement('button');
+    li.textContent = `${i.file.split('.')[0]}: ${i.what}. ${i.reason} `;
+    x.type = 'button';
+    x.textContent = 'Remove';
+    x.onclick = () => act('Removing…', async () => {
+      const r = await api('api/remove', { file: i.file, index: i.index });
+      state.proposals = r.proposals;
+      state.done.clear();
+      showPending(r.pending);
+      showQueue();
+      if (state.current) await choose(state.current);
+      return 'Removed.';
+    });
+    li.append(x);
     return li;
   }));
   map.getSource('pending').setData({ type: 'FeatureCollection', features: items.filter(i => i.lonlat)
     .map(i => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: i.lonlat }, properties: {} })) });
 }
 
+// After saving, say what was saved and move to the next place not yet judged.
+async function advance() {
+  const saved = state.current;
+  state.done.add(saved.node_id);
+  const min = +$('min-km').value || 0;
+  const rows = state.queue.filter(r => r.stranded_km >= min);
+  const at = rows.indexOf(saved);
+  const next = [...rows.slice(at + 1), ...rows.slice(0, at)].find(r => !isDone(r));
+  if (next) await choose(next); else { clearDraft(); showQueue(); }
+  return `✓ Saved no. ${saved.rank}, ${saved.name || 'unnamed'}. Not applied yet.` +
+    (next ? `\nNow showing no. ${next.rank}.` : '');
+}
+
 $('save').onclick = () => act('Checking that the build would apply it…', async () => {
-  const r = await api('api/save', request());
+  const proposed = state.asProposed;
+  const r = await api(proposed ? 'api/accept' : 'api/save', proposed ? agreement() : request());
+  if (r.proposals) state.proposals = r.proposals;
   showPending(r.pending);
-  clearDraft();
-  $('reason').value = ''; $('evidence').value = '';
-  return 'Saved. Not applied yet.';
+  return advance();
 });
 $('apply').onclick = () => act('Applying…', async () => {
   const r = await api('api/apply', {});
@@ -261,7 +311,7 @@ $('apply').onclick = () => act('Applying…', async () => {
 });
 $('discard').onclick = () => {
   if (!$('pending').children.length) return;
-  if ($('discard').dataset.sure) return act('Discarding…', async () => { showPending((await api('api/discard', {})).pending); delete $('discard').dataset.sure; $('discard').textContent = 'Discard all'; return 'Discarded.'; });
+  if ($('discard').dataset.sure) return act('Discarding…', async () => { showPending((await api('api/discard', {})).pending); state.done.clear(); state.proposals = (await api('api/queue')).proposals; showQueue(); delete $('discard').dataset.sure; $('discard').textContent = 'Discard all'; return 'Discarded.'; });
   $('discard').dataset.sure = '1';
   $('discard').textContent = 'Click again to discard';
   setTimeout(() => { delete $('discard').dataset.sure; $('discard').textContent = 'Discard all'; }, 4000);
