@@ -1,6 +1,6 @@
 # Current phase: make the inland network drain
 
-Agreed direction, 7 December 2026. **Not started.** `PLAN.md` remains the specification;
+Agreed 7 December 2026; implementation begins with WP0. `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.
 
 ## Goal and definition of done
@@ -15,7 +15,7 @@ reported but not worked on.
   person-written reason in `data/curated/`.
 - No in-scope basin has more than 25 km stranded.
 
-The thresholds are proposals, to be revisited after WP3. The River Nith and River Earn
+The thresholds are accepted, and are to be revisited after WP3. The River Nith and River Earn
 basin groups are estuary amalgams and are left out of the count (R-02).
 
 ## Rebuild time
@@ -66,8 +66,6 @@ country. **Basins remain the unit for dividing the human work** and for reportin
 | WP6 | **General join rules** (R-04, R-05, R-06); re-examine the 16 connectors climbing over 2 m. | The examples in `rules/0001.md` resolve | 2 days |
 | WP7 | **Close out.** Full rebuild including sea; every shortfall named. | `PLAN.md` §9 checklist | 1–2 days |
 
-WP0 and WP1 need none of the decisions below.
-
 ## Reuse, do not rebuild
 
 - **Six-inch first edition:** `beat/docs/js/seamless_lib.js`, served from
@@ -84,10 +82,10 @@ Everything in `tools/router/` and `docs/router/`; R-01, R-03, R-13 and the full 
 `rules/H3-002.md` (sea network only); `rules/WEIR-LITIGATION.md` (Stage 2); tooling aimed
 at the the restricted set approach; tracer phases 2–7; viewer polish (R-10, R-11).
 
-## Open decisions (recommendation first)
+## Decided (7 December 2026)
 
-1. **Six-inch as evidence for a Stage 1 patch?** Yes, only to locate a present-day
-   connection, sheet cited, no date. An old course that differs waits for Stage 2.
-2. **Where the judging page lives:** local or behind the tracer sign-in (D-043).
-3. **Thresholds above:** accept, revisit after WP3.
-4. **Sessions:** one implementer and one independent reviewer.
+1. **The six-inch map may be evidence for a Stage 1 patch**, only to locate a present-day
+   connection, with the sheet cited and no date. An old course that differs waits for Stage 2.
+2. **The judging page is local or behind the tracer sign-in** (D-043).
+3. **The thresholds above stand** until reviewed after WP3.
+4. **One implementer and one independent reviewer**, not the six roles of `TEAM.md`.

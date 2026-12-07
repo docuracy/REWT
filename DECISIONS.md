@@ -4527,3 +4527,16 @@ reason, it would still be there.
 
 *(The message of `cb70686` cannot be rewritten — it is pushed and shared. This entry is the
 correction; anyone reading that commit should read this beside it.)*
+
+---
+
+## D-106 — The inland network first, with a short definition of done
+
+*2026-12-07, decided with Stephen.*
+
+Work had run into coastal routing while the inland rules of 3 September were still only
+proposed. The current phase is `INLAND.md`: make the inland network drain, with measurable
+thresholds, coastal connections parked. It also settles four points: the six-inch map may
+locate a present-day connection (sheet cited, no date); the judging page is local or gated
+(D-043); the thresholds stand until reviewed after WP3; and the work is done by one
+implementer with one independent reviewer rather than the six roles of `TEAM.md`.
