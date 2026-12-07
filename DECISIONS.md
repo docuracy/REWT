@@ -4693,3 +4693,12 @@ The tracer gains a list of 155 reservoirs in England and Wales, opened with
 inventory (OGL v3). The inventory holds the large reservoirs, so small ones are not on the
 list. Traces are held and published by the tracer as before. **Nothing in the build reads
 them yet**: joining a traced course to the network is separate work.
+
+---
+
+## D-116 — Canal construction dates are wanted
+
+*2026-12-07.* Stephen asked for the public data that would say how to handle each canal
+removal "and date their construction". This widens D-114 by one thing: the date a canal or
+cut was made. Navigability and flow modelling stay out. A date carries its source, and one
+from a source that may not be redistributed is a check, not an export.
