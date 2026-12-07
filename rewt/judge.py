@@ -9,6 +9,7 @@ reason and the evidence for it are required, and come from the person looking.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import shutil
 import tempfile
@@ -92,11 +93,44 @@ WHERE ST_Intersects(l.geom, ST_MakeEnvelope(?, ?, ?, ?))
 """
 
 
+# What the saved judgements free, remembered for as long as they are unchanged.
+_FREED: dict = {}
+
+
+def _digest() -> str:
+    files = sorted(PENDING.glob("*")) if PENDING.is_dir() else []
+    return hashlib.sha256(b"".join(f.name.encode() + f.read_bytes() for f in files)).hexdigest()
+
+
+def _freed_ids(result) -> list[str]:
+    return [i for i in result.before.stranded
+            if i in result.after.length and i not in result.after.stranded]
+
+
+def _remember(result) -> None:
+    """Keep what a save has just worked out, so drawing does not work it out again."""
+    if result:
+        _FREED[_digest()] = set(_freed_ids(result))
+
+
+def _saved_effect() -> tuple[set[str], set[str]]:
+    """The survey links the saved judgements turn, and those they would free."""
+    turned = {r["publisher_id"] for r in _read_csv(PENDING / "reversals.csv")}
+    if not _judged(PENDING) and not _read_csv(PENDING / "junctions.csv"):
+        return turned, set()
+    key = _digest()
+    if key not in _FREED:
+        result = _compare(PENDING)
+        _FREED[key] = set(_freed_ids(result)) if result else set()
+    return turned, _FREED[key]
+
+
 def near(easting: float, northing: float, radius_m: float) -> dict:
     """Everything the page draws around a place, in WGS84. Opens the database only
     for the length of the call, so a build is not blocked while a person looks."""
     box = [easting - radius_m, northing - radius_m, easting + radius_m, northing + radius_m]
     envelope = "ST_MakeEnvelope(?, ?, ?, ?)"
+    turned, freed = _saved_effect()
     with db.session(read_only=True) as con:
         links = con.execute(_NEAR_LINKS, box).df()
         structures = con.execute(
@@ -108,6 +142,13 @@ def near(easting: float, northing: float, radius_m: float) -> dict:
         corrections = con.execute(
             f"SELECT subject, applied, skip_reason, ST_AsWKB(geom) AS wkb FROM correction "
             f"WHERE kind = 'connector' AND ST_Intersects(geom, {envelope})", box).df()
+
+    # Drawn as it will be once the saved judgements are applied.
+    saved = links["publisher_id"].isin(turned)
+    links["saved_turn"] = saved
+    links["reversed"] = links["reversed"].fillna(False).astype(bool) ^ saved
+    links.loc[links["survey_id"].isin(freed) & (links["state"] == "stranded"),
+              "state"] = "saved"
 
     def features(frame, flip: str | None = None) -> dict:
         out = []
@@ -318,8 +359,7 @@ def preview(request: dict) -> dict:
         else:
             directory = draft(request, Path(tmp))
         result = _compare(directory)
-    freed = [i for i in result.before.stranded
-             if i in result.after.length and i not in result.after.stranded]
+    freed = _freed_ids(result)
     return {
         "gained_km": result.gained_km, "lost_km": result.lost_km,
         "freed": freed,
@@ -329,11 +369,13 @@ def preview(request: dict) -> dict:
 
 def save(request: dict) -> list[dict]:
     """Keep a judgement, if the build would act on it. Preview need not come first."""
+    result = None
     with tempfile.TemporaryDirectory() as tmp:
         directory = draft(request, Path(tmp))
         if request.get("kind") != "dead_end":
-            _compare(directory)
+            result = _compare(directory)
     _append(PENDING, *entry(request))
+    _remember(result)
     return pending()
 
 
@@ -407,9 +449,10 @@ def accept(request: dict) -> list[dict]:
     """A person agreeing with a suggestion: every part of it becomes pending, or none."""
     entries = _proposed(request)
     with tempfile.TemporaryDirectory() as tmp:
-        _compare(_with_pending(Path(tmp), entries))
+        result = _compare(_with_pending(Path(tmp), entries))
     for filename, row in entries:
         _append(PENDING, filename, row)
+    _remember(result)
     return pending()
 
 

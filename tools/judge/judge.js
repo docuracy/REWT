@@ -61,7 +61,7 @@ function arrow() {
   return g.getImageData(0, 0, 18, 18);
 }
 
-const colour = ['match', ['get', 'state'], 'stranded', '#d7191c', 'sea', '#1a9e8f', '#2166ac'];
+const colour = ['match', ['get', 'state'], 'stranded', '#d7191c', 'saved', '#8e44ad', 'sea', '#1a9e8f', '#2166ac'];
 map.on('load', async () => {
   map.addImage('arrow', arrow());
   for (const id of ['water', 'links', 'connectors', 'structures', 'draft', 'pending', 'here'])
@@ -84,7 +84,8 @@ map.on('load', async () => {
     const p = f.properties;
     const text = f.layer.id === 'structures' ? `${p.kind}: ${p.description || ''}`
       : f.layer.id === 'refused' ? `refused: ${p.skip_reason}`
-      : `${p.name || 'unnamed'} (${p.form || p.origin}), ${p.state}`;
+      : `${p.name || 'unnamed'} (${p.form || p.origin}), ${p.state === 'saved' ? 'will drain once applied' : p.state}` +
+        (p.saved_turn ? ', turned by your saved judgement' : '');
     popup.setLngLat(e.lngLat).setText(text).addTo(map);
   });
   map.on('click', onClick);
