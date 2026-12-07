@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import shapely
 
-from .. import config, curated, db, graph, paths
+from .. import config, crossings, curated, db, graph, paths
 from ..pipeline import PIPELINE, StageError, artefact
 from ..report import Report, log
 
@@ -41,6 +41,37 @@ def explained() -> set[str]:
             f"{curated.DEAD_ENDS} names node(s) the network does not have: "
             + ", ".join(unknown))
     return {j.subject for j in judged}
+
+
+def suspect_connectors() -> pd.DataFrame:
+    """Applied connectors that join a canal to a watercourse passing under it."""
+    crossed = crossings.Crossings()
+    rows = db.df(
+        "SELECT subject, author, ST_AsWKB(geom) AS wkb FROM correction "
+        "WHERE kind = 'connector' AND applied ORDER BY subject")
+    out = []
+    for subject, author, wkb in rows.itertuples(index=False):
+        line = shapely.get_coordinates(shapely.from_wkb(bytes(wkb)))
+        if culvert := crossed.joined_by(line):
+            out.append((subject, culvert, author, round(line[0][0], 1), round(line[0][1], 1)))
+    return pd.DataFrame(out, columns=["connector", "culvert", "author", "easting", "northing"])
+
+
+def _joined(g, which: np.ndarray) -> np.ndarray:
+    """A representative node for every node, merging the ends of the chosen edges."""
+    parent = np.arange(g.n_nodes)
+
+    def find(n: int) -> int:
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = int(parent[n])
+        return n
+
+    for a, b in zip(g.u[which], g.v[which]):
+        ra, rb = find(int(a)), find(int(b))
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+    return np.array([find(n) for n in range(g.n_nodes)])
 
 
 def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
@@ -85,34 +116,37 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         ["stranded_km", "basin_id"], ascending=[False, True]).reset_index(drop=True)
 
     # --------------------------------------------------------------- the queue
-    # Dead ends of the unreached network: water arrives and nothing leaves.
-    has_out = np.zeros(g.n_nodes, bool)
-    has_out[g.u] = True
-    ends = np.unique(g.v[unreached])
-    ends = ends[~has_out[ends]]
+    # Dead ends of the unreached network: water arrives and nothing leaves. A stretch
+    # of two-way water has no far end of its own, so its nodes are taken as one place.
+    place = _joined(g, (g.mode == "both") & unreached)
+    up, down = place[g.u], place[g.v]
+    leaves = np.zeros(g.n_nodes, bool)
+    leaves[up[up != down]] = True
+    ends = np.unique(down[unreached])
+    ends = ends[~leaves[ends]]
 
-    by_down = graph._csr_by_key(g.v, g.n_nodes)
+    by_down = graph._csr_by_key(down, g.n_nodes)
     seen_by_any = np.zeros(g.n_edges, bool)
     rows = []
     for end in ends:
-        stack, nodes, above = [int(end)], {int(end)}, []
+        stack, places, above = [int(end)], {int(end)}, []
         while stack:
             for i in by_down.gather(np.asarray([stack.pop()], dtype=np.int64)):
                 if not unreached[i]:
                     continue
                 above.append(int(i))
-                up = int(g.u[i])
-                if up not in nodes:
-                    nodes.add(up)
-                    stack.append(up)
+                if int(up[i]) not in places:
+                    places.add(int(up[i]))
+                    stack.append(int(up[i]))
         above = np.asarray(above, dtype=np.int64)
         seen_by_any[above] = True
         km = float(g.length[above][stranded[above]].sum()) / 1000.0
         if km <= 0:
             continue
         arriving = [int(i) for i in by_down.gather(np.asarray([end], dtype=np.int64))]
-        main = max(arriving, key=lambda i: (g.length[i], g.edge_ids[i]))
-        rows.append((str(g.nodes[end]), km, str(g.edge_ids[main]),
+        # The place to look: where the longest one-way water arrives, if any does.
+        main = max(arriving, key=lambda i: (up[i] != down[i], g.length[i], g.edge_ids[i]))
+        rows.append((str(g.nodes[g.v[main]]), km, str(g.edge_ids[main]),
                      edges["basin_id"].iat[main], edges["form"].iat[main]))
     queue = pd.DataFrame(
         rows, columns=["node_id", "stranded_km", "arriving_link", "basin_id", "form"])
@@ -151,6 +185,9 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         for i, j in zip(*pairs):
             queue.at[i, "refused"] = refused["subject"].iat[j]
 
+    crossed = crossings.Crossings()
+    queue["culvert"] = [crossed.at(e, n) for e, n in zip(queue["easting"], queue["northing"])]
+
     queue = queue.sort_values(
         ["stranded_km", "node_id"], ascending=[False, True]).reset_index(drop=True)
     queue.insert(0, "rank", np.arange(1, len(queue) + 1))
@@ -184,7 +221,7 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     "inland",
     "the inland yardstick: stranded length per basin, and the ranked queue of dead ends",
     reads=["edge", "link", "repair_link", "node", "repair_node", "basin", "link_scope",
-           "link_reach", "link_sea_reach", "correction"],
+           "link_reach", "link_sea_reach", "correction", "structure"],
     writes=["inland_queue", "inland_basin"],
     params=["inland"],
     always=True,
@@ -206,6 +243,10 @@ def run() -> dict:
         out / "inland_queue.csv", index=False)
     basins[basins[["stranded_km", "sea_only_km"]].sum(axis=1) > 0].round(2).to_csv(
         out / "inland_basins.csv", index=False)
+
+    suspect = suspect_connectors()
+    suspect.to_csv(out / "canal_crossings.csv", index=False)
+    totals["connectors_across_a_culvert"] = len(suspect)
 
     big, per_basin = p("inland.dead_end_km"), p("inland.basin_km")
     log.table(

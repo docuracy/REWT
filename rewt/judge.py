@@ -20,7 +20,7 @@ import pandas as pd
 import shapely
 from pyproj import Transformer
 
-from . import config, curated, db, paths
+from . import config, crossings, curated, db, paths
 
 PENDING = paths.INTERIM / "pending"
 # Suggestions waiting for a person. Never read by the build, and never applied from here.
@@ -77,7 +77,7 @@ def queue() -> list[dict]:
 _NEAR_LINKS = """
 SELECT e.link_id, coalesce(rl.parent_link_id, e.link_id) AS survey_id,
        l.publisher_id, l.name, e.form, e.origin, e.reversed, e.length_m,
-       e.from_node, e.to_node,
+       e.from_node, e.to_node, e.mode,
        coalesce(s.in_scope, false) AS in_scope,
        CASE WHEN r.reaches_tidal THEN 'drains'
             WHEN q.reaches_sea THEN 'sea' ELSE 'stranded' END AS state,
@@ -339,14 +339,20 @@ def _warnings(request: dict) -> list[str]:
     from .stages import repair
 
     line = shapely.LineString([to_bng(*c) for c in request["lonlat"]])
+    out = []
+    with db.session(read_only=True) as con, db.adopt(con):
+        culvert = crossings.Crossings().joined_by(shapely.get_coordinates(line))
+    if culvert:
+        out.append(f"WARNING: this joins a canal to a watercourse beside {culvert}. The "
+                   "watercourse probably passes under the canal and should not be joined.")
     frame = pd.DataFrame({"kind": ["connector"], "correction_id": ["draft"],
                           "wkb": [shapely.to_wkb(line)]})
     rise = repair._rises_by_correction(frame).get("draft")
     limit = float(config.param("connectors.max_rise_m"))
     if rise is not None and rise > limit:
-        return [f"WARNING: this climbs {rise:,.1f} m on the 50 m terrain model. It "
-                "will be applied on your word; check which way the water runs."]
-    return []
+        out.append(f"WARNING: this climbs {rise:,.1f} m on the 50 m terrain model. It "
+                   "will be applied on your word; check which way the water runs.")
+    return out
 
 
 def preview(request: dict) -> dict:

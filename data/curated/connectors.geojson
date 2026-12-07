@@ -32581,6 +32581,236 @@
     "author": "Claude, confirmed by Stephen Gadd",
     "dated": "2026-12-07"
    }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      408098.0,
+      399474.0
+     ],
+     [
+      408071.0,
+      399473.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Irwell at 408,098 399,474",
+    "reason": "The Longdendale reservoirs pass the Etherow down from one to the next. The survey line breaks at five places, each stepping down.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 408,098 E 399,474 N and is joined 27 m on, at 408,071 E 399,473 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      407853.77,
+      399345.77
+     ],
+     [
+      407846.78,
+      399337.65
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Irwell at 407,854 399,346",
+    "reason": "The Longdendale reservoirs pass the Etherow down from one to the next. The survey line breaks at five places, each stepping down.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 407,854 E 399,346 N and is joined 11 m on, at 407,847 E 399,338 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      404310.12,
+      398090.79
+     ],
+     [
+      404333.49,
+      397989.75
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Irwell at 404,310 398,091",
+    "reason": "The Longdendale reservoirs pass the Etherow down from one to the next. The survey line breaks at five places, each stepping down.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 404,310 E 398,091 N and is joined 104 m on, at 404,333 E 397,990 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      403249.62,
+      397330.64
+     ],
+     [
+      403187.94,
+      397282.29
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Irwell at 403,250 397,331",
+    "reason": "The Longdendale reservoirs pass the Etherow down from one to the next. The survey line breaks at five places, each stepping down.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 403,250 E 397,331 N and is joined 78 m on, at 403,188 E 397,282 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      402380.04,
+      397154.56
+     ],
+     [
+      402249.21,
+      397108.21
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Irwell at 402,380 397,155",
+    "reason": "The Longdendale reservoirs pass the Etherow down from one to the next. The survey line breaks at five places, each stepping down.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 402,380 E 397,155 N and is joined 139 m on, at 402,249 E 397,108 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      489202.0,
+      156451.0
+     ],
+     [
+      489291.0,
+      156578.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Basingstoke Canal at 489,202 156,451, judgement 2",
+    "reason": "The Basingstoke Canal crosses the railway on the Frimley Aqueduct. A rule refused this join because the 50 m terrain model sees the cutting underneath.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 489,202 E 156,451 N and is joined 155 m on, at 489,291 E 156,578 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      330855.0,
+      518883.0
+     ],
+     [
+      330816.0,
+      518917.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Derwent at 330,855 518,883",
+    "reason": "St John's Beck is the outflow of Thirlmere. The line through the reservoir stops short of it, at the dam.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 330,855 E 518,883 N and is joined 52 m on, at 330,816 E 518,917 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      349130.0,
+      95803.0
+     ],
+     [
+      349151.0,
+      95766.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Mangerton River at 349,130 95,803",
+    "reason": "The Mangerton River stops 42 m short of the channel that carries on to the sea.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 349,130 E 95,803 N and is joined 43 m on, at 349,151 E 95,766 N. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      437124.0,
+      329168.0
+     ],
+     [
+      437151.0,
+      329167.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Trent and Mersey Canal at 437,124 329,168",
+    "reason": "The Trent and Mersey passes through Swarkestone Lock. The line breaks for 27 m and the length below is drawn running back into the lock.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 437,124 E 329,168 N and is joined 27 m on, at 437,151 E 329,167 N. Canal & River Trust register: Lock 5, Swarkestone Lock. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      383142.0,
+      397566.0
+     ],
+     [
+      383117.0,
+      397566.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Ashton Canal at 383,142 397,566",
+    "reason": "The Ashton Canal falls west into Manchester and joins the Rochdale Canal. Six lengths are drawn running uphill, and the Rochdale line breaks for 25 m at a lock.",
+    "evidence": "OS Open Rivers 2026-04: the line stops at 383,142 E 397,566 N and is joined 25 m on, at 383,117 E 397,566 N. Canal & River Trust register: Lock 92 Castlefield. Proposed by Claude; accepted by Stephen Gadd on 2026-12-07 without inspecting the place.",
+    "author": "Claude, accepted unseen by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
   }
  ],
  "name": "connectors",

@@ -13,6 +13,8 @@ build:
 
 # The inland phase's yardstick and its definition of done (INLAND.md).
 inland:
+  culvert_near_m: 100     # a queued place this close to a culvert is flagged
+  culvert_join_m: 25      # a connector from canal to watercourse this close to one is suspect
   target_km: 400          # stranded length to get under
   dead_end_km: 5          # a dead end stranding this much is closed or explained
   basin_km: 25            # no basin may hold more
@@ -284,6 +286,7 @@ connectors:
   candidates: 12
 
 canals:
+  level_m: 2.0            # ends within this of each other: level, so water leaves either way
   # §5's measured bands for canal-only components and their nearest non-canal
   # watercourse. Reported so the shape of the work is visible before it is done.
   nearest_bands_m: [10.0, 50.0, 200.0, 2000.0]

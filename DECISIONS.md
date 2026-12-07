@@ -4620,3 +4620,28 @@ and the seamless six-inch first edition imported from the `beat` project rather 
 rebuilt. A person records a connector, reversal, junction or real end, each with a reason
 and evidence. A real end goes in `data/curated/dead_ends.csv`: it changes no geometry,
 and the yardstick counts it as answered.
+
+---
+
+## D-112 — A level canal is two-way, and a culvert marks water passing under it
+
+*2026-12-07.* Decided by Stephen: summit stretches are two-way.
+
+A canal link whose two ends are within `canals.level_m` (2 m) of each other on the
+unconditioned Terrain 50 surface is `mode: both`. This takes in summit pounds and also the
+level lengths between locks: a test for summits alone was tried and could not be trusted,
+because it depends on knowing the height of every neighbouring length. A link that falls
+stays one-way, so nothing is let up a lock. River navigations keep the river's direction.
+1,085 links, 1,546 km. Stranded fell from 2,230 km to 1,802 km. It replaces turning
+links on level water, which R-07 says must not be done to improve a total.
+
+Known limits: the test reads only the two ends, so a long link that climbs and comes down
+again reads as level; and 2 m is the terrain model's own error, so a single lock within
+a link may not show.
+
+A dead-end queue entry is now one place for a whole stranded stretch of two-way water.
+
+**Culverts.** A Canal & River Trust culvert records water crossing a canal's line, not
+entering it. A queued place beside one is flagged, the judging page warns before a canal
+is joined to a watercourse there, and `published/audit/canal_crossings.csv` lists the
+connectors that already do (42, all judged by rule, none yet removed).

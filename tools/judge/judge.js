@@ -70,7 +70,7 @@ map.on('load', async () => {
   map.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': colour, 'line-width': 3 } });
   map.addLayer({ id: 'freed', type: 'line', source: 'links', filter: ['in', ['get', 'survey_id'], ['literal', []]], paint: { 'line-color': '#1fbf3f', 'line-width': 5 } });
   map.addLayer({ id: 'refused', type: 'line', source: 'connectors', filter: ['!', ['get', 'applied']], paint: { 'line-color': '#f28e00', 'line-width': 3, 'line-dasharray': [2, 1] } });
-  map.addLayer({ id: 'arrows', type: 'symbol', source: 'links', minzoom: 12, layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'arrow', 'icon-size': 0.7, 'icon-allow-overlap': true } });
+  map.addLayer({ id: 'arrows', type: 'symbol', source: 'links', minzoom: 12, filter: ['!=', ['get', 'mode'], 'both'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'arrow', 'icon-size': 0.7, 'icon-allow-overlap': true } });
   map.addLayer({ id: 'pending', type: 'line', source: 'pending', paint: { 'line-color': '#7b2cbf', 'line-width': 4 } });
   map.addLayer({ id: 'draft', type: 'line', source: 'draft', paint: { 'line-color': '#7b2cbf', 'line-width': 3, 'line-dasharray': [1, 1] } });
   map.addLayer({ id: 'draft-points', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#7b2cbf', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
@@ -85,7 +85,8 @@ map.on('load', async () => {
     const text = f.layer.id === 'structures' ? `${p.kind}: ${p.description || ''}`
       : f.layer.id === 'refused' ? `refused: ${p.skip_reason}`
       : `${p.name || 'unnamed'} (${p.form || p.origin}), ${p.state === 'saved' ? 'will drain once applied' : p.state}` +
-        (p.saved_turn ? ', turned by your saved judgement' : '');
+        (p.saved_turn ? ', turned by your saved judgement' : '') +
+        (p.mode === 'both' ? ', level: water leaves either way' : '');
     popup.setLngLat(e.lngLat).setText(text).addTo(map);
   });
   map.on('click', onClick);
@@ -110,7 +111,7 @@ function showQueue() {
     const li = document.createElement('li'), b = document.createElement('button');
     li.className = isDone(r) ? 'explained' : '';
     b.type = 'button';
-    b.textContent = `${r.rank}. ${r.stranded_km.toFixed(0)} km  ${r.name || 'unnamed'} (${r.basin || 'no basin'})${r.refused ? ' ⚠' : ''}${isDone(r) ? ' ✓ saved' : state.proposals[r.node_id] ? ' ✎' : ''}`;
+    b.textContent = `${r.rank}. ${r.stranded_km.toFixed(0)} km  ${r.name || 'unnamed'} (${r.basin || 'no basin'})${r.refused ? ' ⚠' : ''}${r.culvert ? ' ⌓' : ''}${isDone(r) ? ' ✓ saved' : state.proposals[r.node_id] ? ' ✎' : ''}`;
     b.setAttribute('aria-current', r === state.current);
     b.onclick = () => choose(r);
     li.append(b);
@@ -127,7 +128,8 @@ async function choose(row) {
   showQueue();
   $('title').textContent = `${row.name || 'Unnamed'}: ${row.stranded_km.toFixed(1)} km stranded`;
   $('facts').textContent = `${row.basin || 'no basin'} · ${row.form} · ${row.easting.toFixed(0)} E ${row.northing.toFixed(0)} N · nearest draining water ${row.draining_m.toFixed(0)} m` +
-    (row.draining_name ? ` (${row.draining_name})` : '') + (row.refused ? ` · refused connector: ${row.refused}` : '');
+    (row.draining_name ? ` (${row.draining_name})` : '') + (row.refused ? ` · refused connector: ${row.refused}` : '') +
+    (row.culvert ? ` · ⌓ ${row.culvert}: a watercourse may simply pass under the canal here` : '');
   showProposal(row);
   document.querySelector('#queue [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const here = [row.lon, row.lat];

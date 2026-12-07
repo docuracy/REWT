@@ -185,7 +185,7 @@ def _split_link(link_id: str, places: list[tuple[float, float]]
     "apply the curated judgements and build the one routing graph",
     reads=["link", "node", "correction", "terrain50_unconditioned", "structure"],
     writes=["edge", "repair_link", "repair_node", "retirement"],
-    params=["repair", "forms", "connectors"],
+    params=["repair", "forms", "connectors", "canals"],
     always=True,
 )
 def run() -> dict:
@@ -478,6 +478,13 @@ def apply(report: Report) -> dict:
 
     # ------------------------------------------------------------ persist them
     _write_repairs(new_links, new_nodes, retirements)
+    # ------------------------------------------------------------ level canals
+    level = _level_canals()
+    for link_id in level["link_id"]:
+        mode_by[link_id] = "both"
+    report.add("level_canals_two_way",
+               {"links": len(level), "km": round(float(level["length_m"].sum()) / 1000.0, 1)})
+
     _build_edge(reversed_by, mode_by, merged_nodes, excluded, new_links)
 
     # Record what was applied and what was skipped, by identifier. Never silently.
@@ -637,6 +644,35 @@ def _write_repairs(new_links, new_nodes, retirements) -> None:
             con.execute("INSERT INTO retirement SELECT * FROM _ret_in ORDER BY link_id")
 
 
+def _level_canals() -> pd.DataFrame:
+    """Canal links whose two ends are at one level: water leaves either way (D-112).
+
+    A summit pound drains both ways by design, and between locks a canal has no
+    downstream of its own. A link that falls, as through a flight, stays one-way, so
+    nothing is let up a lock. A river navigation keeps the river's direction."""
+    from .. import raster
+
+    rows = db.df(
+        """
+        SELECT link_id, length_m, ST_AsWKB(geom) AS wkb FROM link
+        WHERE (form = 'canal' OR name LIKE '%Canal%')
+          AND coalesce(name, '') NOT LIKE 'River %' AND coalesce(name, '') NOT LIKE 'Afon %'
+        ORDER BY link_id
+        """
+    )
+    if rows.empty:
+        return rows
+    raster.assert_unconditioned(raster.UNCONDITIONED)
+    lines = shapely.from_wkb([bytes(w) for w in rows["wkb"]])
+    ends = np.array([(c[0], c[-1]) for c in map(shapely.get_coordinates, lines)])
+    with raster.open_unconditioned() as ds:
+        a = raster.sample_points(ds, ends[:, 0, 0], ends[:, 0, 1])
+        b = raster.sample_points(ds, ends[:, 1, 0], ends[:, 1, 1])
+    with np.errstate(invalid="ignore"):
+        level = np.abs(a - b) <= float(config.param("canals.level_m"))
+    return rows[level][["link_id", "length_m"]]
+
+
 def _build_edge(reversed_by, mode_by, merged_nodes, excluded, new_links) -> None:
     """Build the one routing graph, from `link` plus the repairs.
 
@@ -712,7 +748,8 @@ def _build_edge(reversed_by, mode_by, merged_nodes, excluded, new_links) -> None
                    r.correction_id
             FROM merged m
             LEFT JOIN _rev_in  r  ON r.link_id  = m.reversal_key
-            LEFT JOIN _mode_in md ON md.link_id = m.link_id
+            -- Keyed like a reversal, so a link that is later cut keeps its mode.
+            LEFT JOIN _mode_in md ON md.link_id = m.reversal_key
             WHERE m.link_id NOT IN (SELECT link_id FROM _excl_in)
             ORDER BY m.link_id
             """
