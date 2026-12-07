@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const BEAT = 'https://docuracy.github.io/beat/';
 const empty = () => ({ type: 'FeatureCollection', features: [] });
 
-const state = { queue: [], current: null, points: [], picked: {}, ready: false, renders: 0 };
+const state = { queue: [], proposals: {}, current: null, points: [], picked: {}, ready: false, renders: 0 };
 window.judge = state;                       // for the test harness
 
 async function api(path, body) {
@@ -91,6 +91,7 @@ map.on('load', async () => {
 
   const data = await api('api/queue');
   state.queue = data.queue;
+  state.proposals = data.proposals;
   $('author').value = data.author;
   showQueue();
   showPending(data.pending);
@@ -106,7 +107,7 @@ function showQueue() {
     const li = document.createElement('li'), b = document.createElement('button');
     li.className = r.explained ? 'explained' : '';
     b.type = 'button';
-    b.textContent = `${r.rank}. ${r.stranded_km.toFixed(0)} km  ${r.name || 'unnamed'} (${r.basin || 'no basin'})${r.refused ? ' ⚠' : ''}`;
+    b.textContent = `${r.rank}. ${r.stranded_km.toFixed(0)} km  ${r.name || 'unnamed'} (${r.basin || 'no basin'})${r.refused ? ' ⚠' : ''}${state.proposals[r.node_id] ? ' ✎' : ''}`;
     b.setAttribute('aria-current', r === state.current);
     b.onclick = () => choose(r);
     li.append(b);
@@ -124,6 +125,7 @@ async function choose(row) {
   $('title').textContent = `${row.name || 'Unnamed'}: ${row.stranded_km.toFixed(1)} km stranded`;
   $('facts').textContent = `${row.basin || 'no basin'} · ${row.form} · ${row.easting.toFixed(0)} E ${row.northing.toFixed(0)} N · nearest draining water ${row.draining_m.toFixed(0)} m` +
     (row.draining_name ? ` (${row.draining_name})` : '') + (row.refused ? ` · refused connector: ${row.refused}` : '');
+  showProposal(row);
   const here = [row.lon, row.lat];
   map.getSource('here').setData({ type: 'Point', coordinates: here });
   map.jumpTo({ center: here, zoom: 15 });
@@ -135,6 +137,24 @@ async function choose(row) {
     state.renders++;
   } catch (e) { $('result').textContent = e.message; }
 }
+
+// ----------------------------------------------------------------- proposals
+// Drawn, never saved, until a person says they have looked.
+function showProposal(row) {
+  const p = state.proposals[row.node_id];
+  $('proposal').hidden = !p;
+  if (!p) return;
+  $('proposal-text').textContent = `${p.by}: ${p.summary}`;
+  const turn = p.items.filter(i => i.kind === 'reversal').map(i => i.publisher_id);
+  map.setFilter('freed', ['in', ['get', 'publisher_id'], ['literal', turn]]);
+  map.getSource('draft').setData({ type: 'FeatureCollection', features: p.items.filter(i => i.lonlat)
+    .map(i => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: i.lonlat }, properties: {} })) });
+}
+$('accept').onclick = () => act('Checking that the build would apply it…', async () => {
+  const r = await api('api/accept', { node_id: state.current.node_id, author: $('author').value });
+  showPending(r.pending);
+  return 'Saved. Not applied yet.';
+});
 
 // ------------------------------------------------------------------- drawing
 const kind = () => document.querySelector('input[name=kind]:checked').value;

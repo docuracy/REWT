@@ -36,7 +36,8 @@ def author() -> str:
 
 GET = {
     "/api/queue": lambda q: {"queue": judge.queue(), "pending": judge.pending(),
-                             "author": author()},
+                             "author": author(),
+                             "proposals": judge.proposals()},
     "/api/near": lambda q: judge.near(*judge.to_bng(float(q["lon"]), float(q["lat"])),
                                       min(float(q.get("r", 2500)), 8000)),
     "/api/snap": lambda q: judge.snap(float(q["lon"]), float(q["lat"]),
@@ -45,6 +46,7 @@ GET = {
 POST = {
     "/api/preview": judge.preview,
     "/api/save": lambda body: {"pending": judge.save(body)},
+    "/api/accept": lambda body: {"pending": judge.accept(body)},
     "/api/discard": lambda body: {"pending": judge.discard()},
     "/api/apply": lambda body: {"applied": judge.apply()},
 }

@@ -98,3 +98,29 @@ def test_a_row_is_never_glued_to_an_unterminated_one(sandbox):
 def test_a_gesture_is_not_evidence(sandbox):
     with pytest.raises(judge.JudgeError):
         judge.save(_connector(evidence="OK"))
+
+
+def test_a_proposal_is_pending_only_when_a_person_accepts_it(sandbox, tmp_path, monkeypatch):
+    monkeypatch.setattr(judge, "PROPOSALS", tmp_path / "proposals.json")
+    turn = {"kind": "reversal", "publisher_id": "X", "reason": "runs uphill",
+            "evidence": "the terrain"}
+    judge.PROPOSALS.write_text(json.dumps({"n": {
+        "by": "Claude", "name": "Trial", "summary": "turn two links",
+        "items": [turn, {**turn, "publisher_id": "Y"}]}}))
+    assert not judge.pending()
+    with pytest.raises(judge.JudgeError):
+        judge.accept({"node_id": "n", "author": " "})
+    assert not judge.pending()
+
+    assert len(judge.accept({"node_id": "n", "author": "A Person"})) == 2
+    row = judge._read_csv(judge.PENDING / "reversals.csv")[0]
+    assert row["author"] == "Claude, confirmed by A Person"
+    assert "confirmed on the map by A Person" in row["evidence"]
+
+
+def test_a_judged_connector_never_takes_a_name_already_in_use(sandbox):
+    judge.save(_connector())
+    judge.save(_connector())
+    judge.apply()
+    names = [c.subject for c in curated.read_all() if c.kind == "connector"]
+    assert len(names) == len(set(names))

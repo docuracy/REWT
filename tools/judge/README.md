@@ -12,3 +12,10 @@ under `data/interim/pending/`. **Apply** adds the saved ones to `data/curated/`;
 `bin/rewt build`, review the diff and commit. The page shows the network of the last build.
 
 Local only: it uses NLS layers that stay off the public viewer (D-043).
+
+## Proposals
+
+`data/interim/proposals.json` (local, not committed) holds suggestions, keyed by the
+dead end's node. A place with one is marked ✎. Choosing it draws the suggestion: links to
+turn in green, a connector dashed in purple. **Accept** saves every part of it as pending,
+recorded as proposed by its author and confirmed by you. The build never reads the file.

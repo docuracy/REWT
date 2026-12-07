@@ -22,6 +22,8 @@ from pyproj import Transformer
 from . import config, curated, db, paths
 
 PENDING = paths.INTERIM / "pending"
+# Suggestions waiting for a person. Never read by the build, and never applied from here.
+PROPOSALS = paths.INTERIM / "proposals.json"
 
 _TO_BNG = Transformer.from_crs(4326, 27700, always_xy=True)
 _TO_WGS = Transformer.from_crs(27700, 4326, always_xy=True)
@@ -212,7 +214,7 @@ def entry(request: dict) -> tuple[str, dict]:
         name = (request.get("name") or "").strip() or "connector"
         return "connectors.geojson", {
             "type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
-            "properties": {"name": f"{name} at {e:,.0f} {n:,.0f}", **common}}
+            "properties": {"name": _unused_name(f"{name} at {e:,.0f} {n:,.0f}"), **common}}
     wanted = {"reversal": ("reversals.csv", ["publisher_id"]),
               "junction": ("junctions.csv", ["node_publisher_id", "target_publisher_id"]),
               "dead_end": ("dead_ends.csv", ["node_id"])}
@@ -224,6 +226,22 @@ def entry(request: dict) -> tuple[str, dict]:
         raise JudgeError(f"a {kind} needs {' and '.join(keys)}; a link or node the build "
                          "itself added has no survey identifier to act on")
     return filename, {**row, **common}
+
+
+def _unused_name(name: str) -> str:
+    """A rule may already have proposed, and had refused, a connector from here. A
+    person's judgement is another connector, so it needs another name."""
+    taken = set()
+    for directory in (paths.CURATED, PENDING):
+        path = directory / "connectors.geojson"
+        if path.exists():
+            taken |= {f["properties"].get("name") for f in
+                      json.loads(path.read_text(encoding="utf-8"))["features"]}
+    candidate, number = name, 1
+    while candidate in taken:
+        number += 1
+        candidate = f"{name}, judgement {number}"
+    return candidate
 
 
 def _check(directory: Path) -> None:
@@ -311,6 +329,44 @@ def save(request: dict) -> list[dict]:
         if request.get("kind") != "dead_end":
             _compare(directory)
     _append(PENDING, *entry(request))
+    return pending()
+
+
+def proposals() -> dict:
+    """What has been suggested, by dead-end node, in the form the page draws it."""
+    if not PROPOSALS.exists():
+        return {}
+    out = json.loads(PROPOSALS.read_text(encoding="utf-8"))
+    for proposal in out.values():
+        for item in proposal["items"]:
+            if item["kind"] == "connector":
+                item["lonlat"] = [list(_TO_WGS.transform(*c)) for c in item["coordinates"]]
+    return out
+
+
+def accept(request: dict) -> list[dict]:
+    """A person agreeing with a suggestion: every part of it becomes pending, or none."""
+    proposal = proposals().get(request.get("node_id"))
+    author = (request.get("author") or "").strip()
+    if not proposal:
+        raise JudgeError("nothing is proposed here")
+    if not author:
+        raise JudgeError("say who looked")
+    by = proposal["by"]
+    entries = [entry({
+        **item, "name": proposal["name"], "author": f"{by}, confirmed by {author}",
+        "evidence": f"{item['evidence']} Proposed by {by}; confirmed on the map by {author}.",
+    }) for item in proposal["items"]]
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        if PENDING.is_dir():
+            shutil.copytree(PENDING, directory, dirs_exist_ok=True)
+        for filename, row in entries:
+            _append(directory, filename, row)
+        _check(directory)
+        _compare(directory)
+    for filename, row in entries:
+        _append(PENDING, filename, row)
     return pending()
 
 
