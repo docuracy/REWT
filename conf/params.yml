@@ -433,3 +433,9 @@ sea:
   # an unsurveyed hole and produce a confident track through water nobody has measured;
   # refusing is a finding, drawing it is a fabrication.
   max_path_km: 150.0
+
+# tools/precanal/run.py (D-114). A severed watercourse is rejoined to connected water
+# this close, if the receiving end is no more than this much higher on 1 m LiDAR.
+precanal:
+  join_within_m: 200
+  join_rise_m: 0.5
