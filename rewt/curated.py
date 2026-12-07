@@ -215,15 +215,30 @@ def read_geojson(kind: str, path: Path) -> list[Judgement]:
     return out
 
 
-def read_all() -> list[Judgement]:
-    """Every curated judgement, in a deterministic order."""
+def read_all(*extra_dirs: Path) -> list[Judgement]:
+    """Every curated judgement, in a deterministic order.
+
+    `extra_dirs` hold files of the same names with candidate rows, read on top of
+    `data/curated/`. Only `rewt preview` passes any; the build never does.
+    """
     out: list[Judgement] = []
     for kind, filename in CLASSES.items():
-        path = paths.CURATED / filename
-        if filename.endswith(".geojson"):
-            out.extend(read_geojson(kind, path))
-        else:
-            out.extend(read_csv(kind, path))
+        for directory in (paths.CURATED, *extra_dirs):
+            path = Path(directory) / filename
+            if filename.endswith(".geojson"):
+                out.extend(read_geojson(kind, path))
+            else:
+                out.extend(read_csv(kind, path))
+    # Two connectors with one name share an identifier, so one row's climb would
+    # decide the other's veto and the applied flag could answer for either.
+    seen: dict[str, Judgement] = {}
+    for j in out:
+        if j.kind == "connector" and (other := seen.setdefault(j.correction_id, j)) is not j:
+            raise CuratedError(
+                f"{j.source_file} row {j.source_row}: a connector named {j.subject!r} "
+                f"already exists ({other.source_file} row {other.source_row}). "
+                "Names identify connectors; give this one its own."
+            )
     return sorted(out, key=lambda j: (j.kind, j.source_file, j.source_row))
 
 

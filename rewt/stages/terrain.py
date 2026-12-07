@@ -19,6 +19,7 @@ written here, and `rewt.raster` refuses to sample the wrong one for a direction 
 
 from __future__ import annotations
 
+import contextlib
 import zipfile
 from pathlib import Path
 
@@ -383,6 +384,29 @@ def _whitebox():
     return wbt
 
 
+def _inputs_digest() -> dict:
+    """What this stage actually reads: the acquired tiles, and the survey's links and
+    nodes. **Add a column or a table here when the stage starts reading one** — what
+    is missing from this digest is invisible to the cache (D-107)."""
+    acq = acquire.acquisition("os_terrain_50")
+    out = {"os_terrain_50": [acq.issue, acq.sha256] if acq else None}
+    if not paths.DB_PATH.exists():
+        return out
+    con = db.current()
+    context = db.session(read_only=True) if con is None else contextlib.nullcontext(con)
+    with context as con:
+        have = {r[0] for r in con.execute(
+            "SELECT table_name FROM information_schema.tables").fetchall()}
+        for table, columns in (
+            ("link", "link_id, form, from_node, to_node, ST_AsWKB(geom)"),
+            ("node", "node_id, terminus, easting, northing"),
+        ):
+            if table in have:
+                out[table] = [str(v) for v in con.execute(
+                    f"SELECT count(*), bit_xor(hash({columns})) FROM {table}").fetchone()]
+    return out
+
+
 @PIPELINE.stage(
     "terrain",
     "Terrain 50 mosaic, and the conditioned surface basins are delineated on",
@@ -395,6 +419,9 @@ def _whitebox():
     ],
     params=["terrain", "crs", "basins"],
     sources=["os_terrain_50"],
+    content=lambda: _inputs_digest(),
+    plumbing=("rewt", "rewt.acquire", "rewt.config", "rewt.db", "rewt.paths",
+              "rewt.pipeline", "rewt.report"),
 )
 def run() -> dict:
     detail = _mosaic()

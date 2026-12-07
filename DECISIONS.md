@@ -4540,3 +4540,52 @@ thresholds, coastal connections parked. It also settles four points: the six-inc
 locate a present-day connection (sheet cited, no date); the judging page is local or gated
 (D-043); the thresholds stand until reviewed after WP3; and the work is done by one
 implementer with one independent reviewer rather than the six roles of `TEAM.md`.
+
+---
+
+## D-107 — A fast edit loop: curated content in the fingerprint, a preview, and two declared exceptions
+
+*2026-12-07.*
+
+**The cache hole.** A stage fingerprint covered code, settings and upstream fingerprints,
+not the content of `data/curated/`. A test showed that appending a correction changed no
+stage's fingerprint, so `basins`, `screen` and `sea` were served from cache and a new
+connector got no `link_scope` row. Stages now declare hand-edited `files`, whose content
+is hashed.
+
+**Preview.** `rewt preview <dir>` attaches the build database read-only to an in-memory
+one and runs the build's own `curated`, `repair`, `crawl` and `sea_reach` code there.
+Run on the existing corrections it reproduced the database's routing graph exactly
+(194,930 edges, before the D-108 fix). It takes about 10 seconds. `repair`'s 2,400
+per-end SQL queries became an in-memory index with the same tie-breaking, with identical
+output.
+
+**Terrain** is keyed on what it reads (the acquired tiles; link and node content) instead
+of on upstream fingerprints, so a change to shared code no longer costs 12 minutes. A new
+column or table read by that stage must be added to its digest.
+
+**`build.hold`** keeps a stage's last result for a phase of work. `sea` is held while the
+inland network is repaired. Every build says so, `provenance.json` lists it, and
+`release-check` still sees it as stale.
+
+## D-108 — A link is cut once, at every place at once
+
+*2026-12-07.*
+
+Each correction needing a cut split the whole survey link afresh. 36 links were cut more
+than once, leaving overlapping pieces (213.35 km of duplicated length) with no way along
+the river between one cut and the next. Cuts are now gathered and applied once per link.
+A rejected connector also no longer leaves its first cut behind. Stranded length fell by
+62 km on the same set of stranded survey links: de-duplication, not a repair.
+
+## D-109 — An acquired source is never replaced unasked
+
+*2026-12-07.*
+
+The first build after D-107 reran `acquire`, which downloaded whatever Ordnance Survey
+now serves and overwrote the April OS Open Rivers that D-054 pins, and the May
+Boundary-Line. The pin is checked at `load`, after the file is gone. The build was stopped.
+OS Open Rivers was restored from a byte-identical copy of the publisher's archive
+(sha256 b31e85f9…, the one in `provenance.json`) found on the same machine. No copy of
+Boundary-Line 2026-05 was found, so the 2026-10 issue is now the input. `fetch_os_downloads`
+now keeps what is acquired and takes a new issue only with `--force`.

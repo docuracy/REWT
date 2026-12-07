@@ -55,6 +55,15 @@ def connect(read_only: bool = False) -> duckdb.DuckDBPyConnection:
     return _prepare(con)
 
 
+def memory(attach_build: bool = False) -> duckdb.DuckDBPyConnection:
+    """An in-memory database, optionally with the build database attached read-only
+    as `base`. For working a change through without writing to the build."""
+    con = _prepare(duckdb.connect(":memory:"))
+    if attach_build:
+        con.execute(f"ATTACH '{paths.DB_PATH}' AS base (READ_ONLY)")
+    return con
+
+
 def get() -> duckdb.DuckDBPyConnection:
     """The process-wide writable connection, opened on first use."""
     con = getattr(_local, "con", None)

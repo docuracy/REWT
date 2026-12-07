@@ -77,6 +77,14 @@ def seed_nodes() -> pd.DataFrame:
     )
 
 
+def walk(seeds: pd.DataFrame):
+    """The crawl itself, shared with `rewt preview`."""
+    g = graph.load("edge")
+    admitted, edge_seed, hops = g.reachable_from_sea(
+        g.indices_of(seeds["node_id"].tolist()))
+    return g, admitted, edge_seed, hops
+
+
 @PIPELINE.stage(
     "crawl",
     "grow the network upstream from tidal termini; what it misses is the defect list",
@@ -107,9 +115,7 @@ def run() -> dict:
         12,
     )
 
-    g = graph.load("edge")
-    seed_idx = g.indices_of(seeds["node_id"].tolist())
-    admitted, edge_seed, hops = g.reachable_from_sea(seed_idx)
+    g, admitted, edge_seed, hops = walk(seeds)
 
     frame = pd.DataFrame(
         {

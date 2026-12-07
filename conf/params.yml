@@ -3,6 +3,14 @@
 # gives a measured figure the section is named, and where it does not the choice is
 # ours and is recorded in DECISIONS.md.
 
+# Stages held at their last result during the current phase of work (D-107). A held
+# stage is reported by every build, listed in published/provenance.json, and still
+# counts as stale, so a release is refused until the list is empty and a full build
+# has run. INLAND.md: coastal work is parked, so the sea network is not rebuilt for
+# each inland correction.
+build:
+  hold: [sea]
+
 crs:
   working: "EPSG:27700"      # metric work throughout — buffers, distances, gradients
   export: "EPSG:27700"       # EPSG:4326 only if a consumer asks; §7 says 27700

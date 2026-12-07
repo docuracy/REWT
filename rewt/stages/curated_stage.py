@@ -32,9 +32,14 @@ CORRECTION = artefact("correction")
     writes=["correction"],
     params=["repair"],
     always=True,     # the files are hand-edited; never serve a cached answer about them
+    files=("CURATED",),   # and everything built from them must see the edit (D-107)
 )
 def run() -> dict:
-    judgements = curated.read_all()
+    return load(curated.read_all())
+
+
+def load(judgements: list) -> dict:
+    """Validate the judgements and write the `correction` table."""
     resolved = curated.resolve(judgements)
 
     unresolved = [(j, why) for j, r, why in resolved if why]

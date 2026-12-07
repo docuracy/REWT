@@ -28,6 +28,7 @@ import json
 import numpy as np
 import pandas as pd
 import shapely
+from shapely.ops import substring
 
 from .. import config, db, ids, paths, schema
 from ..pipeline import PIPELINE, StageError, artefact
@@ -39,7 +40,40 @@ REPAIR_NODE = artefact("repair_node")
 RETIREMENT = artefact("retirement")
 
 
-def _resolve_end(point: shapely.Geometry, snap_node_m: float, split_link_m: float) -> dict:
+class _Survey:
+    """The survey's nodes and links, indexed once so that each connector end is a
+    lookup rather than a query: 2,400 queries were 15 of this stage's 20 seconds."""
+
+    def __init__(self) -> None:
+        nodes = db.df("SELECT node_id, easting, northing FROM node ORDER BY node_id")
+        self.node_ids = nodes["node_id"].to_numpy()
+        self.node_tree = shapely.STRtree(shapely.points(
+            nodes["easting"].to_numpy(), nodes["northing"].to_numpy()))
+        links = db.df("SELECT link_id, ST_AsWKB(geom) AS wkb FROM link ORDER BY link_id")
+        self.link_ids = links["link_id"].to_numpy()
+        self.lines = shapely.from_wkb([bytes(w) for w in links["wkb"]])
+        self.link_tree = shapely.STRtree(self.lines)
+        self._row = {link_id: i for i, link_id in enumerate(self.link_ids)}
+
+    def line(self, link_id: str) -> shapely.Geometry:
+        return self.lines[self._row[link_id]]
+
+    @staticmethod
+    def _nearest(tree, e: float, n: float, within_m: float):
+        """(distance, index) of the nearest item whose bounds meet the square of
+        half-side `within_m`, or None. Ties go to the lower index, which is the lower
+        identifier because both tables were read in identifier order."""
+        found = np.sort(tree.query(shapely.box(
+            e - within_m, n - within_m, e + within_m, n + within_m)))
+        if not found.size:
+            return None
+        d = shapely.distance(tree.geometries[found], shapely.Point(e, n))
+        i = int(np.argmin(d))
+        return float(d[i]), int(found[i])
+
+
+def _resolve_end(survey: _Survey, point: shapely.Geometry,
+                 snap_node_m: float, split_link_m: float) -> dict:
     """Put one end of a connector onto the network.
 
     Three outcomes, in this order of preference: it lands on an existing node; it lands
@@ -47,42 +81,42 @@ def _resolve_end(point: shapely.Geometry, snap_node_m: float, split_link_m: floa
     an error and not a silently accepted 280 m snap.
     """
     e, n = float(shapely.get_x(point)), float(shapely.get_y(point))
-    node = db.query(
-        f"""
-        SELECT node_id, sqrt(pow(easting - {e}, 2) + pow(northing - {n}, 2)) AS d
-        FROM node
-        WHERE easting BETWEEN {e - snap_node_m} AND {e + snap_node_m}
-          AND northing BETWEEN {n - snap_node_m} AND {n + snap_node_m}
-        ORDER BY d, node_id LIMIT 1
-        """
-    )
-    if node and node[0][1] <= snap_node_m:
-        return {"kind": "node", "node_id": node[0][0], "distance_m": node[0][1]}
+    node = survey._nearest(survey.node_tree, e, n, snap_node_m)
+    if node and node[0] <= snap_node_m:
+        return {"kind": "node", "node_id": survey.node_ids[node[1]], "distance_m": node[0]}
 
-    link = db.query(
-        f"""
-        SELECT link_id, ST_Distance(geom, ST_Point({e}, {n})) AS d
-        FROM link
-        WHERE ST_XMax(geom) >= {e - split_link_m} AND ST_XMin(geom) <= {e + split_link_m}
-          AND ST_YMax(geom) >= {n - split_link_m} AND ST_YMin(geom) <= {n + split_link_m}
-        ORDER BY d, link_id LIMIT 1
-        """
-    )
-    if link and link[0][1] <= split_link_m:
-        return {"kind": "split", "link_id": link[0][0], "distance_m": link[0][1],
+    link = survey._nearest(survey.link_tree, e, n, split_link_m)
+    if link and link[0] <= split_link_m:
+        return {"kind": "split", "link_id": survey.link_ids[link[1]], "distance_m": link[0],
                 "easting": e, "northing": n}
     return {
         "kind": "unresolved",
-        "distance_m": link[0][1] if link else None,
+        "distance_m": link[0] if link else None,
         "easting": e,
         "northing": n,
     }
 
 
-def _split_link(link_id: str, easting: float, northing: float) -> tuple[str, list[dict], list[dict]]:
-    """Cut a link at a place, retiring the parent and creating two children.
+def _cut_node(line: shapely.Geometry, link_id: str, easting: float, northing: float):
+    """Where a cut falls on a link: (measure, point, node id). Its ends are refused."""
+    measure = shapely.line_locate_point(line, shapely.Point(easting, northing))
+    if measure <= 0 or measure >= shapely.length(line):
+        raise StageError(
+            f"cannot split {link_id} at its own end; that end is already a node"
+        )
+    snapped = shapely.line_interpolate_point(line, measure)
+    node_id = ids.point(float(shapely.get_x(snapped)), float(shapely.get_y(snapped)))
+    return float(measure), snapped, node_id
 
-    Returns the new node's id, the child link rows, and the retirement row. The parent
+
+def _split_link(link_id: str, places: list[tuple[float, float]]
+                ) -> tuple[list[dict], dict, list[dict]]:
+    """Cut a link at every place a correction needs, retiring the parent.
+
+    **All the places at once** (D-108). Cutting the survey link afresh for each one
+    left overlapping pieces and no way along the river between two cuts.
+
+    Returns the child link rows, the retirement row and the new node rows. The parent
     is kept: **a retired link is how a reader tells a correction from an omission.**
     """
     row = db.query(
@@ -94,22 +128,18 @@ def _split_link(link_id: str, easting: float, northing: float) -> tuple[str, lis
         raise StageError(f"cannot split {link_id}: it is not in the database")
     pub, source_id, origin, form, name, name_alt, from_node, to_node, wkb = row[0]
     line = shapely.from_wkb(bytes(wkb))
-    point = shapely.Point(easting, northing)
-    measure = shapely.line_locate_point(line, point)
-    if measure <= 0 or measure >= shapely.length(line):
-        raise StageError(
-            f"cannot split {link_id} at its own end; that end is already a node"
-        )
-    snapped = shapely.line_interpolate_point(line, measure)
-    upper = shapely.ops.substring(line, 0.0, measure) if hasattr(shapely, "ops") else None
-    from shapely.ops import substring
 
-    upper = substring(line, 0.0, measure)
-    lower = substring(line, measure, shapely.length(line))
+    cuts: dict[str, tuple] = {}
+    for easting, northing in places:
+        measure, snapped, node_id = _cut_node(line, link_id, easting, northing)
+        cuts.setdefault(node_id, (measure, snapped, node_id, easting, northing))
+    ordered = sorted(cuts.values(), key=lambda c: c[0])
 
-    node_id = ids.point(float(shapely.get_x(snapped)), float(shapely.get_y(snapped)))
+    stops = [(0.0, from_node)] + [(c[0], c[2]) for c in ordered]
+    stops.append((float(shapely.length(line)), to_node))
     children = []
-    for part, a, b in ((upper, from_node, node_id), (lower, node_id, to_node)):
+    for (start, a), (end, b) in zip(stops, stops[1:]):
+        part = substring(line, start, end)
         child_id = ids.derived(link_id, "link", shapely.to_wkt(part, rounding_precision=3))
         children.append(
             {
@@ -127,23 +157,27 @@ def _split_link(link_id: str, easting: float, northing: float) -> tuple[str, lis
                 "parent_link_id": link_id,
             }
         )
+    at = "; ".join(f"{c[3]:.1f}, {c[4]:.1f}" for c in ordered)
     retirement = {
         "link_id": link_id,
-        "reason": f"cut at {easting:.1f}, {northing:.1f} so a correction could attach there",
+        "reason": f"cut at {at} so a correction could attach there",
         "superseded_by": ",".join(c["link_id"] for c in children),
     }
-    new_node = {
-        "node_id": node_id,
-        "publisher_id": None,
-        "source_id": source_id,
-        "origin": "split",
-        "category": None,
-        "terminus": "inland",
-        "easting": float(shapely.get_x(snapped)),
-        "northing": float(shapely.get_y(snapped)),
-        "wkb": shapely.to_wkb(snapped),
-    }
-    return node_id, children, [retirement, new_node]
+    new_nodes = [
+        {
+            "node_id": node_id,
+            "publisher_id": None,
+            "source_id": source_id,
+            "origin": "split",
+            "category": None,
+            "terminus": "inland",
+            "easting": float(shapely.get_x(snapped)),
+            "northing": float(shapely.get_y(snapped)),
+            "wkb": shapely.to_wkb(snapped),
+        }
+        for _, snapped, node_id, _, _ in ordered
+    ]
+    return children, retirement, new_nodes
 
 
 @PIPELINE.stage(
@@ -155,9 +189,21 @@ def _split_link(link_id: str, easting: float, northing: float) -> tuple[str, lis
     always=True,
 )
 def run() -> dict:
+    report = Report("repair")
+    result = apply(report)
+    report.write_json(paths.PUBLISHED / "audit" / "repair.json")
+    return result
+
+
+def apply(report: Report) -> dict:
+    """Everything the stage does to the database, and nothing on disk.
+
+    Separate so that `rewt preview` runs these very lines against a scratch database
+    rather than a second implementation of them (D-107)."""
     p = config.params()
     con = db.get()
-    report = Report("repair")
+    # The structure register is cached per database, and this may not be the first.
+    _structure_within._cache = None
 
     snap_node_m = float(p("repair.connector_snap_node_m"))
     split_link_m = float(p("repair.connector_split_link_m"))
@@ -172,6 +218,9 @@ def run() -> dict:
     reversed_by: dict[str, str] = {}
     mode_by: dict[str, str] = {}
     merged_nodes: dict[str, str] = {}
+    # Every place a link must be cut, gathered first and cut once per link.
+    cuts: dict[str, list[tuple[float, float]]] = {}
+    cut_for: dict[str, str] = {}
 
     corrections = db.df(
         """
@@ -203,6 +252,7 @@ def run() -> dict:
 
     # --------------------------------------------------------------- junctions
     # A junction adds nothing at all: the target is cut and the node merged.
+    survey = _Survey()
     for row in corrections[corrections["kind"] == "junction"].itertuples():
         if row.resolved_to is None:
             skipped[row.correction_id] = "identifier did not resolve"
@@ -251,13 +301,12 @@ def run() -> dict:
             )
             continue
         try:
-            node_id, children, extra = _split_link(target, e, n)
+            _, _, node_id = _cut_node(survey.line(target), target, e, n)
         except StageError as exc:
             skipped[row.correction_id] = str(exc)
             continue
-        new_links.extend(children)
-        retirements.append(extra[0] | {"correction_id": row.correction_id})
-        new_nodes.append(extra[1])
+        cuts.setdefault(target, []).append((e, n))
+        cut_for.setdefault(target, row.correction_id)
         # The merge: the existing node and the new one are the same place.
         merged_nodes[node_id] = row.resolved_to
         applied[row.correction_id] = True
@@ -340,7 +389,7 @@ def run() -> dict:
         resolved_ends = []
         failed = None
         for end in ends:
-            r = _resolve_end(end, snap_node_m, split_link_m)
+            r = _resolve_end(survey, end, snap_node_m, split_link_m)
             if r["kind"] == "unresolved":
                 failed = (
                     f"an end at {r['easting']:.0f}, {r['northing']:.0f} resolves onto "
@@ -354,20 +403,20 @@ def run() -> dict:
             continue
 
         end_nodes = []
+        wanted = []             # cut only if the whole connector is accepted
         for r in resolved_ends:
             if r["kind"] == "node":
                 end_nodes.append(r["node_id"])
             else:
                 try:
-                    node_id, children, extra = _split_link(
-                        r["link_id"], r["easting"], r["northing"]
+                    _, _, node_id = _cut_node(
+                        survey.line(r["link_id"]), r["link_id"],
+                        r["easting"], r["northing"],
                     )
                 except StageError as exc:
                     failed = str(exc)
                     break
-                new_links.extend(children)
-                retirements.append(extra[0] | {"correction_id": row.correction_id})
-                new_nodes.append(extra[1])
+                wanted.append(r)
                 end_nodes.append(node_id)
         if failed:
             skipped[row.correction_id] = failed
@@ -380,6 +429,9 @@ def run() -> dict:
             )
             continue
 
+        for r in wanted:
+            cuts.setdefault(r["link_id"], []).append((r["easting"], r["northing"]))
+            cut_for.setdefault(r["link_id"], row.correction_id)
         link_id = ids.line(coords, "link")
         new_links.append(
             {
@@ -407,6 +459,13 @@ def run() -> dict:
             continue
         excluded.add(row.resolved_to)
         applied[row.correction_id] = True
+
+    # ---------------------------------------------------------------- the cuts
+    for target, places in sorted(cuts.items()):
+        children, retirement, split_nodes = _split_link(target, places)
+        new_links.extend(children)
+        retirements.append(retirement | {"correction_id": cut_for[target]})
+        new_nodes.extend(split_nodes)
 
     # ------------------------------------------------------------ persist them
     _write_repairs(new_links, new_nodes, retirements)
@@ -490,7 +549,6 @@ def run() -> dict:
     )
     report.add("applied", {k: int(a or 0) for k, a, _ in counts})
     report.add("skipped", len(skipped))
-    report.write_json(paths.PUBLISHED / "audit" / "repair.json")
 
     return {
         "edges": edges,

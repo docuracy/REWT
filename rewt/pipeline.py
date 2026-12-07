@@ -12,8 +12,14 @@ PLAN.md §2 asks for four things this module supplies:
 * **The audit is part of the build**, not a script someone remembers to run.
 
 A stage's fingerprint covers its own source code, the parameters it declares it
-reads, the sources it declares it reads, and the fingerprints of the stages upstream
-of it. Change any of those and the cache is not used.
+reads, the sources it declares it reads, the content of any hand-edited files it
+declares, and the fingerprints of the stages upstream of it. Change any of those and
+the cache is not used.
+
+Two exceptions are declared per stage and per build, never implied (D-107):
+`content` lets an expensive stage be keyed on what it actually reads rather than on
+the code that produced it, and `build.hold` in conf/params.yml keeps a stage's last
+result during a phase of work that does not depend on it.
 """
 
 from __future__ import annotations
@@ -152,6 +158,17 @@ def _reachable_modules(name: str) -> tuple[str, ...]:
     return tuple(sorted(seen))
 
 
+def _tree_digest(root: Path) -> dict[str, str]:
+    """Each file at or under `root`, by relative name and content. Never cached: the
+    files are hand-edited and may change within one process."""
+    found = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file())
+    return {
+        (p.name if p == root else p.relative_to(root).as_posix()):
+            hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+        for p in found
+    }
+
+
 @dataclass
 class Stage:
     """One step of the build, with what it reads and what it writes declared."""
@@ -165,6 +182,16 @@ class Stage:
     sources: tuple[str, ...] = ()     # ids in conf/sources.yml
     cacheable: bool = True
     always: bool = False              # runs every build regardless of cache (the audit)
+    # Attributes of `paths` naming hand-edited files or directories the stage reads.
+    # Their CONTENT is fingerprinted, so an edit reaches everything built from them.
+    files: tuple[str, ...] = ()
+    # When given, replaces the upstream fingerprints: a digest of what the stage
+    # actually reads. For an expensive stage that a code change upstream should not
+    # rerun unless the data it consumes changed with it.
+    content: Callable[[], dict] | None = None
+    # Modules left out of the source hash because they cannot change what the stage
+    # computes. Only meaningful beside `content`.
+    plumbing: tuple[str, ...] = ()
 
     def source_hash(self) -> str:
         """The stage's own body **and every project module it can reach.**
@@ -199,6 +226,8 @@ class Stage:
             src = self.fn.__qualname__
         payload = [src]
         for name in _reachable_modules(self.fn.__module__):
+            if name in self.plumbing:
+                continue
             payload.append(f"{name}\n{_module_digest(name)}")
         return hashlib.sha256("\n".join(payload).encode("utf-8")).hexdigest()[:16]
 
@@ -216,8 +245,12 @@ class Stage:
             "stage": self.name,
             "code": self.source_hash(),
             "config": self.config_slice(),
-            "upstream": {k: upstream[k] for k in sorted(upstream)},
+            "upstream": (self.content() if self.content
+                         else {k: upstream[k] for k in sorted(upstream)}),
         }
+        if self.files:
+            payload["files"] = {name: _tree_digest(getattr(paths, name))
+                                for name in sorted(self.files)}
         return hashlib.sha256(
             json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
         ).hexdigest()[:16]
@@ -266,6 +299,9 @@ class Pipeline:
         sources: Iterable[str] = (),
         cacheable: bool = True,
         always: bool = False,
+        files: Iterable[str] = (),
+        content: Callable[[], dict] | None = None,
+        plumbing: Iterable[str] = (),
     ):
         """Decorator form: `@pipeline.stage("load", ..., writes=["link"])`."""
 
@@ -281,6 +317,9 @@ class Pipeline:
                     sources=tuple(sources),
                     cacheable=cacheable,
                     always=always,
+                    files=tuple(files),
+                    content=content,
+                    plumbing=tuple(plumbing),
                 )
             )
             return fn
@@ -345,6 +384,10 @@ class Pipeline:
 
 
 PIPELINE = Pipeline()
+
+# Stages the last `run` in this process left at an older result because the
+# configuration holds them. The exporter publishes the list.
+HELD: list[str] = []
 
 
 # --------------------------------------------------------------------------
@@ -457,6 +500,10 @@ def run(
     requested = set(targets) if targets else set(order)
     upstream_fps: dict[str, str] = {}
     results: dict[str, dict] = {}
+    holds = set(config.param("build.hold", []) or [])
+    for name in holds:
+        PIPELINE[name]                        # a mistyped hold must not be silent
+    HELD.clear()
 
     if dry_run:
         log.rule("build plan")
@@ -493,6 +540,24 @@ def run(
         ):
             log.skip(f"{name}: unchanged (fingerprint {fp})")
             results[name] = {"status": "cached", "fingerprint": fp}
+            continue
+
+        # HELD: stale, and deliberately left so. Not when forced, not when the stage
+        # was asked for by name, and not when there is no earlier result to hold.
+        if (
+            name in holds
+            and not must_force
+            and not (targets and name in targets)
+            and recorded is not None
+            and have_outputs
+        ):
+            log.warn(
+                f"{name}: HELD at an earlier result (build.hold in conf/params.yml). "
+                "Its outputs do not reflect this build's inputs"
+            )
+            HELD.append(name)
+            upstream_fps[name] = recorded
+            results[name] = {"status": "held", "fingerprint": recorded}
             continue
 
         # Reads must exist before the stage runs. Order is enforced, not remembered.

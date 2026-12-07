@@ -41,16 +41,8 @@ from ..report import Report, log
 LINK_SEA_REACH = artefact("link_sea_reach")
 
 
-@PIPELINE.stage(
-    "sea_reach",
-    "the second reading: can the water reach the sea network, not just tidal water",
-    reads=["edge", "sea_link", "sea_entry", "link_scope", "link_reach"],
-    writes=["link_sea_reach"],
-    always=True,
-)
-def run() -> dict:
-    con = db.get()
-    report = Report("sea_reach")
+def walk(con) -> pd.DataFrame:
+    """Which links reach the sea. Shared with `rewt preview`; writes nothing."""
 
     # WALKED ON THE COMPLETED GRAPH — `edge` WITH §10'S ROUTES IN IT.
     #
@@ -118,6 +110,20 @@ def run() -> dict:
         "_sea": is_sea,
     })
     frame = frame[~frame["_sea"]].drop(columns="_sea")
+    return frame
+
+
+@PIPELINE.stage(
+    "sea_reach",
+    "the second reading: can the water reach the sea network, not just tidal water",
+    reads=["edge", "sea_link", "sea_entry", "link_scope", "link_reach"],
+    writes=["link_sea_reach"],
+    always=True,
+)
+def run() -> dict:
+    con = db.get()
+    report = Report("sea_reach")
+    frame = walk(con)
 
     schema.create("link_sea_reach")
     with db.registered("_sea_reach_in", frame):

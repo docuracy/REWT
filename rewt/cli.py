@@ -56,7 +56,7 @@ def main(
     if ctx.invoked_subcommand in {
         "build", "run", "plan", "status", "check", "validate", "acquire", "sources",
         "candidates", "propose", "propose-outlets", "propose-reversals",
-        "release-check", "viewer-data",
+        "release-check", "viewer-data", "preview",
     }:
         _import_stages()
     if ctx.invoked_subcommand is not None:
@@ -113,6 +113,34 @@ def run(
     pipeline.run(stage, force=force)
 
 
+@app.command()
+def preview(
+    patch: str = typer.Argument(..., help="directory of candidate correction files"),
+) -> None:
+    """What candidate corrections would gain, without building or writing anything."""
+    from pathlib import Path
+
+    from . import curated, preview as engine
+
+    try:
+        result = engine.compare(Path(patch))
+    except (curated.CuratedError, pipeline.StageError) as exc:
+        raise typer.BadParameter(str(exc))
+    log.table(
+        "candidates",
+        ["class", "subject", "applied", "why not"],
+        [[k, s, "yes" if a else "NO", w or ""] for k, s, a, w in result.candidates],
+    )
+    log.table(
+        "in-scope SURVEY length reaching neither tidal water nor the sea "
+        "(connectors' own length not counted)",
+        ["before km", "after km", "gained km", "lost km", "excluded km"],
+        [[f"{result.before.km:,.2f}", f"{result.after.km:,.2f}",
+          f"{result.gained_km:,.2f}", f"{result.lost_km:,.2f}",
+          f"{result.removed_km:,.2f}"]],
+    )
+
+
 @app.command("plan")
 def plan_cmd(stage: Optional[list[str]] = typer.Argument(None)) -> None:
     """What would run, in order, and what each reads and writes."""
@@ -125,7 +153,10 @@ def status() -> None:
     pipeline.ensure_ledger()
     rows = []
     upstream: dict[str, str] = {}
-    for name in pipeline.PIPELINE.names:
+    # Plan order, as `run` walks it: registration order drops real dependencies and
+    # reported current stages as stale.
+    held = set(config.param("build.hold", []) or [])
+    for name in pipeline.PIPELINE.plan():
         st = pipeline.PIPELINE[name]
         deps = {
             d: upstream[d]
@@ -138,7 +169,7 @@ def status() -> None:
         if have is None:
             state = "not run"
         elif have != want:
-            state = "stale"
+            state = "held" if name in held else "stale"
         else:
             state = "current"
         rows.append((name, state, st.summary))

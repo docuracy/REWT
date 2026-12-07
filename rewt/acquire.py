@@ -183,36 +183,40 @@ def _extract(zip_path: Path, dest: Path) -> int:
 
 
 def fetch_os_downloads(source_id: str, *, force: bool = False) -> Acquisition:
+    """Fetch an OS product once. **What has been acquired is kept** (D-109).
+
+    OS serves only the current issue, so replacing a file cannot be undone. A rerun
+    of this once did exactly that, because a code change had made the stage stale and
+    the publisher had meanwhile reissued: the pinned OS Open Rivers was overwritten.
+    A new issue is now taken only with `rewt acquire <id> --force`.
+    """
     src = config.source(source_id)
     if src.get("api") != "os_downloads":
         raise AcquisitionError(f"{source_id} is not an OS Downloads product")
+
+    ledger = _load_ledger()
+    prior = ledger.get(source_id)
+    if prior and not force:
+        archive = src.dir / "archive" / prior["file_name"]
+        if not archive.exists() or not (src.dir / "extracted").is_dir():
+            problem = "is missing or not extracted"
+        elif sha256_file(archive) != prior["sha256"]:
+            problem = "does not match its recorded digest"
+        else:
+            log.skip(f"{source_id}: issue {prior['issue']} already acquired "
+                     f"({prior['file_name']})")
+            return Acquisition(**prior)
+        raise AcquisitionError(
+            f"{source_id}: {paths.rel(archive)} {problem}. Restore the recorded issue "
+            f"({prior['issue']}, sha256 {prior['sha256'][:16]}…), or take whatever the "
+            f"publisher now serves with `rewt acquire {source_id} --force`."
+        )
 
     product = _os_product(src)
     issue = str(product.get("version", "unknown"))
     option = _os_pick_download(src, product)
     file_name = option["fileName"]
-
-    ledger = _load_ledger()
-    prior = ledger.get(source_id)
     archive = src.dir / "archive" / file_name
-
-    if (
-        not force
-        and prior
-        and prior.get("issue") == issue
-        and prior.get("file_name") == file_name
-        and archive.exists()
-        and (src.dir / "extracted").is_dir()
-    ):
-        # Verify on use. The digest is the point of recording it.
-        actual = sha256_file(archive)
-        if actual == prior["sha256"]:
-            log.skip(f"{source_id}: issue {issue} already acquired ({file_name})")
-            return Acquisition(**prior)
-        log.warn(
-            f"{source_id}: {paths.rel(archive)} does not match its recorded digest "
-            "— re-acquiring. data/raw/ is meant to be immutable."
-        )
 
     log.info(f"{source_id}: issue {issue}, {file_name} ({option['size'] / 1e6:,.0f} MB)")
     _download(option["url"], archive, option.get("size"))

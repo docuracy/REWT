@@ -28,7 +28,7 @@ import pandas as pd
 import shapely
 
 from .. import acquire, config, db, paths
-from ..pipeline import PIPELINE, StageError, artefact
+from ..pipeline import HELD, PIPELINE, StageError, artefact
 from ..report import log, write_text
 
 PUBLISHED = artefact("published", "dir", "published")
@@ -416,6 +416,8 @@ def _write_provenance() -> None:
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "config_fingerprint": config.config_fingerprint(),
         "sources": {},
+        # Stages this build left at an earlier result (D-107). Empty in a release.
+        "held_stages": sorted(HELD),
     }
     # The publisher's own recorded date for the network, which is more precise than
     # the API's month and is what conf/sources.yml means by "record which issue".

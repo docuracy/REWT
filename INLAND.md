@@ -1,46 +1,35 @@
 # Current phase: make the inland network drain
 
-Agreed 7 December 2026; implementation begins with WP0. `PLAN.md` remains the specification;
+Agreed 7 December 2026. **WP0 is done; WP1 is next.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.
 
 ## Goal and definition of done
 
-Measured on in-scope, non-retired links (127,121 links, 105,699 km) in the published build
-of 4 September 2026. "Stranded" means reaching neither tidal water nor the sea layer:
-**3,894 km** today. A further 2,890 km reaches the sea layer only; that is coastal, and is
-reported but not worked on.
+"Stranded" means in-scope network reaching neither tidal water nor the sea layer. After
+WP0 it is **3,832 km** (4,628 links) of 105,490 km. A further 2,876 km reaches the sea
+layer only; that is coastal, and is reported but not worked on.
+
+The 4 September build said 3,894 km. The difference is duplicated line removed (D-108),
+not a repair: the same survey links are stranded.
 
 - Stranded length is under 400 km.
-- Every inland dead end stranding 5 km or more (128 today) is closed, or has a
+- Every inland dead end stranding 5 km or more (128 in the 4 September build; WP1 recounts) is closed, or has a
   person-written reason in `data/curated/`.
 - No in-scope basin has more than 25 km stranded.
 
 The thresholds are accepted, and are to be revisited after WP3. The River Nith and River Earn
 basin groups are estuary amalgams and are left out of the count (R-02).
 
-## Rebuild time
+## The edit loop (D-107)
 
-Latest recorded time per stage (`stage_run`), about 20 minutes in total:
-
-| Stage | Seconds | Reruns after a curated edit today? |
-|---|---:|---|
-| terrain | 743 | no; only when its code, settings or inputs change |
-| basins | 135 | no, but it should (see below) |
-| sea | 103 | no |
-| audit | 66 | yes |
-| high_water | 61 | no |
-| check (tests) | 21 | yes (time from a run that failed) |
-| repair | 20 | yes |
-| export | 12 | yes |
-| crawl | 1 | yes |
-
-- **Checking is not the main cost.** Audit and tests are under 1.5 minutes. Terrain is
-  12 minutes, and it reruns whenever any module it imports changes, however unrelated.
-- **Caching hole (from reading `rewt/pipeline.py`, not yet demonstrated).** A stage's
-  fingerprint covers code, settings and upstream fingerprints, not the content of
-  `data/curated/`. After an edit to those files `basins`, `sea`, `screen` and `census`
-  are served from cache, so a new connector would have no `link_scope` row.
-- The 4 September build ran `basins` after `repair`, so the baseline above is not affected.
+- **Try a correction:** put it in a directory, in the format of `data/curated/`, and run
+  `bin/rewt preview <dir>`. About 10 seconds; writes nothing.
+- **Apply it:** add it to `data/curated/` and `bin/rewt build`. Estimated at about
+  4½ minutes from stage times: `basins` 129 s, `audit` 66 s, tests 35 s, the rest under
+  30 s. `terrain` (12½ minutes) is not rerun. If this is still too slow, the next target
+  is splitting the scope decision out of `basins`.
+- `sea` is **held** (`build.hold` in `conf/params.yml`) until WP7.
+- `rewt check` fails on one test, the estuary amalgams (R-02), which is parked.
 
 ## Dividing by basin
 
@@ -53,11 +42,13 @@ Some crossings may be artefacts of the terrain-derived boundaries; this was not 
 It would also gain little: the reachability crawl takes about a second for the whole
 country. **Basins remain the unit for dividing the human work** and for reporting.
 
+*(Edge counts in this section are from the 4 September build.)*
+
 ## Work packages, in order
 
 | # | Work | Done when | Size |
 |---|---|---|---|
-| WP0 | **Fast, correct edit loop.** (a) Demonstrate the caching hole, then hash `data/curated/` into the fingerprint. (b) A preview command that applies a candidate correction to the graph in memory, using the same code as `repair`, and reports km gained, without writing to the database. (c) Stop unrelated code changes rerunning `terrain`. (d) Hold `sea` at its last result during this phase, explicitly and visibly, and rebuild it in full at the end. | Preview answers in seconds and agrees with a full build on the same correction; a curated edit rebuilds scope | 1–2 days |
+| WP0 | **Fast, correct edit loop** (D-107, D-108, D-109). | **Done** | |
 | WP1 | **Yardstick.** Audit reports stranded and sea-only length separately per basin, and ranks dead ends by stranded km. Explain the move from 93.80% (D-063) to 93.58%. | Reproduces the figures above | 0.5 day |
 | WP2 | **Judging page.** Per dead end: network, Canal & River Trust structures, refused crossings, water polygons, modern backdrop and six-inch. Emits rows for `data/curated/`, previewed with WP0(b). | One defect goes from queue to applied correction and survives a rebuild | 2–3 days |
 | WP3 | **Largest dead ends by hand.** The 13 stranding 50 km or more, then the 74 stranding 10 km or more. Rebuild per batch: clearing an outlet exposes faults upstream. | Per-basin table, each place looked at on the map | 2–4 days |
