@@ -4730,6 +4730,9 @@ Processing resumes. Publication is unchanged: nothing from the deposit goes anyw
 
 *2026-12-07.* Decided by Stephen: "the modern network viewer must not show any of the
 historical work until we choose to publish it much later in the project." To be met with
-the GitHub token sign-in the tracer uses. **Not yet implemented.** A sign-in on a public
-page hides the page and not the files behind it, so where historical data and traces are
-kept is still to be settled.
+the GitHub token sign-in the tracer uses.
+
+**Met, the same day, by making the repository private** (Stephen's choice). The website
+stays public, so nothing historical goes under `docs/`: a signed-in page reads it from the
+repository with the reader's token. No historical layer exists in the viewer yet. The
+tracer's token now needs the `repo` scope. Releases already on Zenodo stay public.

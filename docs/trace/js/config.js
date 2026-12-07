@@ -1,19 +1,15 @@
 /**
  * Everything that changes between deployments, in one place.
  *
- * WHY THIS IS A MODULE AND NOT SCATTERED CONSTANTS. The repository the log is
- * written to is not settled: REWT is private today, and D-043 rules that traces are
- * OPEN OUTPUT — which means the contribution repository does not have to be private,
- * and if it is public the token we ask a volunteer for drops from `repo` (every
- * repository they can reach, public and private) to `public_repo` (public only,
- * no access to any private repository of theirs or ours). That is a large reduction
- * in what we are asking for, and it is one constant here rather than a rewrite.
+ * WHY THIS IS A MODULE AND NOT SCATTERED CONSTANTS. Which repository the log is written
+ * to, and whether it is private, has changed more than once, and the token we ask for
+ * follows from it.
  */
 
 /* Must match the ?v= on the script tag in index.html. Browsers go on serving a cached
    module, and the page then reports the behaviour of code that is not deployed —
    which arrives as a bug report about something nobody can reproduce. */
-export const BUILD = '0.9.0-workbench';
+export const BUILD = '0.9.1-private';
 
 export const REPO = {
   owner: 'docuracy',
@@ -22,17 +18,11 @@ export const REPO = {
      saving every few minutes would fire a site rebuild each time, queue them serially,
      and bury main's history under thousands of commits. */
   branch: 'traces',
-  /* `docuracy/REWT` became public on 1 Sep 2026, so this is `public_repo` — which grants
-     read and write to PUBLIC repositories only and **no access to any private repository**
-     of the contributor's or of ours. That is a large reduction in what we ask a volunteer
-     to hand over, and it is the one good consequence of the change for this tool: while the
-     repository was private nothing narrower than `repo` could reach it, and `repo` is every
-     repository they can see.
-     
-     Stated here rather than written into the sign-in text, so the scope we ask for and the
-     scope we describe cannot drift apart. */
-  scope: 'public_repo',
-  private: false,
+  /* Private since 7 December 2026, so that the historical work stays out of view (D-118).
+     Nothing narrower than `repo` can write to a private repository with a classic token,
+     and `repo` is every repository its owner can reach; the sign-in text says so. */
+  scope: 'repo',
+  private: true,
 };
 
 /* The whole Pages site shares one origin and therefore one localStorage. Read live

@@ -222,16 +222,12 @@
       That is the default, and nothing you record reaches the repository until you press
       <em>Publish held work</em>. You can switch to publishing as you go, and the tool
       says which mode you are in at all times.</p>
-    <p><strong>Once published, it is public and permanent.</strong> This repository is
-      open, so a trace is world-readable as soon as it is committed — not at the next
-      edition, and not after review. Whatever you publish includes what you publish by
-      accident: a half-traced channel, a trace you later withdraw, and a note saying you
-      were unsure. Nothing can be unpublished afterwards, which is the whole reason the
-      default is to hold.</p>
-    <p><strong>Your GitHub username is on every contribution</strong>, visible to anyone,
-      and contributed work is credited under your name. That is the arrangement rather
-      than a side effect — but you should know it before you start rather than discover
-      it after.</p>
+    <p><strong>Publishing sends it to a private repository.</strong> Only the project's
+      collaborators can read it there, until the project publishes the historical work.
+      It stays in the repository's history, including a trace you later withdraw and a
+      note saying you were unsure.</p>
+    <p><strong>Your GitHub username is on every contribution</strong>, and contributed work
+      is credited under your name when it is published.</p>
     <!-- THE TERMS, WHICH THE WALL DID NOT STATE UNTIL NOW. It described the exposure
          thoroughly and never said under what licence the work was released, so a
          contributor could read every word here and still not know what they were
@@ -240,7 +236,7 @@
          Note this is NOT the repository's MIT LICENSE: that covers the code, and a
          traced watercourse is data. -->
     <p><strong>What you are granting, stated plainly.</strong> Traces you publish are
-      released under
+      to be released under
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"
          rel="noopener">CC&nbsp;BY&nbsp;4.0</a>, the same licence this project publishes
       its dataset under. Anyone may use and redistribute your work, including
@@ -264,7 +260,7 @@
 
 <!-- THE MODE, ALWAYS IN VIEW. Above the work rather than beside it, and permanent rather
      than announced once: the mode decides whether the last hour of somebody's judgement
-     is on the public internet, and that is not a thing to state at sign-in and never
+     has left this browser, and that is not a thing to state at sign-in and never
      again. The status strip carries the same fact in four words; this carries the
      consequence, including the one that cuts the other way — held work lives in one
      browser and is lost with it. paintMode() writes all of it, so the two modes cannot
@@ -274,7 +270,7 @@
     say so.</strong> Until then it is only in this browser: <strong>lost if its data is
     cleared</strong>, and not on your other machines. Export keeps a copy.</p>
   <p id="modelive" hidden><strong class="mode">Publishing as you work.</strong> Each record
-    goes to the repository, where it is public and permanent.</p>
+    goes to the project's private repository and stays in its history.</p>
   <div class="bar">
     <button id="releasenow">Publish held work</button>
     <button id="pushnow" class="ghost">Save now</button>
@@ -413,7 +409,7 @@
 </div>
 </div>
 
-<script type="module" src="./js/app.js?v=0.9.0-workbench"></script>
+<script type="module" src="./js/app.js?v=0.9.1-private"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </body>
 </html>

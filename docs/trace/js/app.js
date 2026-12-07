@@ -149,7 +149,7 @@ function paintMode() {
     ? `Held in this browser. Nothing is published until you press
        <strong>Publish held work</strong>, and it then goes to
        <code>${REPO.owner}/${REPO.name}</code>, branch <code>${REPO.branch}</code>,
-       at <code>${SESSION.sync.path()}</code> — publicly and permanently.`
+       at <code>${SESSION.sync.path()}</code>${REPO.private ? '' : ' — publicly and permanently'}.`
     : `Writing to <code>${REPO.owner}/${REPO.name}</code>,
        branch <code>${REPO.branch}</code>, at <code>${SESSION.sync.path()}</code>.`;
 }
@@ -836,7 +836,7 @@ function boot() {
   $('pushnow').onclick = () => SESSION && SESSION.sync.push(true);
 
   /* PUBLISHING IS THE IRREVERSIBLE ACT, so it is the one that asks. The confirm names the
-     count and says the word public, because "are you sure?" tells somebody nothing they
+     count and says where it goes, because "are you sure?" tells somebody nothing they
      did not already know. Not a `confirm()` on the map page — a browser dialog blocks the
      page and this one is raised while a trace may be half-drawn — so the button asks in
      place and the second press is the consent. */
@@ -847,7 +847,7 @@ function boot() {
     if (!n) { await paint('nothing held to publish'); return; }
     if (!armed) {
       armed = true;
-      $('releasenow').textContent = `Publish ${n} — publicly, permanently`;
+      $('releasenow').textContent = `Publish ${n} — to the repository`;
       $('releasenow').classList.add('arm');
       setTimeout(() => {
         armed = false;
