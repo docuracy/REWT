@@ -360,10 +360,14 @@ def preview(request: dict) -> dict:
             directory = draft(request, Path(tmp))
         result = _compare(directory)
     freed = _freed_ids(result)
+    warnings = [] if request.get("proposed") else _warnings(request)
+    if not set(freed) - _saved_effect()[1]:
+        warnings.append("This frees nothing by itself: the water stops again further on. "
+                        "If the change is right, save it and then look downstream for the "
+                        "next fault, often another link drawn the wrong way.")
     return {
         "gained_km": result.gained_km, "lost_km": result.lost_km,
-        "freed": freed,
-        "warnings": [] if request.get("proposed") else _warnings(request),
+        "freed": freed, "warnings": warnings,
     }
 
 
