@@ -1,5 +1,7 @@
 # Stage 1 — a traversable modern network
 
+**Current work: [INLAND.md](INLAND.md)** — the inland network first; coastal connections later.
+
 **Scope: this document, and nothing beyond it.** Stage 1 produces one thing — a river
 network for England and Wales in which the water can get from any stretch to the sea. It
 makes **no historical claim at all**. Everything about dates, old courses, attestation and
