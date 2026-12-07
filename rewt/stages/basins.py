@@ -93,8 +93,13 @@ def run() -> dict:
         band = band.astype(np.int64)
         transform = ds.transform
         cell_m = abs(transform.a)
-        measured = basin_logic.measure(band, transform, cell_m)
         node_basin = basin_logic.sample_basin_at_nodes(band, ds)
+    # Basins are measured and drawn on ground; nodes are placed on the whole raster,
+    # because a node on tidal water still belongs to the river that reaches it (D-119).
+    ground = basin_logic.on_land(band, transform)
+    measured = basin_logic.measure(ground, transform, cell_m)
+    # A basin holding no node of the network is not the catchment of anything in it.
+    measured = measured[measured["raster_id"].isin(node_basin["raster_id"])]
 
     log.info(f"  {len(measured):,} basins delineated to the coast")
 
@@ -166,7 +171,7 @@ def run() -> dict:
         "raster_id",
     ].to_numpy()
     log.info(f"  polygonising {len(keep):,} basins")
-    polys = basin_logic.polygonise(band, transform, keep)
+    polys = basin_logic.polygonise(ground, transform, keep)
     measured = measured.merge(polys, on="raster_id", how="left")
 
     labels = {

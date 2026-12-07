@@ -1,5 +1,10 @@
 """A catchment may not contain the sea.
 
+**The outlines are trimmed to Mean High Water since D-119 (7 December 2026), and the
+catchments behind them are not repaired.** What follows is the fault as found: separate
+rivers still accumulate to one sink across a firth (River Nith, River Earn and others),
+which these tests no longer see.
+
 **The basin delineation swallowed the estuaries.** Reported by rewt-46 on 3 September
 2026 and re-derived twice since: the tidal surface was not removed before delineation,
 so every watercourse entering a common firth accumulates to one sink and the firth ends
@@ -45,9 +50,10 @@ pytestmark = pytest.mark.published
 NETWORK = paths.PUBLISHED / "rewt_stage1_network.gpkg"
 BASIN_REACH = paths.PUBLISHED / "audit" / "basin_reach.json"
 
-# Measured on v0.2.0-alpha: the sea network enclosed by all in-scope basin polygons,
-# clipped to them. A measurement, not a target — see the test that uses it.
-ENCLOSED_SEA_KM = 2896.9
+# The sea network enclosed by all in-scope basin polygons, clipped to them. 2,896.9 km on
+# v0.2.0-alpha; 201.6 km once the outlines stopped at Mean High Water (D-119). A
+# measurement, not a target — see the test that uses it.
+ENCLOSED_SEA_KM = 201.6
 
 
 @pytest.fixture(scope="module")
@@ -143,9 +149,8 @@ def test_no_in_scope_basin_holds_more_sea_than_river(sea_inside_basins):
 def test_the_sea_enclosed_by_the_basins_is_not_growing(sea_inside_basins):
     """The whole quantity, pinned to what was measured rather than to a limit.
 
-    2,896.9 km of the 13,117.3 km sea network lies inside an in-scope basin polygon.
-    There is no defensible non-zero value for this — the right answer is nearly zero,
-    reached only by removing the tidal surface before delineation — so this fails when
+    201.6 km of the sea network lies inside an in-scope basin polygon, where routes
+    cross ground above Mean High Water. The right answer is nearly zero, so this fails when
     it GROWS and not when it falls. A fall is the repair working, and the number here
     should then be lowered to whatever was achieved, so the next regression is caught
     against the improved figure and not against the old damage.

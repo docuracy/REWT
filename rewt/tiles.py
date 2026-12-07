@@ -197,6 +197,9 @@ def _basins_on_land() -> pathlib.Path:
     does extend into Scotland and clipping it at the border would delete ground rather
     than water. The clip empties nothing: 0 of 1,049 basins, 0 of the 334 in scope.
 
+    **Since D-119 the `basins` stage trims the outlines itself**, so this removes only
+    what the raster trim leaves at cell edges.
+
     **NOTHING UPSTREAM READS THIS.** `basin.geom` in the network GeoPackage is
     untouched, `area_km2` still measures the unclipped basin, and the scope decision is
     still made on the unclipped overlap — so no figure on the page moves because the map

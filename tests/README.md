@@ -19,7 +19,7 @@ it. Where a test exists for a recorded reason, the docstring says which.
 | `test_stage1_scope.py` | **Stage 1 and nothing else.** No network table declares a date, an old course, an attestation or a flow. The one legitimate date is on a `correction`: the day a person looked, which is evidence. |
 | `test_config.py` | The registry and the parameter file refuse what they are supposed to refuse — an undeclared source, a parameter with no value. |
 | `test_published_output.py` | **The deliverable as a reader finds it.** PLAN.md §7. Reads `published/` only, so it holds no lock: every correction visible in the network, the audit's headline figures re-derived from the artefact that published them, and **every in-scope total published anywhere under `published/audit/` the same number** (D-079). |
-| `test_basins_and_the_sea.py` | **A catchment may not contain the sea.** The tidal surface is not removed before delineation, so a shared estuary accumulates to one sink and the firth falls inside the basin. Threshold-free, because the enclosure distribution is continuous from one 50 m cell upward and any km cut would be a preference. |
+| `test_basins_and_the_sea.py` | **A catchment may not contain the sea.** Outlines stop at Mean High Water (D-119); rivers sharing an estuary can still be one basin. Threshold-free, because the enclosure distribution is continuous from one 50 m cell upward and any km cut would be a preference. |
 | `test_derived_distributions.py` | The **shape** of what was derived, not merely its validity: no single basin holds most of the country, the median basin is not a sliver, this project introduced no self-loop. |
 | `test_docs_sources.py` | The public citations page, which must not drift from the manifest — and every count on it derived rather than typed. |
 | `test_release_assets.py` | The release's own artefacts, including that each drift check **can actually fail**. A gate that has never been seen to fail is not known to be a gate. |
@@ -40,9 +40,8 @@ an expected-failure marker turns a red line into a green run with a footnote —
 the same trade this repository refused when it chose to deselect rather than skip in CI.
 The cost of a visible failure is that somebody asks about it; that is the point.
 
-| test | why it is red | what clears it |
-|---|---|---|
-| `test_basins_and_the_sea.py::test_no_in_scope_basin_holds_more_sea_than_river` | D-080. Twelve in-scope basins enclose more sea network than river network, because the tidal surface is not removed before delineation. rewt-46's finding. | The delineation, not a rebuild. R-01 (OS Mean High Water as the coast) is the change most likely to move it. |
+*None at present.* Replace this line with a table of `test | why it is red | what clears it`
+when there is one.
 
 Anything else red is transient or new. Transient failures are deliberately not listed:
 they clear themselves, and a list that included them would be stale within the hour.

@@ -4736,3 +4736,27 @@ the GitHub token sign-in the tracer uses.
 stays public, so nothing historical goes under `docs/`: a signed-in page reads it from the
 repository with the reader's token. No historical layer exists in the viewer yet. The
 tracer's token now needs the `repo` scope. Releases already on Zenodo stay public.
+
+---
+
+## D-119 — Basin outlines stop at Mean High Water
+
+*2026-12-07.* Stephen asked for the failing sea-in-basins test to be fixed (D-080).
+
+Terrain 50 records heights over about 31,000 km² of sea, and the delineation took
+"has a height" to mean land, so the watershed ran offshore and was kept. The `basins`
+stage now measures and draws each basin only on ground inside Boundary-Line's country
+polygons, and records no basin that holds no node of the network. Nodes are still placed
+on the whole raster.
+
+Effect: 1,049 basins to 1,004; in scope 334 to 322, the 12 gone holding no watercourse;
+in-scope area 161,531 to 150,268 km²; sea network inside in-scope basins 2,896.9 to
+201.6 km. The links in scope and the inland queue are unchanged; two out-of-scope links
+lost their basin.
+
+**Not fixed:** rivers sharing a firth still come out as one basin (R-02), as River Nith
+and River Earn do, and no test now shows it.
+
+**Found on the way, and not changed:** the `terrain` stage burns the network into the
+surface and then conditions the unburned one (`_sea_as_outlet` reads the unconditioned
+raster), so the burn has no effect on any basin. Using it would move every boundary.

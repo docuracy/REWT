@@ -187,7 +187,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         and "## Failures that are expected"
         in (ROOT / "tests" / "README.md").read_text(encoding="utf-8")
     )
-    if section_exists and not declared:
+    # An empty list has to say so, or it is indistinguishable from one this cannot parse.
+    says_none = section_exists and "*None at present.*" in (
+        ROOT / "tests" / "README.md").read_text(encoding="utf-8")
+    if section_exists and not declared and not says_none:
         # The section is there and nothing was parsed out of it: the table's shape has
         # changed under a regex that then silently checks nothing.
         session.config.stash  # noqa: B018  (keep the import-free branch obvious)

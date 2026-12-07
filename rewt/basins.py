@@ -71,6 +71,24 @@ def england_and_wales() -> shapely.Geometry:
     return country_polygon(config.param("scope.countries_in_scope"))
 
 
+def on_land(basin_band: np.ndarray, transform) -> np.ndarray:
+    """The basins with everything below Mean High Water taken out (D-119).
+
+    For measuring and drawing a basin, and not for saying which basin a node is in.
+    Terrain 50 gives the sea heights as well as the land, about 31,000 km2 of it, so
+    "has a height" is not "is ground" and the watershed runs offshore. Boundary-Line's
+    country polygons stop at Mean High Water.
+    """
+    land = rasterize(
+        [(country_polygon(["England", "Wales", "Scotland"]), 1)],
+        out_shape=basin_band.shape,
+        transform=transform,
+        fill=0,
+        dtype="uint8",
+    ).astype(bool)
+    return np.where(land, basin_band, NO_BASIN)
+
+
 def measure(basin_band: np.ndarray, transform, cell_m: float) -> pd.DataFrame:
     """Per basin: how many cells it holds, and how many lie in England or Wales.
 
