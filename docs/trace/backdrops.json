@@ -5,8 +5,9 @@
  "layers": [
   {
    "id": "osm",
-   "name": "OpenStreetMap (for finding the place)",
+   "name": "OpenStreetMap (today)",
    "group": "modern",
+   "basemap": true,
    "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
    "zooms": [
     1,
@@ -21,7 +22,7 @@
    "surveyYear": null,
    "historic": false,
    "traceable": false,
-   "attribution": "© OpenStreetMap contributors"
+   "attribution": "<a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">© OpenStreetMap contributors</a>"
   },
   {
    "id": "composite/six-inch-first",

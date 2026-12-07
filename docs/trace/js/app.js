@@ -1,5 +1,6 @@
 /**
- * Phase 1: the shell. Sign-in wall, event log, flush, export, status.
+ * The shell. Sign-in wall, event log, flush, export, status — and, once signed in, the
+ * workbench: the whole viewport, a panel beside a map, the sheet over today's map.
  *
  * No map, and that is the design rather than an omission. This phase depends on nothing
  * outstanding — not the release asset, not the work queue, not the lifted modules — and
@@ -13,7 +14,7 @@ import { ACTS, makeEvent, store, createSync, serialise, union } from './log.js';
 import { createTracer } from './tracer.js';
 import { traceAnnotation, boundFromSurveyYear, boundInWords, representativePoint } from './anno.js';
 import { parseSlice, loadQueue, describeTask } from './queue.js';
-import { loadCounties, registerProtocol, compositeTileCached } from './composite.js';
+import { loadCounties, registerProtocol, compositeTileCached, countiesFor } from './composite.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,6 +26,8 @@ let CURRENT = null;   // the backdrop being traced on
 let QUEUE = null;     // { spec, tasks, describe }
 let COUNTIES = null;  // Historic Counties polygons, for masking the first edition
 let AT = 0;           // index into QUEUE.tasks
+let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `basemap`)
+let OUTLINE_ATTRIBUTION = null;   // the task file's own, for the water it outlines
 
 /* ── status: a count and a time, never a spinner ──────────────────────────── */
 
@@ -82,6 +85,32 @@ async function paintLedger() {
         <td>${e.task_id ?? ''}</td><td>${escapeHtml(e.reason)}</td>
         <td>${e.synced ? '✓' : '—'}</td></tr>`).join('');
   $('ledger').hidden = rows.length === 0;
+  paintSaved(rows);
+}
+
+/**
+ * EVERY TRACE HELD OR PUBLISHED FROM THIS BROWSER, ON THE MAP — the current place's drawn
+ * strongly, the rest faintly.
+ *
+ * One place takes several traces (a reservoir is a main river and its side streams), and
+ * a contributor who cannot see the ones already recorded either traces a stream twice or
+ * has to remember which they did. Drawn from the store, the same rows as the ledger, so
+ * what is on the map is what is in the log and nothing else. (A `withdraw` event has no
+ * defined target yet, so nothing here pretends to honour one.)
+ */
+function paintSaved(rows) {
+  const here = QUEUE?.tasks?.[AT]?.id ?? null;
+  const traces = rows.filter((e) => e.act === 'trace'
+    && e.payload?.annotation?.target?.selector?.value?.type === 'LineString');
+  const n = here ? traces.filter((e) => e.task_id === here).length : 0;
+  $('heretraces').hidden = !here;
+  $('heretraces').textContent = n === 0 ? 'Nothing recorded here yet.'
+    : `${n} trace${n === 1 ? '' : 's'} recorded here, drawn in amber on the map.`;
+  const src = MAP?.getSource?.('saved-src');
+  if (!src) return;
+  src.setData({ type: 'FeatureCollection', features: traces.map((e) => ({
+    type: 'Feature', properties: { here: e.task_id === here && here !== null },
+    geometry: e.payload.annotation.target.selector.value })) });
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g,
@@ -106,9 +135,16 @@ function writeMode(login, hold) {
    half the interface describing the other one. */
 function paintMode() {
   const hold = Boolean(SESSION?.sync?.hold);
+  $('modebox').hidden = false;
+  $('modebox').className = hold ? 'held' : 'live';
   $('modebanner').hidden = !hold;
+  $('modelive').hidden = hold;
   $('pushnow').hidden = hold;
   $('releasenow').hidden = !hold;
+  /* The switch says where it goes FROM HERE, and is there in both modes. It used to live
+     inside the held banner, so once somebody switched to publishing there was no way back
+     to holding short of clearing site data. */
+  $('modeswitch').textContent = hold ? 'Switch to publishing as I work' : 'Switch to holding';
   $('pathline').innerHTML = hold
     ? `Held in this browser. Nothing is published until you press
        <strong>Publish held work</strong>, and it then goes to
@@ -159,7 +195,15 @@ async function signIn(token) {
 
     $('wall').hidden = true;
     $('workbench').hidden = false;
-    $('mapsection').hidden = false;
+    $('tracebox').hidden = false;
+    /* The workbench takes the whole viewport, so the map container must have its size
+       BEFORE the map is built: MapLibre measures once and a map made in a hidden box is a
+       0×0 canvas until something calls resize(). */
+    document.body.classList.add('working');
+    $('mapwrap').hidden = false;
+    /* The wall is a long page and somebody scrolled it to reach the button; the workbench
+       starts at the top, or on a phone it opens half-way down the panel. */
+    scrollTo(0, 0);
     paintMode();
     await startMap();
     $('signout').hidden = false;
@@ -182,12 +226,25 @@ async function startQueue() {
   } catch (e) {
     /* No queue is a working state, not a broken one: a contributor can trace a place they
        already know. Say which it is rather than leaving the panel blank. */
+    QUEUE = null;
+    if (MAP) { setWaterSource(null); setTaskOverlays([]); store.all().then(paintSaved).catch(() => {}); }
+    for (const id of ['tasknav', 'taskcaptions', 'taskcaveat', 'taskblurb', 'quickskips', 'skipbar']) {
+      $(id).hidden = true;
+    }
+    $('aboutlist').open = true;
     $('slicenote').textContent = 'No task list loaded — ' + e.message
       + '. You can still trace anywhere on the sheet.';
     $('queue').hidden = false;
     return;
   }
+  for (const id of ['tasknav', 'taskcaptions', 'taskblurb', 'quickskips', 'skipbar']) {
+    $(id).hidden = false;
+  }
   AT = 0;
+  if (MAP) {
+    setWaterSource(QUEUE.doc._outline_attribution ?? null);
+    setTaskOverlays(QUEUE.spec.overlays ?? []);
+  }
   $('queue').hidden = false;
   $('taskblurb').textContent = QUEUE.spec.blurb;
   $('slicenote').textContent = QUEUE.describe;
@@ -199,6 +256,7 @@ function showTask() {
   const t = QUEUE.tasks[AT];
   const d = describeTask(t);
   $('taskpos').textContent = `${AT + 1} / ${QUEUE.tasks.length}`;
+  $('fitplace').hidden = !t.bbox;
   $('taskcaptions').textContent = d.captions;
   $('taskcaveat').hidden = !d.caveat;
   if (d.caveat) $('taskcaveat').textContent = d.caveat;
@@ -213,8 +271,90 @@ function showTask() {
     b.onclick = () => { $('skipreason').value = reason; skipTask(); };
     return b;
   }));
-  if (MAP) MAP.flyTo({ center: [t.lon, t.lat], zoom: t.zoom ?? 17.5, duration: 0 });
+  frame(t);
+  coverPlace(t);
   TRACER?.cancel();
+  store.all().then(paintSaved).catch(() => {});
+}
+
+/**
+ * THE WHOLE OF THE PLACE, NOT A FIXED ZOOM. A drowned valley is the extent of today's
+ * water, and zoom 15 shows a tenth of Rutland Water; a contributor who cannot see where
+ * the water ends cannot tell when a stream is finished. So a task that carries its water's
+ * outline opens fitted to it, with the outline drawn; one that does not (the lettered
+ * places, which are points) opens at its own zoom as before.
+ *
+ * Padding leaves the outline clear of the sheet box and the trace toolbar, which sit on
+ * the map; it shrinks on a small map rather than asking for more room than there is.
+ */
+function frame(t) {
+  if (!MAP) return;
+  for (const o of QUEUE?.spec?.overlays ?? []) {
+    const g = t.layers?.[o.id];
+    MAP.getSource(`task-${o.id}`)?.setData(g ? { type: 'Feature', properties: {}, geometry: g }
+                                              : { type: 'FeatureCollection', features: [] });
+  }
+  MAP.getSource('water-src')?.setData(t.outline
+    ? { type: 'Feature', properties: {}, geometry: t.outline }
+    : { type: 'FeatureCollection', features: [] });
+  if (!t.bbox) {
+    MAP.jumpTo({ center: [t.lon, t.lat], zoom: t.zoom ?? 17.5 });
+    return;
+  }
+  const { clientWidth: w, clientHeight: h } = MAP.getContainer();
+  const pad = (px, share, of) => Math.min(px, Math.floor(of * share));
+  MAP.fitBounds([[t.bbox[0], t.bbox[1]], [t.bbox[2], t.bbox[3]]], {
+    padding: { top: pad(110, 0.22, h), bottom: pad(120, 0.22, h),
+               left: pad(40, 0.08, w), right: pad(40, 0.08, w) },
+    maxZoom: 16, duration: 0,
+  });
+}
+
+/**
+ * A SHEET THAT DRAWS NOTHING HERE IS SWAPPED FOR ONE THAT DOES, AND THE SWAP IS SAID.
+ *
+ * The default is chosen once, at start, and the lists run from Cornwall to Moray: the
+ * composited first edition is England and Wales only, so a Scottish place opened on a
+ * blank sheet with nothing to say why. Tried in the picker's own order, a few at a time,
+ * historic sheets only; if none answers, the sheet is left alone and that is said too.
+ */
+let COVER_SEQ = 0;
+async function coverPlace(t) {
+  if (!CURRENT || !MAP) return;
+  const seq = ++COVER_SEQ;
+  const covers = async (l) => {
+    if (l.composited) {
+      const { x, y } = tileXY(t.lon, t.lat, 12);
+      return countiesFor(COUNTIES ?? [], 12, x, y).length > 0;
+    }
+    return t.lon >= l.bounds[0] && t.lon <= l.bounds[2] && t.lat >= l.bounds[1]
+      && t.lat <= l.bounds[3] && servesTile(l, t.lon, t.lat);
+  };
+  if (await covers(CURRENT)) return;
+  const was = CURRENT.name;
+  const edition = (/\b(1st|2nd|3rd)\b/.exec(was) || [])[1];
+  const sameEdition = (l) => Number(Boolean(edition) && l.name.includes(edition));
+  const tried = [...$('backdrop').options].map((o) => BACKDROPS.find((l) => l.id === o.value))
+    .filter((l) => l && l.historic && l !== CURRENT
+      && t.lon >= l.bounds[0] && t.lon <= l.bounds[2] && t.lat >= l.bounds[1] && t.lat <= l.bounds[3])
+    /* The same edition first: a first-edition question answered on a second-edition sheet
+       is a different question. Stable, so the picker's order holds within each. */
+    .sort((a, b) => sameEdition(b) - sameEdition(a))
+    .slice(0, MAX_PROBES + 2);
+  for (const l of tried) {
+    if (seq !== COVER_SEQ) return;              // the contributor has moved on
+    if (await covers(l)) {
+      if (seq !== COVER_SEQ) return;
+      $('backdrop').value = l.id;
+      applyBackdrop(l);
+      await paint(`${was} has no sheet here, so this place is shown on ${l.name}.`);
+      return;
+    }
+  }
+  if (seq === COVER_SEQ) {
+    await paint(`${was} has no sheet here, and none of the others tried does either. `
+      + 'Choose another from the Sheet list, or skip and say so.', true);
+  }
 }
 
 /** A skip is an event with a reason and a place, exactly like a trace. */
@@ -325,30 +465,136 @@ async function backdropOptions(lon, lat) {
      a layer had gone missing. A picker that names its own categories silently drops any
      category nobody remembered to add. */
   const known = ['seamless', 'composite'];
+  /* Today's map is not a sheet: it is always underneath, and the opacity slider is how it
+     is seen. Offering it in the picker as well would let it be chosen as the thing traced
+     on, which it is not. Left out BY NAME, as the one deliberate exception below. */
+  const sheets = BACKDROPS.filter((l) => !l.basemap);
   const order = [
-    ...BACKDROPS.filter((l) => known.includes(l.group)),
+    ...sheets.filter((l) => known.includes(l.group)),
     ...(best ? [best] : []),
-    ...BACKDROPS.filter((l) => l.group === '25_inch' && l !== best),
-    ...BACKDROPS.filter((l) => !known.includes(l.group) && l.group !== '25_inch'),
+    ...sheets.filter((l) => l.group === '25_inch' && l !== best),
+    ...sheets.filter((l) => !known.includes(l.group) && l.group !== '25_inch'),
   ];
-  /* Nothing may be dropped by the ordering: if a layer exists it is offered. */
-  for (const l of BACKDROPS) if (!order.includes(l)) order.push(l);
+  /* Nothing may be dropped by the ordering: if a sheet exists it is offered. */
+  for (const l of sheets) if (!order.includes(l)) order.push(l);
   $('backdrop').innerHTML = order.map((l) =>
     `<option value="${l.id}">${l.name}</option>`).join('');
   return order[0];
 }
 
+/**
+ * Swap the sheet IN PLACE, between today's map below and everything drawn above it.
+ *
+ * This used to replace the whole style, which wiped every source on the map and needed the
+ * tracer to re-add its layers afterwards. With today's map, the water's outline and the
+ * recorded traces also on the map, a whole-style swap would have to rebuild all of them in
+ * the right order; replacing the one source and layer keeps the order by construction.
+ *
+ * OPACITY IS A PROPERTY OF THE DISPLAY ONLY. The assists read the sheet's own tiles,
+ * fetched by `ink.js`, never the map's canvas, so turning the sheet down to see today's
+ * water changes nothing they measure.
+ */
 function applyBackdrop(layer) {
   CURRENT = layer;
-  const style = {
-    version: 8,
-    sources: { sheet: { type: 'raster', tiles: [layer.tiles], tileSize: 256,
-                        maxzoom: layer.zooms[1], attribution: layer.attribution } },
-    layers: [{ id: 'sheet', type: 'raster', source: 'sheet' }],
-  };
-  MAP.setStyle(style);
-  MAP.once('styledata', () => TRACER?.refresh());
+  if (MAP.getLayer('sheet')) MAP.removeLayer('sheet');
+  if (MAP.getSource('sheet')) MAP.removeSource('sheet');
+  MAP.addSource('sheet', { type: 'raster', tiles: [layer.tiles], tileSize: 256,
+                           maxzoom: layer.zooms[1], attribution: layer.attribution });
+  MAP.addLayer({ id: 'sheet', type: 'raster', source: 'sheet',
+                 paint: { 'raster-opacity': sheetOpacity() } }, 'water-line');
+  TRACER?.refresh();
   paintWhen();
+}
+
+/* ── today's map under the sheet ─────────────────────────────────────────────── */
+
+const OPACITY_KEY = 'rewt_tracer_sheet_opacity';
+let FLICK_BACK = null;   // where `O` returns the slider to
+
+const sheetOpacity = () => Number($('opacity').value) / 100;
+
+function setOpacity(pct, { remember = true } = {}) {
+  $('opacity').value = String(pct);
+  $('opacityval').textContent = `${pct}%`;
+  if (MAP?.getLayer('sheet')) MAP.setPaintProperty('sheet', 'raster-opacity', pct / 100);
+  /* A zero is not remembered: coming back to a tool that shows no sheet reads as broken. */
+  if (remember && pct > 0) { try { localStorage.setItem(OPACITY_KEY, String(pct)); } catch { /* */ } }
+}
+
+/** `O` flicks between the old sheet and today's map, and back to where the slider was. */
+function flick() {
+  const now = Number($('opacity').value);
+  if (now > 0) { FLICK_BACK = now; setOpacity(0, { remember: false }); }
+  else setOpacity(FLICK_BACK || 100);
+}
+
+/**
+ * Today's water, outlined. Its credit is the task file's own (`_outline_attribution`), so
+ * the source is rebuilt when a different list is loaded: a credit for OS data on a map
+ * showing none would be as wrong as the reverse. Always directly above the sheet.
+ */
+function setWaterSource(attribution) {
+  if (MAP.getSource('water-src') && OUTLINE_ATTRIBUTION === attribution) return;
+  OUTLINE_ATTRIBUTION = attribution;
+  if (MAP.getLayer('water-line')) MAP.removeLayer('water-line');
+  if (MAP.getSource('water-src')) MAP.removeSource('water-src');
+  MAP.addSource('water-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] },
+    ...(attribution ? { attribution } : {}) });
+  /* Dashed and thin: it says where today's water is, and must not be mistaken for ink or
+     cover what is to be traced under it. */
+  MAP.addLayer({ id: 'water-line', type: 'line', source: 'water-src',
+    paint: { 'line-color': '#1d4ed8', 'line-width': 1.6, 'line-dasharray': [3, 2],
+             'line-opacity': 0.9 } }, MAP.getLayer('saved-casing') ? 'saved-casing' : undefined);
+}
+
+/**
+ * WHAT A TASK LIST ASKS TO HAVE DRAWN, from its spec in queue.js: the severed water, the
+ * canal taken out, the water that still connects. Each switchable, with a key, because the
+ * answer often depends on seeing one without the others over the sheet. Rebuilt when the
+ * list changes; directly above today's water outline, below the recorded traces.
+ */
+function setTaskOverlays(overlays) {
+  for (const l of MAP.getStyle().layers.filter((x) => x.id.startsWith('task-'))) {
+    MAP.removeLayer(l.id); MAP.removeSource(l.source);
+  }
+  const fc = { type: 'FeatureCollection', features: [] };
+  for (const o of overlays) {
+    MAP.addSource(`task-${o.id}`, { type: 'geojson', data: fc });
+    MAP.addLayer({ id: `task-${o.id}`, type: o.type, source: `task-${o.id}`, paint: o.paint },
+                 'saved-casing');
+  }
+  const key = $('overlaykey');
+  key.hidden = !overlays.length;
+  key.replaceChildren(...overlays.map((o) => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+    box.onchange = () => MAP.setLayoutProperty(`task-${o.id}`, 'visibility',
+                                               box.checked ? 'visible' : 'none');
+    const sw = document.createElement('i');
+    sw.className = 'swatch';
+    sw.style.cssText = o.swatch;
+    label.append(box, sw, ' ' + o.label);
+    return label;
+  }));
+}
+
+/* The water and the recorded traces, between the sheet and the trace being drawn. Added
+   once; `applyBackdrop` slots each new sheet in below them. */
+function addOverlays() {
+  const fc = { type: 'FeatureCollection', features: [] };
+  setWaterSource(null);
+  MAP.addSource('saved-src', { type: 'geojson', data: fc });
+  /* Amber on a dark casing, so it holds on paper and on today's map alike and is not the
+     pink of the line being drawn. Elsewhere's traces are drawn but quieter. */
+  MAP.addLayer({ id: 'saved-casing', type: 'line', source: 'saved-src',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#1b1b1b', 'line-width': ['case', ['get', 'here'], 5.5, 3.5],
+             'line-opacity': ['case', ['get', 'here'], 0.85, 0.45] } });
+  MAP.addLayer({ id: 'saved-line', type: 'line', source: 'saved-src',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffb000', 'line-width': ['case', ['get', 'here'], 3, 1.8],
+             'line-opacity': ['case', ['get', 'here'], 1, 0.6] } });
 }
 
 function paintWhen() {
@@ -383,6 +629,7 @@ function paintWhen() {
 
 async function startMap() {
   BACKDROPS = (await (await fetch('./backdrops.json', { cache: 'no-store' })).json()).layers;
+  BASEMAP = BACKDROPS.find((l) => l.basemap) ?? null;
   /* The composited first edition. Registered once: MapLibre then treats `firsted://` as an
      ordinary raster source and nothing else in the style has to know it is assembled. */
   COUNTIES = await loadCounties();
@@ -393,12 +640,31 @@ async function startMap() {
   const first = await backdropOptions(start.lon, start.lat);
   MAP = new maplibregl.Map({
     container: 'map', center: [start.lon, start.lat], zoom: start.zoom,
-    style: { version: 8, sources: {}, layers: [] },
+    style: { version: 8,
+      sources: BASEMAP ? { basemap: { type: 'raster', tiles: [BASEMAP.tiles], tileSize: 256,
+        maxzoom: BASEMAP.zooms[1], attribution: BASEMAP.attribution } } : {},
+      layers: BASEMAP ? [{ id: 'basemap', type: 'raster', source: 'basemap' }] : [] },
+    /* Never collapsed to an (i): the NLS permission line and OpenStreetMap's credit are
+       conditions of showing the maps, and a credit behind a click is not shown. */
+    attributionControl: false,
     /* The tracer reads tiles it fetches itself rather than the map's canvas, so the
        drawing buffer need not be preserved — which is a real per-frame cost avoided. */
     preserveDrawingBuffer: false,
   });
+  MAP.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-right');
+  MAP.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+  const attrib = MAP.getContainer().querySelector('.maplibregl-ctrl-bottom-right');
+  if (attrib && window.ResizeObserver) {
+    new ResizeObserver(() => document.documentElement.style.setProperty(
+      '--attrib-h', `${attrib.querySelector('.maplibregl-ctrl-attrib')?.offsetHeight ?? 24}px`))
+      .observe(attrib);
+  }
   await new Promise((r) => MAP.on('load', r));
+  try {
+    const saved = Number(localStorage.getItem(OPACITY_KEY));
+    setOpacity(saved > 0 && saved <= 100 ? saved : 80, { remember: false });
+  } catch { setOpacity(80, { remember: false }); }
+  addOverlays();
   applyBackdrop(first);
   /* The same affordance the viewer offers, and for the same reason: somebody reads out a
      coordinate and you need to get there. `window.rewt` also carries the tracer, so the
@@ -449,7 +715,12 @@ function paintTrace(s) {
   paintCentre(s);
   paintSnap(s);
   paintSpline(s);
-  if (s.finished) $('record').focus();
+  $('assistnote').hidden = !['centrenote', 'snapnote', 'splinenote']
+    .some((id) => $(id).textContent.trim());
+  /* AFTER the keystroke, not during it. Focusing Record inside the Enter's own keydown let
+     the same key press activate the button, so one Enter finished AND recorded — the
+     second Enter this focus exists for never got the chance to be a decision. */
+  if (s.finished) setTimeout(() => $('record').focus(), 0);
 }
 
 /**
@@ -648,6 +919,19 @@ function boot() {
   $('prevtask').onclick = () => { if (AT > 0) { AT -= 1; showTask(); } };
   $('nexttask').onclick = () => { if (QUEUE && AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); } };
   $('skip').onclick = skipTask;
+  $('skipreason').onkeydown = (e) => { if (e.key === 'Enter') skipTask(); };
+  $('fitplace').onclick = () => { if (QUEUE) frame(QUEUE.tasks[AT]); };
+  $('opacity').oninput = () => setOpacity(Number($('opacity').value));
+  /* `O`, and only where it cannot be a letter somebody is typing. */
+  addEventListener('keydown', (e) => {
+    if (!MAP || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.key !== 'o' && e.key !== 'O') return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName)
+      || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
+    e.preventDefault();
+    flick();
+  });
   addEventListener('hashchange', () => startQueue());
 
   const held = gh.readToken();

@@ -6,6 +6,9 @@
 >
 > **Separate and under way (D-115):** tracing the valleys since drowned by reservoirs, at
 > <https://docuracy.github.io/REWT/trace/#cls=reservoir>.
+>
+> **Also under way (D-114):** tracing past the gaps the canals' removal leaves, at
+> <https://docuracy.github.io/REWT/trace/#cls=canal>. Nothing reads either kind of trace yet.
 
 Agreed 7 December 2026. **WP0, WP1 and WP2 are done. WP3 is under way.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.

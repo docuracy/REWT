@@ -22,6 +22,7 @@
   :root {
     --paper:#f6f7f5; --card:#fff; --ink:#16211f; --soft:#4a5c59; --muted:#6e7c79;
     --rule:#d8ded9; --water:#2f6f7e; --bad:#a8401f; --good:#2f7e5c;
+    --panel: 22rem;
   }
   @media (prefers-color-scheme: dark) {
     :root { --paper:#111917; --card:#18221f; --ink:#e8eeeb; --soft:#a9bab6;
@@ -29,53 +30,99 @@
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--paper); color:var(--ink);
-         font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-  header { display:flex; gap:1rem; align-items:baseline; flex-wrap:wrap;
-           padding:.7rem 1rem; border-bottom:1px solid var(--rule); background:var(--card); }
-  header h1 { font-size:1rem; margin:0; font-weight:600; letter-spacing:.01em; }
-  header .grow { flex:1 1 auto; }
-  #status { font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums; }
-  #status.bad { color:var(--bad); }
-  main { max-width:52rem; margin:0 auto; padding:1.25rem 1rem 4rem; }
-  section { background:var(--card); border:1px solid var(--rule); border-radius:6px;
-            padding:1rem 1.1rem; margin-bottom:1rem; }
-  h2 { font-size:.95rem; margin:0 0 .6rem; }
+         font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  [hidden] { display:none !important; }
   p, li { color:var(--soft); }
   code, kbd { font:.85em ui-monospace,SFMono-Regular,Menlo,monospace;
               background:rgba(127,127,127,.14); padding:.1em .35em; border-radius:3px; }
-  label { display:block; font-size:.8rem; color:var(--muted); margin:.6rem 0 .15rem; }
-  input, select, textarea { width:100%; padding:.45rem .55rem; font:inherit;
+  a { color:var(--water); }
+  label { display:block; font-size:.78rem; color:var(--muted); margin:.45rem 0 .1rem; }
+  input, select, textarea { width:100%; padding:.35rem .5rem; font:inherit; font-size:.9rem;
     background:var(--paper); color:var(--ink); border:1px solid var(--rule); border-radius:4px; }
-  .row { display:flex; gap:.75rem; flex-wrap:wrap; }
-  .row > * { flex:1 1 12rem; }
-  button { font:inherit; padding:.45rem .9rem; border-radius:4px; cursor:pointer;
-           border:1px solid var(--water); background:var(--water); color:#fff; }
+  button { font:inherit; font-size:.88rem; padding:.35rem .75rem; border-radius:4px; cursor:pointer;
+           border:1px solid var(--water); background:var(--water); color:#fff; white-space:nowrap; }
   button.ghost { background:transparent; color:var(--water); }
   /* The armed publish button. Colour is not the signal — the label changes to name the
      count and say "publicly, permanently" — but it should not look like the press that
      did nothing. */
   button.arm { background:var(--bad); color:#fff; border-color:var(--bad); }
-  button[disabled] { opacity:.5; cursor:not-allowed; }
-  .warn { border-left:3px solid var(--bad); padding-left:.8rem; }
-  #advice { background:var(--card); border:1px solid var(--rule); border-left:3px solid var(--bad);
-            border-radius:6px; padding:.8rem 1rem; margin:0 0 1rem; color:var(--ink); }
-  #advice.good { border-left-color:var(--good); }
-  .note { font-size:.85rem; color:var(--muted); }
-  table { width:100%; border-collapse:collapse; font-size:.85rem; }
-  th, td { text-align:left; padding:.3rem .5rem; border-bottom:1px solid var(--rule);
-           vertical-align:top; }
-  th { color:var(--muted); font-weight:500; }
-  [hidden] { display:none !important; }
-  #map { width:100%; height:64vh; min-height:380px; border:1px solid var(--rule);
-         border-radius:6px; background:var(--paper); }
-  .bar { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:.6rem 0; }
+  button[disabled] { opacity:.45; cursor:not-allowed; }
+  .warn { border-left:3px solid var(--bad); padding-left:.7rem; }
+  .note { font-size:.8rem; color:var(--muted); margin:.3rem 0; }
+  .row { display:flex; gap:.5rem; flex-wrap:wrap; }
+  .row > * { flex:1 1 8rem; min-width:0; }
+  .bar { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin:.4rem 0; }
   .bar label { margin:0; }
-  .pill { font-size:.78rem; padding:.15rem .5rem; border-radius:999px;
-          border:1px solid var(--rule); color:var(--muted); }
-  .pill.on { border-color:var(--water); color:var(--water); }
-  #centrenote { font-size:.85rem; color:var(--muted); min-height:2.4em; }
-  #centrenote.moved { color:var(--water); }
-  .legend { display:flex; gap:1rem; font-size:.8rem; color:var(--muted); align-items:center; }
+  .pill { font-size:.78rem; padding:.1rem .5rem; border-radius:999px; white-space:nowrap;
+          border:1px solid var(--rule); color:var(--muted); font-variant-numeric:tabular-nums; }
+  .check { display:flex; gap:.4rem; align-items:baseline; font-size:.85rem; color:var(--ink);
+           margin:.2rem 0; }
+  .check input { width:auto; margin:0; }
+
+  /* ── the page before sign-in: an ordinary readable page ───────────────────────── */
+  #shell { max-width:52rem; margin:0 auto; }
+  #panel > header { display:flex; gap:.6rem; align-items:baseline; flex-wrap:wrap;
+                    padding:.6rem 1rem; border-bottom:1px solid var(--rule); background:var(--card); }
+  #panel > header h1 { font-size:1rem; margin:0; font-weight:600; letter-spacing:.01em; }
+  #panel > header .grow { flex:1 1 auto; }
+  #status { font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  body.working #status { flex:1 0 100%; line-height:1.35; }
+  #status.bad { color:var(--bad); }
+  #signout { padding:.15rem .5rem; font-size:.78rem; }
+  .pane { padding:.6rem 1rem; border-bottom:1px solid var(--rule); }
+  .pane h2 { font-size:.72rem; margin:0 0 .4rem; text-transform:uppercase; letter-spacing:.06em;
+             color:var(--muted); font-weight:600; }
+  #wall { background:var(--card); border:1px solid var(--rule); border-radius:6px;
+          margin:1rem; padding:1rem 1.1rem; }
+  #wall h2 { font-size:.95rem; text-transform:none; letter-spacing:0; color:var(--ink); }
+  #wall input { font-size:1rem; padding:.45rem .55rem; }
+  #wall button { font-size:.95rem; padding:.45rem .9rem; }
+  /* Long messages belong here and not in the header strip — see app.js `paint`. */
+  #advice { background:var(--card); border:1px solid var(--rule); border-left:3px solid var(--bad);
+            border-radius:4px; padding:.55rem .8rem; margin:.6rem 1rem 0; color:var(--ink);
+            font-size:.88rem; }
+  #advice.good { border-left-color:var(--good); }
+  /* Signed in, a notice floats at the top of the map rather than pushing the panel down:
+     a refusal of a skip that shoved the skip box out of view would be its own refusal. */
+  body.working #advice { position:fixed; z-index:5; margin:0; top:.6rem;
+    left:calc(var(--panel) + .6rem); width:max-content;
+    max-width:min(30rem, calc(100vw - var(--panel) - 22rem));
+    box-shadow:0 1px 6px rgba(0,0,0,.25); }
+
+  /* ── signed in: a full-viewport workbench, the panel beside the map ────────────
+     Nothing in the ordinary loop (see the place, trace, record, next, skip) needs the
+     PAGE to scroll: the panel scrolls on its own if it must, and what the loop uses is at
+     its top or on the map. */
+  body.working { overflow:hidden; }
+  body.working #shell { max-width:none; height:100vh; height:100dvh; display:grid;
+                        grid-template-columns:var(--panel) 1fr; }
+  body.working #panel { overflow-y:auto; background:var(--card);
+                        border-right:1px solid var(--rule); min-height:0; }
+  body.working #panel > header { position:sticky; top:0; z-index:2; }
+  #mapwrap { position:relative; min-width:0; min-height:0; }
+  #map { position:absolute; inset:0; background:var(--paper); }
+
+  /* The mode, always in view. Held work is a box with the bad colour because the
+     consequence (one browser, lost with its data) is the thing to keep in mind; publishing
+     says where it is going. Either way it says which. */
+  #modebox { padding:.6rem 1rem; border-bottom:1px solid var(--rule); font-size:.85rem; }
+  #modebox.held { border-left:4px solid var(--bad); }
+  #modebox.live { border-left:4px solid var(--good); }
+  #modebox p { margin:.15rem 0 .35rem; }
+  #modebox .bar { margin:.3rem 0; }
+  #modemore p { margin:.3rem 0; }
+  #modebox strong.mode { color:var(--ink); }
+  #pathline { font-size:.75rem; color:var(--muted); word-break:break-word; }
+
+  #taskcaptions { font-size:1.05rem; color:var(--ink); margin:.2rem 0; line-height:1.35; }
+  #heretraces { margin:.1rem 0 .3rem; }
+  #taskblurb { font-size:.78rem; }
+  #quickskips button { font-size:.78rem; padding:.2rem .5rem; white-space:normal; text-align:left; }
+  #skipreason { font-size:.82rem; }
+  #heretraces { font-size:.8rem; color:var(--ink); }
+
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .6rem; font-size:.75rem;
+            color:var(--muted); margin:.4rem 0; }
   .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:.3rem;
          vertical-align:-1px; }
   .dot.clicked { background:#ff3b6b; border:2px solid #ff3b6b; }
@@ -84,119 +131,231 @@
   /* Smaller in the legend as it is on the map, because the size IS the hierarchy. */
   .dot.interpolated { background:#fff; border:2px solid #2b2b33; width:7px; height:7px; }
   .dot.shaped { background:#fff; border:2px solid #880000; width:8px; height:8px; }
+  .swatch { display:inline-block; width:18px; height:0; margin-right:.3rem; vertical-align:3px; }
+  .swatch.saved { border-top:3px solid #ffb000; box-shadow:0 0 0 1px #1b1b1b; }
+  .swatch.water { border-top:2px dashed #1d4ed8; }
+
+  details > summary { cursor:pointer; font-size:.8rem; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:.75rem; }
+  th, td { text-align:left; padding:.2rem .3rem; border-bottom:1px solid var(--rule);
+           vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+
+  /* ── on the map ─────────────────────────────────────────────────────────────── */
+  .float { position:absolute; z-index:3; background:var(--card); color:var(--ink);
+           border:1px solid var(--rule); border-radius:6px;
+           box-shadow:0 1px 6px rgba(0,0,0,.18); font-size:.85rem; }
+  #sheetbox { top:.6rem; right:.6rem; width:min(20rem, calc(100% - 1.2rem)); padding:.5rem .6rem; }
+  #sheetbox select { font-size:.82rem; padding:.25rem .4rem; }
+  #sheetbox .bar { margin:.35rem 0 0; flex-wrap:nowrap; }
+  #opacity { flex:1 1 auto; padding:0; accent-color:var(--water); }
+  #opacityval { min-width:3.2em; text-align:right; }
+  #sheetbox .note { margin:.3rem 0 0; font-size:.72rem; }
+  #overlaykey { border-top:1px solid var(--rule); margin-top:.4rem; padding-top:.3rem; }
+  #overlaykey .check { font-size:.8rem; margin:.1rem 0; }
+  #overlaykey .swatch { flex:0 0 18px; display:inline-block; height:0; }
+  /* Above the attribution, however many lines it wraps to (app.js measures it): the NLS
+     permission and OSM's credit must never be under a toolbar. */
+  #toolbar { left:.6rem; bottom:calc(var(--attrib-h, 2rem) + .5rem); max-width:calc(100% - 1.2rem); padding:.45rem .5rem; }
+  #toolbar .bar { margin:0; }
+  #toolbar .keys { font-size:.72rem; color:var(--muted); margin:.3rem 0 0; }
+  #assistnote:empty { display:none; }
+  #assistnote { margin:.4rem .1rem 0; max-width:40rem; font-size:.8rem; }
+  #assistnote p { margin:.1rem 0; }
+  #centrenote.moved { color:var(--water); }
+  .maplibregl-ctrl-attrib { font-size:11px; }
+  .maplibregl-ctrl-attrib.maplibregl-compact { max-width:calc(100% - 1rem); }
+
+  /* ── narrow screens: map on top at a fixed share, the panel below it, page scrolls ─ */
+  @media (max-width: 1000px) {
+    body.working #advice { top:auto; bottom:.6rem; left:.6rem; right:.6rem; width:auto; max-width:none; }
+  }
+  @media (max-width: 760px) {
+    body.working { overflow:auto; }
+    body.working #shell { display:flex; flex-direction:column-reverse; height:auto; }
+    body.working #panel { overflow:visible; border-right:0; }
+    #map { position:relative; inset:auto; height:62vh; height:62svh; }
+    #sheetbox { width:auto; left:.6rem; }
+    /* Below the map rather than on it: on a phone the attribution wraps to five lines and
+       there is no room left on the map for both. */
+    #toolbar { position:static; border-radius:0; box-shadow:none; border-width:1px 0;
+               max-width:none; }
+    #toolbar .keys { display:none; }
+  }
 </style>
 </head>
 <body>
 
+<div id="shell">
+<aside id="panel">
+
 <header>
   <h1>REWT Tracer</h1>
   <span class="grow"></span>
-  <span id="status">starting…</span>
   <button id="signout" class="ghost" hidden>Forget my token</button>
+  <span id="status">starting…</span>
 </header>
 
-<main>
+<!-- Long messages belong here and not in the header strip. The most important text
+     this tool will ever show is the one explaining why a token cannot see the
+     repository, and a message that has to wrap through a status bar to be read is a
+     message people stop reading. The header keeps the two facts that must always be
+     true — how much is held here, and when it last reached GitHub. -->
+<p id="advice" class="warn" hidden></p>
 
-  <!-- Long messages belong here and not in the header strip. The most important text
-       this tool will ever show is the one explaining why a token cannot see the
-       repository, and a message that has to wrap through a status bar to be read is a
-       message people stop reading. The header keeps the two facts that must always be
-       true — how much is held here, and when it last reached GitHub. -->
-  <p id="advice" class="warn" hidden></p>
+<!-- THE WALL. Nothing beyond this point requests a historic tile or any project data
+     until a token has validated. The shell is public because GitHub Pages serves
+     docs/ publicly even from a private repository; it is inert, which is the part
+     that matters. -->
+<section id="wall">
+  <h2>Sign in</h2>
+  <p>This tool records contributions to a research dataset. You need a GitHub account
+     that has been invited to collaborate on the repository, and a token for it.</p>
 
-  <!-- THE HOLD BANNER. Above the work rather than beside it, and permanent rather than
-       announced once: the mode decides whether the last hour of somebody's judgement is
-       on the public internet, and that is not a thing to state at sign-in and never
-       again. The status strip carries the same fact in four words; this carries the
-       consequence, including the one that cuts the other way — held work lives in one
-       browser and is lost with it. -->
-  <section id="modebanner" class="warn" hidden>
-    <p><strong>Held. Nothing you record is published until you say so.</strong>
-      Your work stays in this browser. Press <strong>Publish held work</strong> when you
-      want it to go to the repository, where it becomes public and permanent.</p>
-    <p>Because it is held here and nowhere else, <strong>it is lost if this browser's
-      data is cleared</strong>, and it is not on your other machines. Use
-      <strong>Export JSONL</strong> to keep a copy of anything you are not ready to
-      publish.
-      <button id="modeswitch" class="ghost">Switch to publishing as I work</button></p>
-  </section>
+  <div class="warn">
+    <p><strong>What the token grants, stated plainly.</strong>
+      It must be a <em>classic</em> token. Fine-grained tokens can only reach
+      repositories owned by your own account, so one will not work here however it is
+      configured — that is a gap in GitHub, not a setting you have missed.</p>
+    <p id="scopeline"></p>
+    <p><strong>Your work is held in this browser until you publish it.</strong>
+      That is the default, and nothing you record reaches the repository until you press
+      <em>Publish held work</em>. You can switch to publishing as you go, and the tool
+      says which mode you are in at all times.</p>
+    <p><strong>Once published, it is public and permanent.</strong> This repository is
+      open, so a trace is world-readable as soon as it is committed — not at the next
+      edition, and not after review. Whatever you publish includes what you publish by
+      accident: a half-traced channel, a trace you later withdraw, and a note saying you
+      were unsure. Nothing can be unpublished afterwards, which is the whole reason the
+      default is to hold.</p>
+    <p><strong>Your GitHub username is on every contribution</strong>, visible to anyone,
+      and contributed work is credited under your name. That is the arrangement rather
+      than a side effect — but you should know it before you start rather than discover
+      it after.</p>
+    <!-- THE TERMS, WHICH THE WALL DID NOT STATE UNTIL NOW. It described the exposure
+         thoroughly and never said under what licence the work was released, so a
+         contributor could read every word here and still not know what they were
+         granting. Stephen ruled CC-BY-4.0 on 3 Sep 2026, matching .zenodo.json and
+         CITATION.cff, which is what the project already declares it publishes under.
+         Note this is NOT the repository's MIT LICENSE: that covers the code, and a
+         traced watercourse is data. -->
+    <p><strong>What you are granting, stated plainly.</strong> Traces you publish are
+      released under
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"
+         rel="noopener">CC&nbsp;BY&nbsp;4.0</a>, the same licence this project publishes
+      its dataset under. Anyone may use and redistribute your work, including
+      commercially, provided you are credited — and you are credited by the GitHub
+      username above. You keep the copyright in what you draw; you are giving everyone
+      else permission to use it. If you are contributing work that belongs to an
+      employer or an institution rather than to you, settle that before you publish
+      rather than after.</p>
+  </div>
 
-  <!-- THE WALL. Nothing beyond this point requests a historic tile or any project data
-       until a token has validated. The shell is public because GitHub Pages serves
-       docs/ publicly even from a private repository; it is inert, which is the part
-       that matters. -->
-  <section id="wall">
-    <h2>Sign in</h2>
-    <p>This tool records contributions to a research dataset. You need a GitHub account
-       that has been invited to collaborate on the repository, and a token for it.</p>
+  <label for="token">Classic personal access token</label>
+  <input id="token" type="password" autocomplete="off" spellcheck="false"
+         placeholder="ghp_…">
+  <p class="note">Kept in this browser only, and sent to <code>api.github.com</code> and
+    nowhere else. There is no server here to send it to.
+    <br><strong>If your browser autofilled this field, check it.</strong> A password
+    manager will fill a masked field with an older saved value, and a stale token looks
+    exactly like a correct one.</p>
+  <p><button id="signin">Sign in</button></p>
+</section>
 
-    <div class="warn">
-      <p><strong>What the token grants, stated plainly.</strong>
-        It must be a <em>classic</em> token. Fine-grained tokens can only reach
-        repositories owned by your own account, so one will not work here however it is
-        configured — that is a gap in GitHub, not a setting you have missed.</p>
-      <p id="scopeline"></p>
-      <p><strong>Your work is held in this browser until you publish it.</strong>
-        That is the default, and nothing you record reaches the repository until you press
-        <em>Publish held work</em>. You can switch to publishing as you go, and the tool
-        says which mode you are in at all times.</p>
-      <p><strong>Once published, it is public and permanent.</strong> This repository is
-        open, so a trace is world-readable as soon as it is committed — not at the next
-        edition, and not after review. Whatever you publish includes what you publish by
-        accident: a half-traced channel, a trace you later withdraw, and a note saying you
-        were unsure. Nothing can be unpublished afterwards, which is the whole reason the
-        default is to hold.</p>
-      <p><strong>Your GitHub username is on every contribution</strong>, visible to anyone,
-        and contributed work is credited under your name. That is the arrangement rather
-        than a side effect — but you should know it before you start rather than discover
-        it after.</p>
-      <!-- THE TERMS, WHICH THE WALL DID NOT STATE UNTIL NOW. It described the exposure
-           thoroughly and never said under what licence the work was released, so a
-           contributor could read every word here and still not know what they were
-           granting. Stephen ruled CC-BY-4.0 on 3 Sep 2026, matching .zenodo.json and
-           CITATION.cff, which is what the project already declares it publishes under.
-           Note this is NOT the repository's MIT LICENSE: that covers the code, and a
-           traced watercourse is data. -->
-      <p><strong>What you are granting, stated plainly.</strong> Traces you publish are
-        released under
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"
-           rel="noopener">CC&nbsp;BY&nbsp;4.0</a>, the same licence this project publishes
-        its dataset under. Anyone may use and redistribute your work, including
-        commercially, provided you are credited — and you are credited by the GitHub
-        username above. You keep the copyright in what you draw; you are giving everyone
-        else permission to use it. If you are contributing work that belongs to an
-        employer or an institution rather than to you, settle that before you publish
-        rather than after.</p>
-    </div>
+<!-- THE MODE, ALWAYS IN VIEW. Above the work rather than beside it, and permanent rather
+     than announced once: the mode decides whether the last hour of somebody's judgement
+     is on the public internet, and that is not a thing to state at sign-in and never
+     again. The status strip carries the same fact in four words; this carries the
+     consequence, including the one that cuts the other way — held work lives in one
+     browser and is lost with it. paintMode() writes all of it, so the two modes cannot
+     leave half the box describing the other one. -->
+<section id="modebox" hidden>
+  <p id="modebanner"><strong class="mode">Held. Nothing you record is published until you
+    say so.</strong> Until then it is only in this browser: <strong>lost if its data is
+    cleared</strong>, and not on your other machines. Export keeps a copy.</p>
+  <p id="modelive" hidden><strong class="mode">Publishing as you work.</strong> Each record
+    goes to the repository, where it is public and permanent.</p>
+  <div class="bar">
+    <button id="releasenow">Publish held work</button>
+    <button id="pushnow" class="ghost">Save now</button>
+    <button id="export" class="ghost">Export JSONL</button>
+  </div>
+  <details id="modemore">
+    <summary>Where it goes, and switching mode</summary>
+    <p id="pathline"></p>
+    <button id="modeswitch" class="ghost">Switch to publishing as I work</button>
+  </details>
+</section>
 
-    <label for="token">Classic personal access token</label>
-    <input id="token" type="password" autocomplete="off" spellcheck="false"
-           placeholder="ghp_…">
-    <p class="note">Kept in this browser only, and sent to <code>api.github.com</code> and
-      nowhere else. There is no server here to send it to.
-      <br><strong>If your browser autofilled this field, check it.</strong> A password
-      manager will fill a masked field with an older saved value, and a stale token looks
-      exactly like a correct one.</p>
-    <p><button id="signin">Sign in</button></p>
-  </section>
+<!-- PHASE 4: the queue. A place, not a task list — the handing out is done with a link. -->
+<section id="queue" class="pane" hidden>
+  <h2>The place</h2>
+  <div class="bar" id="tasknav">
+    <button id="prevtask" class="ghost" title="Previous place">◀</button>
+    <span class="pill" id="taskpos">—</span>
+    <button id="nexttask" class="ghost" title="Next place">▶</button>
+    <button id="fitplace" class="ghost" hidden title="Fit the map to the whole of the water">Show all the water</button>
+  </div>
+  <p id="taskcaptions"></p>
+  <p id="heretraces" hidden></p>
+  <p id="taskcaveat" class="note warn" hidden></p>
+  <div class="bar" id="quickskips"></div>
+  <div class="bar" id="skipbar">
+    <input id="skipreason" placeholder="…or say why this place cannot be traced"
+           style="flex:1 1 10rem">
+    <button id="skip" class="ghost">Skip</button>
+  </div>
+  <details id="aboutlist">
+    <summary id="slicenote"></summary>
+    <p id="taskblurb" class="note"></p>
+  </details>
+</section>
 
-  <!-- PHASE 1 HAS NO MAP ON PURPOSE. It proves the one thing everything else rests on:
-       that an invited contributor can get work out of a browser and into the repository,
-       offline included. -->
-  <section id="workbench" hidden>
-    <h2>Record an event</h2>
-    <p class="note">Phase 1: no map yet. This emits the same event shape the tracer will,
-      so the path from a browser to the branch can be exercised end to end — including
-      with the network off.</p>
+<!-- PHASE 2: what goes with each trace. The drawing itself is on the map. -->
+<section id="tracebox" class="pane" hidden>
+  <h2>Assists</h2>
+  <label class="check"><input type="checkbox" id="snapping"> Follow the ink</label>
+  <label class="check"><input type="checkbox" id="centring"> Centre on the channel
+    <em>(experimental)</em></label>
+  <label class="check"><input type="checkbox" id="splining"> Curve between clicks
+    <em>(drag to shape)</em></label>
+  <p id="sheetnote" class="note"></p>
+  <div class="legend">
+    <span><i class="dot clicked"></i>placed by you</span>
+    <span><i class="dot centred"></i>moved by centring</span>
+    <span><i class="dot snapped"></i>followed the ink</span>
+    <span><i class="dot shaped"></i>curve you shaped</span>
+    <span><i class="dot interpolated"></i>curve, read from nothing</span>
+    <span><i class="swatch saved"></i>recorded here</span>
+    <span><i class="swatch water"></i>water today</span>
+  </div>
+
+  <h2 style="margin-top:.8rem">Recorded with each trace</h2>
+  <div class="row">
+    <div><label for="t_task">Task id</label><input id="t_task" placeholder="as00000"></div>
+    <div><label for="t_replaces">Replaces (publisher link id)</label>
+         <input id="t_replaces" placeholder="e.g. 1234567890"></div>
+  </div>
+  <label for="t_name">Name of the course, if the sheet gives one</label>
+  <input id="t_name" placeholder="New Cut">
+  <label for="t_reason">Reason, in words</label>
+  <input id="t_reason" placeholder="the surveyor letters this channel New Cut">
+  <label for="t_evidence">Evidence</label>
+  <input id="t_evidence" placeholder="which sheet, and what it shows">
+  <label for="t_note">Note — your own words, including doubt</label>
+  <input id="t_note" placeholder="optional">
+  <p id="whenline" class="note"></p>
+</section>
+
+<!-- PHASE 1's free-form event, kept: it emits the same event shape as a trace, for the
+     acts that have no line (a note, a withdrawal). Folded away because the loop does not
+     use it. -->
+<section id="workbench" class="pane" hidden>
+  <details>
+    <summary>Record another kind of event</summary>
     <div class="row">
-      <div>
-        <label for="act">What happened</label>
-        <select id="act"></select>
-      </div>
-      <div>
-        <label for="taskid">Task id</label>
-        <input id="taskid" placeholder="as00000">
-      </div>
+      <div><label for="act">What happened</label><select id="act"></select></div>
+      <div><label for="taskid">Task id</label><input id="taskid" placeholder="as00000"></div>
     </div>
     <div class="row">
       <div><label for="lon">Longitude</label><input id="lon" value="-0.0977"></div>
@@ -206,93 +365,55 @@
     <input id="reason" placeholder="why this event exists">
     <label for="evidence">Evidence</label>
     <input id="evidence" placeholder="a sheet, a source, or a person and the date they looked">
-    <p>
-      <button id="emit">Record</button>
-      <button id="pushnow" class="ghost">Save now</button>
-      <button id="releasenow" class="ghost" hidden>Publish held work</button>
-      <button id="export" class="ghost">Export JSONL</button>
-    </p>
-    <p class="note" id="pathline"></p>
-  </section>
+    <p><button id="emit">Record</button></p>
+  </details>
+</section>
 
-  <!-- PHASE 4: the queue. A place, not a task list — the handing out is done with a link. -->
-  <section id="queue" hidden>
-    <h2>The place you are looking at</h2>
-    <p class="bar" style="gap:.5rem">
-      <button id="prevtask" class="ghost">◀</button>
-      <span class="pill" id="taskpos">—</span>
-      <button id="nexttask" class="ghost">▶</button>
-      <span id="slicenote" class="note" style="flex:1 1 14rem"></span>
-    </p>
-    <p id="taskcaptions" style="font-size:1.1rem;margin:.3rem 0"></p>
-    <p id="taskcaveat" class="note warn" hidden></p>
-    <p id="taskblurb" class="note"></p>
-    <div class="bar" id="quickskips"></div>
-    <div class="bar">
-      <input id="skipreason" placeholder="…or say why this place cannot be traced, and skip"
-             style="flex:1 1 20rem">
-      <button id="skip" class="ghost">Skip, with that reason</button>
-    </div>
-  </section>
+<section id="ledger" class="pane" hidden>
+  <h2>Held in this browser</h2>
+  <table><thead><tr><th>when</th><th>act</th><th>task</th><th>reason</th><th>saved</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+</section>
 
-  <!-- PHASE 2: the map. Straight segments between clicks, no cost surface, so every
-       vertex is `hand` unless centring moved it. Following printed ink is phase 3. -->
-  <section id="mapsection" hidden>
-    <h2>Trace a channel</h2>
-    <div class="bar">
+</aside>
+
+<!-- The map, and on it the two things used while the eye is on the sheet: which sheet and
+     how much of it, and the trace controls with what the assists just did. -->
+<div id="mapwrap" hidden>
+  <div id="map"></div>
+
+  <div id="sheetbox" class="float">
+    <div class="bar" style="margin:0">
       <label for="backdrop" style="flex:0 0 auto">Sheet</label>
-      <select id="backdrop" style="flex:1 1 18rem"></select>
+      <select id="backdrop" style="flex:1 1 auto;min-width:0"></select>
       <span class="pill" id="zoompill">z—</span>
     </div>
-    <div id="map"></div>
+    <div class="bar">
+      <label for="opacity" style="flex:0 0 auto" title="Today's map is always underneath">Today</label>
+      <input id="opacity" type="range" min="0" max="100" step="5" value="80">
+      <label for="opacity" style="flex:0 0 auto">Old</label>
+      <span class="pill" id="opacityval">80%</span>
+    </div>
+    <p class="note">Press <kbd>O</kbd> to flick between the old sheet and today's map.</p>
+    <div id="overlaykey" hidden></div>
+  </div>
+
+  <div id="toolbar" class="float">
     <div class="bar">
       <button id="starttrace">Start tracing</button>
       <button id="finish" class="ghost" disabled>Finish</button>
       <button id="undo" class="ghost" disabled>Undo</button>
       <button id="abandon" class="ghost" disabled>Abandon</button>
-      <label style="flex:0 0 auto"><input type="checkbox" id="snapping" style="width:auto">
-        Follow the ink</label>
-      <label style="flex:0 0 auto"><input type="checkbox" id="centring" style="width:auto">
-        Centre on the channel <em>(experimental)</em></label>
-      <label style="flex:0 0 auto"><input type="checkbox" id="splining" style="width:auto">
-        Curve between clicks <em>(drag to shape)</em></label>
-      <span class="legend"><span><i class="dot clicked"></i>placed by you</span>
-        <span><i class="dot centred"></i>moved by centring</span>
-        <span><i class="dot snapped"></i>followed the ink</span>
-        <span><i class="dot shaped"></i>curve you shaped</span>
-        <span><i class="dot interpolated"></i>curve, read from nothing</span></span>
+      <button id="record" disabled>Record this trace</button>
     </div>
-    <p id="sheetnote" class="note"></p>
-    <p id="centrenote"></p>
-    <p id="snapnote" class="note"></p>
-    <p id="splinenote" class="note"></p>
+    <div id="assistnote"><p id="centrenote"></p><p id="snapnote" class="note"></p><p id="splinenote" class="note"></p></div>
+    <p class="keys"><kbd>Enter</kbd> finish, then <kbd>Enter</kbd> records ·
+      <kbd>Backspace</kbd> undo · <kbd>Esc</kbd> abandon · <kbd>Space</kbd> held pans while curving</p>
+  </div>
+</div>
+</div>
 
-    <div class="row">
-      <div><label for="t_task">Task id</label><input id="t_task" placeholder="as00000"></div>
-      <div><label for="t_replaces">Replaces (publisher link id)</label>
-           <input id="t_replaces" placeholder="e.g. 1234567890"></div>
-    </div>
-    <label for="t_name">Name of the course, if the sheet gives one</label>
-    <input id="t_name" placeholder="New Cut">
-    <label for="t_reason">Reason, in words</label>
-    <input id="t_reason" placeholder="the surveyor letters this channel New Cut">
-    <label for="t_evidence">Evidence</label>
-    <input id="t_evidence" placeholder="which sheet, and what it shows">
-    <label for="t_note">Note — your own words, including doubt</label>
-    <input id="t_note" placeholder="optional">
-    <p id="whenline" class="note"></p>
-    <p><button id="record" disabled>Record this trace</button></p>
-  </section>
-
-  <section id="ledger" hidden>
-    <h2>Held in this browser</h2>
-    <table><thead><tr><th>when</th><th>act</th><th>task</th><th>reason</th><th>saved</th></tr></thead>
-      <tbody id="rows"></tbody></table>
-  </section>
-
-</main>
-
-<script type="module" src="./js/app.js?v=0.8.0-hold"></script>
+<script type="module" src="./js/app.js?v=0.9.0-workbench"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </body>
 </html>

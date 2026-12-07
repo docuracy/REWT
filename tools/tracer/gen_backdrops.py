@@ -53,13 +53,17 @@ def build() -> dict:
     by_id = {l["id"]: l for l in layers}
     out = []
 
-    # OpenStreetMap: keyless, and the only way to find a place before a sheet is chosen.
+    # OpenStreetMap: keyless, and today's map. The tracer draws it UNDER every sheet rather
+    # than offering it as one, so the sheet's opacity can be turned down to see where the
+    # water is now; `basemap` says so, and the picker leaves it out. The attribution links
+    # the copyright page, which is what OSM's terms ask of a map.
     out.append({
-        "id": "osm", "name": "OpenStreetMap (for finding the place)", "group": "modern",
+        "id": "osm", "name": "OpenStreetMap (today)", "group": "modern", "basemap": True,
         "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "zooms": [1, 19], "bounds": [-180, -85, 180, 85], "surveyYear": None,
         "historic": False, "traceable": False,
-        "attribution": '© OpenStreetMap contributors',
+        "attribution": '<a href="https://www.openstreetmap.org/copyright" target="_blank" '
+                       'rel="noopener">© OpenStreetMap contributors</a>',
     })
 
     # THE FIRST EDITION HAS NO SEAMLESS LAYER, so this project makes one. NLS publish it
