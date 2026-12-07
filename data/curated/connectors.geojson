@@ -32535,6 +32535,52 @@
     "author": "Stephen Gadd (found in the viewer), verified and written by Claude",
     "dated": "2026-09-01"
    }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      365546.0,
+      372908.7
+     ],
+     [
+      365573.0,
+      372974.0
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Weaver at 365,546 372,909",
+    "reason": "The Weaver Navigation passes through Hunts Lock at Northwich. The survey line stops above the lock and resumes below it.",
+    "evidence": "OS Open Rivers 2026-04: no outflow at 365,546 E 372,909 N, draining water of the same name resumes at 365,573 E 372,974 N, and the line between crosses no other watercourse. The Canal & River Trust register has Hunts Large and Hunts Small Locks here, within 30 m. Proposed by Claude; confirmed on the map by Stephen Gadd.",
+    "author": "Claude, confirmed by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      518561.25,
+      261916.78
+     ],
+     [
+      518606.14,
+      261943.92
+     ]
+    ]
+   },
+   "properties": {
+    "name": "River Great Ouse at 518,561 261,917, judgement 2",
+    "reason": "The Great Ouse passes through St Neots (Paper Mill) Lock. The survey line stops above the lock and resumes below it. A rule refused this join on the 50 m terrain model, with nobody having looked.",
+    "evidence": "OS Open Rivers 2026-04: no outflow at 518,561 E 261,917 N, draining water of the same name resumes at 518,606 E 261,944 N, and the line between crosses no other watercourse. The line is the one the rule proposed and refused. Proposed by Claude; confirmed on the map by Stephen Gadd.",
+    "author": "Claude, confirmed by Stephen Gadd",
+    "dated": "2026-12-07"
+   }
   }
  ],
  "name": "connectors",

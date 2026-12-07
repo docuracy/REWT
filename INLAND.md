@@ -1,12 +1,13 @@
 # Current phase: make the inland network drain
 
-Agreed 7 December 2026. **WP0 and WP1 are done. The WP2 page is built; WP3 has not started.** `PLAN.md` remains the specification;
+Agreed 7 December 2026. **WP0, WP1 and WP2 are done. WP3 is under way.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.
 
 ## Goal and definition of done
 
 "Stranded" means in-scope network reaching neither tidal water nor the sea layer, leaving
-out the River Nith and River Earn estuary amalgams (R-02). It is **3,765 km** now. A
+out the River Nith and River Earn estuary amalgams (R-02). It is **2,230 km** now, down
+from 3,765 km after the first 13 places were judged. A
 further 2,876 km reaches the sea layer only; that is coastal, and is reported but not
 worked on. Every build writes these figures and the ranked queue to `published/audit/`
 (`inland.json`, `inland_basins.csv`, `inland_queue.csv`).
@@ -15,7 +16,7 @@ The 4 September build had 3,894 km: 62 km of that was duplicated line (D-108) an
 the two excluded groups. Neither change is a repair.
 
 - Stranded length is under 400 km.
-- Every inland dead end stranding 5 km or more (129 today) is closed, or has a
+- Every inland dead end stranding 5 km or more (114 today) is closed, or has a
   person-written reason in `data/curated/`.
 - No in-scope basin has more than 25 km stranded (13 do today).
 
@@ -51,7 +52,7 @@ country. **Basins remain the unit for dividing the human work** and for reportin
 |---|---|---|---|
 | WP0 | **Fast, correct edit loop** (D-107, D-108, D-109). | **Done** | |
 | WP1 | **Yardstick** (D-110). | **Done** | |
-| WP2 | **Judging page** (D-111): `tools/judge/`. | Built. Met when one real judgement has gone from queue to rebuild | |
+| WP2 | **Judging page** (D-111): `tools/judge/`. | **Done** | |
 | WP3 | **Largest dead ends by hand.** The 13 stranding 50 km or more, then the 74 stranding 10 km or more. Rebuild per batch: clearing an outlet exposes faults upstream. | Per-basin table, each place looked at on the map | 2–4 days |
 | WP4 | **Canals** (1,101 km stranded). Junctions where components touch, connections at recorded structures, two-way summit pounds (R-07). | Stranded canal km falls | 2–3 days |
 | WP5 | **Water-body gaps** (R-08): medial-axis links only where the survey gives no route. | Lake-arriving dead ends fall | 2 days |
