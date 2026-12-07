@@ -4589,3 +4589,21 @@ OS Open Rivers was restored from a byte-identical copy of the publisher's archiv
 (sha256 b31e85f9…, the one in `provenance.json`) found on the same machine. No copy of
 Boundary-Line 2026-05 was found, so the 2026-10 issue is now the input. `fetch_os_downloads`
 now keeps what is acquired and takes a new issue only with `--force`.
+
+---
+
+## D-110 — The inland yardstick, and why the tidal share slipped from 93.80%
+
+*2026-12-07.*
+
+A stage, `inland`, now writes `published/audit/inland.json`, `inland_basins.csv` and
+`inland_queue.csv` on every build: stranded length per basin, and the dead ends of the
+stranded network ranked by the stranded length above each. The River Nith and River Earn
+groups are left out of the count (R-02, `inland.excluded_basins`). On the 4 September
+database it accounts for the 3,894 km measured by hand: 3,827 counted and 67 excluded.
+
+**The slip.** D-063 recorded 93.80% of the in-scope network reaching tidal water; the
+4 September build said 93.58%. Running the repair in memory with D-069's refusal of
+uphill connectors switched off gives 93.87% against 93.64% as built. The refusal accounts
+for the whole of the fall: it is deliberate, not a regression. It leaves 46 connectors
+unapplied and about 196 km stranded, and the queue marks the dead ends beside them.

@@ -11,6 +11,17 @@
 build:
   hold: [sea]
 
+# The inland phase's yardstick and its definition of done (INLAND.md).
+inland:
+  target_km: 400          # stranded length to get under
+  dead_end_km: 5          # a dead end stranding this much is closed or explained
+  basin_km: 25            # no basin may hold more
+  refused_near_m: 200     # a refused connector this close is shown with a dead end
+  # Estuary amalgams that pull Scottish network into scope (R-02): not counted.
+  excluded_basins:
+    - rewt:basin/00d61efbeb    # River Nith
+    - rewt:basin/54261d5c6c    # River Earn
+
 crs:
   working: "EPSG:27700"      # metric work throughout — buffers, distances, gradients
   export: "EPSG:27700"       # EPSG:4326 only if a consumer asks; §7 says 27700

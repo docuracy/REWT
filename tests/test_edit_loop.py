@@ -181,3 +181,27 @@ def test_shared_code_does_not_rerun_terrain(tmp_path, monkeypatch):
     after = _fingerprints()
     assert before["repair"] != after["repair"], "the edit reached nothing: no test"
     assert before["terrain"] == after["terrain"]
+
+
+def test_the_inland_yardstick_accounts_for_all_the_stranded_length(con):
+    """Per basin and in total must be the same water, and every basin left out of the
+    count must exist: a mistyped id would quietly exclude nothing."""
+    from conftest import require_tables
+
+    from rewt import config
+
+    require_tables(con, "inland_queue", "inland_basin", "basin")
+    for basin_id in config.param("inland.excluded_basins"):
+        assert con.execute("SELECT count(*) FROM basin WHERE basin_id = ?",
+                           [basin_id]).fetchone()[0] == 1, basin_id
+    by_basin, headline = con.execute(
+        "SELECT (SELECT sum(stranded_km) FROM inland_basin), "
+        "(SELECT sum(e.length_m) / 1000 FROM edge e "
+        " JOIN link_scope s USING (link_id) "
+        " LEFT JOIN link_reach r USING (link_id) "
+        " LEFT JOIN link_sea_reach q USING (link_id) "
+        " WHERE s.in_scope AND NOT coalesce(r.reaches_tidal, false) "
+        " AND NOT coalesce(q.reaches_sea, false) "
+        " AND NOT list_contains(?, coalesce(s.basin_id, '')))",
+        [config.param("inland.excluded_basins")]).fetchone()
+    assert headline > 0 and abs(by_basin - headline) < 0.1

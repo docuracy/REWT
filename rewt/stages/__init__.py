@@ -23,6 +23,7 @@ from . import (  # noqa: F401  (imported to register)
     crawl,
     sea,
     sea_reach,
+    inland,
     audit,
     export,
     check,

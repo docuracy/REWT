@@ -1,24 +1,25 @@
 # Current phase: make the inland network drain
 
-Agreed 7 December 2026. **WP0 is done; WP1 is next.** `PLAN.md` remains the specification;
+Agreed 7 December 2026. **WP0 and WP1 are done; WP2 is next.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.
 
 ## Goal and definition of done
 
-"Stranded" means in-scope network reaching neither tidal water nor the sea layer. After
-WP0 it is **3,832 km** (4,628 links) of 105,490 km. A further 2,876 km reaches the sea
-layer only; that is coastal, and is reported but not worked on.
+"Stranded" means in-scope network reaching neither tidal water nor the sea layer, leaving
+out the River Nith and River Earn estuary amalgams (R-02). It is **3,765 km** now. A
+further 2,876 km reaches the sea layer only; that is coastal, and is reported but not
+worked on. Every build writes these figures and the ranked queue to `published/audit/`
+(`inland.json`, `inland_basins.csv`, `inland_queue.csv`).
 
-The 4 September build said 3,894 km. The difference is duplicated line removed (D-108),
-not a repair: the same survey links are stranded.
+The 4 September build had 3,894 km: 62 km of that was duplicated line (D-108) and 67 km is
+the two excluded groups. Neither change is a repair.
 
 - Stranded length is under 400 km.
-- Every inland dead end stranding 5 km or more (128 in the 4 September build; WP1 recounts) is closed, or has a
+- Every inland dead end stranding 5 km or more (129 today) is closed, or has a
   person-written reason in `data/curated/`.
-- No in-scope basin has more than 25 km stranded.
+- No in-scope basin has more than 25 km stranded (13 do today).
 
-The thresholds are accepted, and are to be revisited after WP3. The River Nith and River Earn
-basin groups are estuary amalgams and are left out of the count (R-02).
+The thresholds are accepted, and are to be revisited after WP3.
 
 ## The edit loop (D-107)
 
@@ -49,7 +50,7 @@ country. **Basins remain the unit for dividing the human work** and for reportin
 | # | Work | Done when | Size |
 |---|---|---|---|
 | WP0 | **Fast, correct edit loop** (D-107, D-108, D-109). | **Done** | |
-| WP1 | **Yardstick.** Audit reports stranded and sea-only length separately per basin, and ranks dead ends by stranded km. Explain the move from 93.80% (D-063) to 93.58%. | Reproduces the figures above | 0.5 day |
+| WP1 | **Yardstick** (D-110). | **Done** | |
 | WP2 | **Judging page.** Per dead end: network, Canal & River Trust structures, refused crossings, water polygons, modern backdrop and six-inch. Emits rows for `data/curated/`, previewed with WP0(b). | One defect goes from queue to applied correction and survives a rebuild | 2–3 days |
 | WP3 | **Largest dead ends by hand.** The 13 stranding 50 km or more, then the 74 stranding 10 km or more. Rebuild per batch: clearing an outlet exposes faults upstream. | Per-basin table, each place looked at on the map | 2–4 days |
 | WP4 | **Canals** (1,101 km stranded). Junctions where components touch, connections at recorded structures, two-way summit pounds (R-07). | Stranded canal km falls | 2–3 days |
