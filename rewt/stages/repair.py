@@ -300,6 +300,15 @@ def apply(report: Report) -> dict:
                 "geometry is cut and none is invented"
             )
             continue
+        # A junction draws nothing, so it may only join what already meets. Without
+        # this, a node and a link kilometres apart were joined with nothing to see.
+        gap = float(shapely.distance(survey.line(target), shapely.Point(e, n)))
+        if gap > float(p("repair.junction_max_offset_m")):
+            skipped[row.correction_id] = (
+                f"the node is {gap:,.0f} m from the link it names: they do not meet. "
+                "A gap needs a connector"
+            )
+            continue
         try:
             _, _, node_id = _cut_node(survey.line(target), target, e, n)
         except StageError as exc:

@@ -4607,3 +4607,16 @@ database it accounts for the 3,894 km measured by hand: 3,827 counted and 67 exc
 uphill connectors switched off gives 93.87% against 93.64% as built. The refusal accounts
 for the whole of the fall: it is deliberate, not a regression. It leaves 46 connectors
 unapplied and about 196 km stranded, and the queue marks the dead ends beside them.
+
+---
+
+## D-111 — A judging page, local, writing curated judgements
+
+*2026-12-07.*
+
+`tools/judge/` shows each dead end of the inland queue with the network and its direction,
+Canal & River Trust structures, water polygons and refused connectors, over OpenStreetMap
+and the seamless six-inch first edition imported from the `beat` project rather than
+rebuilt. A person records a connector, reversal, junction or real end, each with a reason
+and evidence. A real end goes in `data/curated/dead_ends.csv`: it changes no geometry,
+and the yardstick counts it as answered.

@@ -177,7 +177,7 @@ def test_curated_directory_is_where_the_judgements_live():
         if p.is_file()
         and not p.name.startswith(".")          # .gitkeep holds the directory in git
         and p.name not in set(curated.CLASSES.values())
-        and p.name != "README.md"
+        and p.name not in ("README.md", curated.DEAD_ENDS)
     )
     assert not unexpected, (
         f"unrecognised files in {paths.rel(paths.CURATED)}: {', '.join(unexpected)}. "
@@ -221,3 +221,9 @@ def test_the_identifier_check_is_not_vacuous_after_a_build(con):
         "that validates a curated identifier against the network would have skipped "
         "silently, and the build would have called that a pass."
     )
+
+
+def test_every_explained_dead_end_names_a_node_that_exists(con):
+    require_tables(con, "node", "repair_node")
+    unknown = curated.unknown_nodes(curated.read_dead_ends())
+    assert not unknown, f"{curated.DEAD_ENDS}: no such node: {', '.join(unknown)}"

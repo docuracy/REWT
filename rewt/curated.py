@@ -37,6 +37,10 @@ CLASSES = {
 
 REQUIRED = ("reason", "evidence")
 
+# Not a correction: a dead end somebody looked at and left, with why. It changes no
+# geometry; the inland yardstick counts it as answered.
+DEAD_ENDS = "dead_ends.csv"
+
 
 class CuratedError(ValueError):
     """A curated file is malformed, or a judgement in it lacks its evidence."""
@@ -123,7 +127,7 @@ def read_csv(kind: str, path: Path) -> list[Judgement]:
 
 def _subject_field(kind: str, fieldnames: Iterable[str], path: Path) -> str:
     names = list(fieldnames)
-    for candidate in ("publisher_id", "node_publisher_id", "subject"):
+    for candidate in ("publisher_id", "node_publisher_id", "node_id", "subject"):
         if candidate in names:
             return candidate
     raise CuratedError(
@@ -213,6 +217,27 @@ def read_geojson(kind: str, path: Path) -> list[Judgement]:
             )
         )
     return out
+
+
+def read_dead_ends(*dirs: Path) -> list[Judgement]:
+    """The dead ends accounted for, from data/curated/ or the directories given."""
+    out = [j for d in (dirs or (paths.CURATED,))
+           for j in read_csv("dead_end", Path(d) / DEAD_ENDS)]
+    subjects = [j.subject for j in out]
+    twice = sorted({s for s in subjects if subjects.count(s) > 1})
+    if twice:
+        raise CuratedError(f"{DEAD_ENDS}: explained twice: {', '.join(twice)}")
+    return out
+
+
+def unknown_nodes(judgements: Iterable[Judgement]) -> list[str]:
+    """Dead ends naming a node the build does not have."""
+    wanted = [j.subject for j in judgements]
+    if not wanted:
+        return []
+    known = {r[0] for r in db.query(
+        "SELECT node_id FROM node UNION SELECT node_id FROM repair_node")}
+    return [s for s in wanted if s not in known]
 
 
 def read_all(*extra_dirs: Path) -> list[Judgement]:

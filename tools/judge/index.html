@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>REWT: judge a dead end</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+      integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<link rel="stylesheet" href="judge.css">
+</head>
+<body>
+<aside id="queue-pane">
+  <header>
+    <h1>Dead ends</h1>
+    <label>stranding at least <input id="min-km" type="number" value="5" min="0" step="1"> km</label>
+    <p id="count"></p>
+  </header>
+  <ol id="queue"></ol>
+</aside>
+<main>
+  <div id="map"></div>
+  <div id="layers">
+    <label>Six-inch first edition <input id="six" type="range" min="0" max="1" step="0.05" value="0"></label>
+    <span id="six-note"></span>
+    <p class="key"><i class="stranded"></i>stranded <i class="drains"></i>drains
+      <i class="sea"></i>sea only <i class="refused"></i>refused connector
+      <i class="freed"></i>would be freed</p>
+  </div>
+</main>
+<aside id="judge-pane">
+  <h2 id="title">Choose a dead end</h2>
+  <p id="facts"></p>
+  <fieldset id="tools">
+    <legend>What is here?</legend>
+    <label><input type="radio" name="kind" value="connector" checked> Water passes: draw a connector</label>
+    <label><input type="radio" name="kind" value="reversal"> A link is drawn backwards: click it</label>
+    <label><input type="radio" name="kind" value="junction"> They already meet: click the node, then the link</label>
+    <label><input type="radio" name="kind" value="dead_end"> It really does end here (or cannot be told)</label>
+  </fieldset>
+  <p id="hint"></p>
+  <button id="clear" type="button">Clear</button>
+  <label>Reason<textarea id="reason" rows="3" placeholder="What you see, in words"></textarea></label>
+  <label>Evidence<textarea id="evidence" rows="3" placeholder="Which map or source. For the six-inch, name the sheet."></textarea></label>
+  <label>Looked at by<input id="author"></label>
+  <p><button id="preview" type="button">Preview</button> <button id="save" type="button">Save</button></p>
+  <p id="result" role="status"></p>
+  <section>
+    <h3>Saved, not yet applied (<span id="pending-n">0</span>)</h3>
+    <ul id="pending"></ul>
+    <p><button id="apply" type="button">Apply to data/curated</button> <button id="discard" type="button">Discard all</button></p>
+  </section>
+</aside>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"
+        integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script type="module" src="judge.js"></script>
+</body>
+</html>

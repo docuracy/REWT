@@ -16,8 +16,8 @@ import numpy as np
 import pandas as pd
 import shapely
 
-from .. import config, db, graph, paths
-from ..pipeline import PIPELINE, artefact
+from .. import config, curated, db, graph, paths
+from ..pipeline import PIPELINE, StageError, artefact
 from ..report import Report, log
 
 INLAND_QUEUE = artefact("inland_queue")
@@ -30,6 +30,17 @@ def _lines() -> tuple[np.ndarray, np.ndarray]:
         "SELECT link_id, ST_AsWKB(geom) AS wkb FROM link "
         "UNION ALL SELECT link_id, ST_AsWKB(geom) FROM repair_link ORDER BY 1")
     return frame["link_id"].to_numpy(), shapely.from_wkb([bytes(w) for w in frame["wkb"]])
+
+
+def explained() -> set[str]:
+    """The dead ends data/curated/dead_ends.csv accounts for, each with its reason."""
+    judged = curated.read_dead_ends()
+    unknown = curated.unknown_nodes(judged)
+    if unknown:
+        raise StageError(
+            f"{curated.DEAD_ENDS} names node(s) the network does not have: "
+            + ", ".join(unknown))
+    return {j.subject for j in judged}
 
 
 def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
@@ -143,6 +154,8 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     queue = queue.sort_values(
         ["stranded_km", "node_id"], ascending=[False, True]).reset_index(drop=True)
     queue.insert(0, "rank", np.arange(1, len(queue) + 1))
+    # A dead end a person has looked at and left, with their reason, is answered.
+    queue["explained"] = queue["node_id"].isin(explained())
 
     # ----------------------------------------------------------------- totals
     big = float(p("inland.dead_end_km"))
@@ -157,7 +170,9 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         "stranded_above_no_dead_end_km":
             float(g.length[stranded & ~seen_by_any].sum()) / 1000.0,
         "dead_ends": len(queue),
-        "dead_ends_over_threshold": int((queue["stranded_km"] >= big).sum()),
+        "dead_ends_over_threshold": int(
+            ((queue["stranded_km"] >= big) & ~queue["explained"]).sum()),
+        "dead_ends_explained": int(queue["explained"].sum()),
         "basins_over_threshold": int(
             ((basins["stranded_km"] > per_basin) & ~basins["excluded"]).sum()),
     }

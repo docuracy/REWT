@@ -1,6 +1,6 @@
 # Current phase: make the inland network drain
 
-Agreed 7 December 2026. **WP0 and WP1 are done; WP2 is next.** `PLAN.md` remains the specification;
+Agreed 7 December 2026. **WP0 and WP1 are done. The WP2 page is built; WP3 has not started.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.
 
 ## Goal and definition of done
@@ -25,9 +25,9 @@ The thresholds are accepted, and are to be revisited after WP3.
 
 - **Try a correction:** put it in a directory, in the format of `data/curated/`, and run
   `bin/rewt preview <dir>`. About 10 seconds; writes nothing.
-- **Apply it:** add it to `data/curated/` and `bin/rewt build`. Estimated at about
-  4½ minutes from stage times: `basins` 129 s, `audit` 66 s, tests 35 s, the rest under
-  30 s. `terrain` (12½ minutes) is not rerun. If this is still too slow, the next target
+- **Or use the judging page** (`tools/judge/README.md`), which does both from the map.
+- **Apply it:** add it to `data/curated/` and `bin/rewt build`. About 4½ minutes
+  (262 s measured): `basins` 130 s, `audit` 66 s, tests 33 s, the rest under 35 s. `terrain` (12½ minutes) is not rerun. If this is still too slow, the next target
   is splitting the scope decision out of `basins`.
 - `sea` is **held** (`build.hold` in `conf/params.yml`) until WP7.
 - `rewt check` fails on one test, the estuary amalgams (R-02), which is parked.
@@ -51,7 +51,7 @@ country. **Basins remain the unit for dividing the human work** and for reportin
 |---|---|---|---|
 | WP0 | **Fast, correct edit loop** (D-107, D-108, D-109). | **Done** | |
 | WP1 | **Yardstick** (D-110). | **Done** | |
-| WP2 | **Judging page.** Per dead end: network, Canal & River Trust structures, refused crossings, water polygons, modern backdrop and six-inch. Emits rows for `data/curated/`, previewed with WP0(b). | One defect goes from queue to applied correction and survives a rebuild | 2–3 days |
+| WP2 | **Judging page** (D-111): `tools/judge/`. | Built. Met when one real judgement has gone from queue to rebuild | |
 | WP3 | **Largest dead ends by hand.** The 13 stranding 50 km or more, then the 74 stranding 10 km or more. Rebuild per batch: clearing an outlet exposes faults upstream. | Per-basin table, each place looked at on the map | 2–4 days |
 | WP4 | **Canals** (1,101 km stranded). Junctions where components touch, connections at recorded structures, two-way summit pounds (R-07). | Stranded canal km falls | 2–3 days |
 | WP5 | **Water-body gaps** (R-08): medial-axis links only where the survey gives no route. | Lake-arriving dead ends fall | 2 days |
