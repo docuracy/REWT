@@ -4715,3 +4715,8 @@ was made. **Until a publication by its owner, nothing taken from it goes into th
 the tracer's task files or the published site**, all of which are public: it stays in
 `data/` (ignored). OpenHistoricalMap is used under the licence of each element: its 2013
 seed is CC BY-SA 2.0, some ways are CC BY (NLS), the rest CC0.
+
+**Open question, same day.** The current UK Data Service End User Licence (CD137 v16.00,
+clause 5) forbids using online tools, generative AI included, in connection with a data
+collection without written permission. Whether it binds this copy is not established. No
+further AI processing of the restricted set's data until Stephen has settled it.
