@@ -24,3 +24,12 @@ def test_only_canals_are_two_way_and_some_are(con):
     assert rows, "no link is two-way, so the rule is not running"
     wrong = [(f, n) for f, n in rows if f != "canal" and "Canal" not in (n or "")]
     assert not wrong, wrong[:5]
+
+
+def test_a_lock_partway_along_a_link_keeps_it_one_way(con):
+    through = con.execute(
+        "SELECT count(*) FROM edge e JOIN link l USING (link_id) JOIN structure s "
+        "ON s.kind = 'locks' AND ST_DWithin(l.geom, s.geom, 20) "
+        "WHERE e.mode = 'both' AND ST_Distance(ST_StartPoint(l.geom), s.geom) > 100 "
+        "AND ST_Distance(ST_EndPoint(l.geom), s.geom) > 100").fetchone()[0]
+    assert through == 0

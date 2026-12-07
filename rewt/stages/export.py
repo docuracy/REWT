@@ -559,6 +559,10 @@ attributes exactly as published; only the routing graph runs the other way, and
 `reversed_by_correction` names the judgement that did it. **No published attribute is
 altered by a correction.**
 
+A link whose `routing_mode` is `both` is a level length of canal, which water may leave
+by either end. **Its `from_node` and `to_node` say nothing about direction**, so anything
+following flow must treat it as running both ways.
+
 A `retired` link is one this project superseded; `superseded_by` names what replaced it.
 Nothing is deleted to correct it, so a reader can tell a correction from an omission.
 

@@ -235,13 +235,14 @@ def test_the_audits_dead_ends_reproduce_from_the_published_network(audit):
         pytest.skip("the audit reports no dead_ends section")
 
     links = _read(
-        NETWORK, "link", ["from_node", "to_node", "retired", "in_scope"]
+        NETWORK, "link", ["from_node", "to_node", "retired", "in_scope", "routing_mode"]
     )
     nodes = _read(NETWORK, "node", ["node_id", "terminus"])
 
     live = links[~links["retired"].astype(bool)]
     arrives_at = set(live["to_node"])
-    leaves_from = set(live["from_node"])
+    # Water leaves a two-way link from either end (D-112).
+    leaves_from = set(live["from_node"]) | set(live[live["routing_mode"] == "both"]["to_node"])
     dead = arrives_at - leaves_from
 
     assert len(dead) == dead_ends["national"], (

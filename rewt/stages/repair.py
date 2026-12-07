@@ -645,21 +645,24 @@ def _write_repairs(new_links, new_nodes, retirements) -> None:
 
 
 def _level_canals() -> pd.DataFrame:
-    """Canal links whose two ends are at one level: water leaves either way (D-112).
+    """Canal links that are level: water leaves them either way (D-112, D-113).
 
     A summit pound drains both ways by design, and between locks a canal has no
-    downstream of its own. A link that falls, as through a flight, stays one-way, so
-    nothing is let up a lock. A river navigation keeps the river's direction."""
+    downstream of its own. One-way still: a link whose ends differ in height, a link
+    with a recorded lock partway along it, and anything named as a navigation or the
+    Ship Canal. A lock standing where two level links meet is not caught."""
     from .. import raster
 
     rows = db.df(
         """
-        SELECT link_id, length_m, ST_AsWKB(geom) AS wkb FROM link
-        WHERE (form = 'canal' OR name LIKE '%Canal%')
-          AND coalesce(name, '') NOT LIKE 'River %' AND coalesce(name, '') NOT LIKE 'Afon %'
+        SELECT link_id, length_m, coalesce(name, '') AS name, ST_AsWKB(geom) AS wkb
+        FROM link
+        WHERE form = 'canal' OR name LIKE '%Canal%'
         ORDER BY link_id
         """
     )
+    flowing = "|".join(config.param("canals.one_way_names"))
+    rows = rows[~rows["name"].str.contains(flowing)]
     if rows.empty:
         return rows
     raster.assert_unconditioned(raster.UNCONDITIONED)
@@ -670,6 +673,15 @@ def _level_canals() -> pd.DataFrame:
         b = raster.sample_points(ds, ends[:, 1, 0], ends[:, 1, 1])
     with np.errstate(invalid="ignore"):
         level = np.abs(a - b) <= float(config.param("canals.level_m"))
+
+    locks = db.df("SELECT easting, northing FROM structure WHERE kind = 'locks' "
+                  "ORDER BY easting, northing")
+    points = shapely.points(locks["easting"].to_numpy(float), locks["northing"].to_numpy(float))
+    on, lock = shapely.STRtree(points).query(
+        lines, predicate="dwithin", distance=float(config.param("canals.lock_on_line_m")))
+    along = shapely.line_locate_point(lines[on], points[lock])
+    margin = float(config.param("canals.lock_end_m"))
+    level[on[(along > margin) & (along < shapely.length(lines[on]) - margin)]] = False
     return rows[level][["link_id", "length_m"]]
 
 

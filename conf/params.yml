@@ -287,6 +287,9 @@ connectors:
 
 canals:
   level_m: 2.0            # ends within this of each other: level, so water leaves either way
+  lock_on_line_m: 20      # a recorded lock this close to a link is on it
+  lock_end_m: 50          # further than this from both ends, it keeps the link one-way
+  one_way_names: ["^River ", "^Afon ", "Navigation", "Ship Canal"]   # these flow
   # §5's measured bands for canal-only components and their nearest non-canal
   # watercourse. Reported so the shape of the work is visible before it is done.
   nearest_bands_m: [10.0, 50.0, 200.0, 2000.0]

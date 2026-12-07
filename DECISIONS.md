@@ -4645,3 +4645,21 @@ A dead-end queue entry is now one place for a whole stranded stretch of two-way 
 entering it. A queued place beside one is flagged, the judging page warns before a canal
 is joined to a watercourse there, and `published/audit/canal_crossings.csv` lists the
 connectors that already do (42, all judged by rule, none yet removed).
+
+---
+
+## D-113 — Two-way canals, corrected after review
+
+*2026-12-07.* D-112 said no water is let up a lock. That was false: the test read only a
+link's two ends, and 240 of the register's locks had nothing but two-way line beside
+them. Now one-way as well: a link with a recorded lock more than 50 m from both its ends,
+and anything named as a navigation or the Ship Canal. This strands 29 km again.
+
+Requiring one-way for any link that merely touches a lock was tried and rejected: it
+stranded 213 km, because the pounds in question usually end at a lock.
+
+**Still true:** a lock standing where two level links meet, or within 50 m of a link's
+end, can be passed upwards. The register covers Canal & River Trust waters only.
+
+Also: the audit's sinks now allow for two-way links, and a queued stretch of two-way
+water is shown where it comes nearest to draining water.

@@ -334,6 +334,14 @@ def draft(request: dict, directory: Path) -> Path:
 
 def _warnings(request: dict) -> list[str]:
     """What the build applies but a person should know: a connector running uphill."""
+    if request.get("kind") == "reversal":
+        with db.session(read_only=True) as con:
+            both = con.execute(
+                "SELECT count(*) FROM edge e JOIN link l USING (link_id) "
+                "WHERE l.publisher_id = ? AND e.mode = 'both'",
+                [request.get("publisher_id")]).fetchone()[0]
+        return ["This length is level and already two-way: turning it changes nothing."
+                ] if both else []
     if request.get("kind") != "connector":
         return []
     from .stages import repair
@@ -366,7 +374,11 @@ def preview(request: dict) -> dict:
             directory = draft(request, Path(tmp))
         result = _compare(directory)
     freed = _freed_ids(result)
-    warnings = [] if request.get("proposed") else _warnings(request)
+    if request.get("proposed"):
+        proposal = proposals()[request["node_id"]]
+        warnings = [w for item in proposal["items"] for w in _warnings(item)]
+    else:
+        warnings = _warnings(request)
     if not set(freed) - _saved_effect()[1]:
         warnings.append("This frees nothing by itself: the water stops again further on. "
                         "If the change is right, save it and then look downstream for the "

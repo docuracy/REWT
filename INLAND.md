@@ -6,7 +6,7 @@ this file says what is being worked on now and what is not. Coastal connections 
 ## Goal and definition of done
 
 "Stranded" means in-scope network reaching neither tidal water nor the sea layer, leaving
-out the River Nith and River Earn estuary amalgams (R-02). It is **1,471 km** now, down
+out the River Nith and River Earn estuary amalgams (R-02). It is **1,501 km** now, down
 from 3,765 km: 36 judgements of places, and level canals made two-way (D-112). A
 further 2,876 km reaches the sea layer only; that is coastal, and is reported but not
 worked on. Every build writes these figures and the ranked queue to `published/audit/`
@@ -16,7 +16,7 @@ The 4 September build had 3,894 km: 62 km of that was duplicated line (D-108) an
 the two excluded groups. Neither change is a repair.
 
 - Stranded length is under 400 km.
-- Every inland dead end stranding 5 km or more (77 today) is closed, or has a
+- Every inland dead end stranding 5 km or more (80 today) is closed, or has a
   person-written reason in `data/curated/`.
 - No in-scope basin has more than 25 km stranded (10 do today).
 

@@ -70,7 +70,9 @@ class Graph:
         A symptom with several causes: a real gap, a line drawn backwards, or an end
         sitting on another channel with no node between them.
         """
-        return np.flatnonzero((self.indegree() > 0) & (self.outdegree() == 0))
+        leaves = self.outdegree() > 0
+        leaves[self.v[self.mode == "both"]] = True      # water goes back the other way
+        return np.flatnonzero((self.indegree() > 0) & ~leaves)
 
     def headwaters(self) -> np.ndarray:
         return np.flatnonzero((self.outdegree() > 0) & (self.indegree() == 0))

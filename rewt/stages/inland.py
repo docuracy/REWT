@@ -127,7 +127,7 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
 
     by_down = graph._csr_by_key(down, g.n_nodes)
     seen_by_any = np.zeros(g.n_edges, bool)
-    rows = []
+    rows, members = [], []
     for end in ends:
         stack, places, above = [int(end)], {int(end)}, []
         while stack:
@@ -148,6 +148,7 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         main = max(arriving, key=lambda i: (up[i] != down[i], g.length[i], g.edge_ids[i]))
         rows.append((str(g.nodes[g.v[main]]), km, str(g.edge_ids[main]),
                      edges["basin_id"].iat[main], edges["form"].iat[main]))
+        members.append([str(n) for n in g.nodes[np.flatnonzero(place == end)]])
     queue = pd.DataFrame(
         rows, columns=["node_id", "stranded_km", "arriving_link", "basin_id", "form"])
 
@@ -162,6 +163,17 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         "UNION ALL SELECT node_id, easting, northing FROM repair_node")
     names = db.df("SELECT link_id, name FROM link UNION ALL "
                   "SELECT link_id, name FROM repair_link")
+    # A stretch of two-way water has several nodes: show the one nearest draining water,
+    # which is where its outlet is most likely to be missing.
+    at_node = dict(zip(places["node_id"], shapely.points(
+        places["easting"].to_numpy(float), places["northing"].to_numpy(float))))
+    for i, nodes in enumerate(members):
+        if len(nodes) > 1:
+            _, gap = tree.query_nearest(
+                [at_node[n] for n in nodes], return_distance=True, all_matches=False)
+            queue.at[i, "node_id"] = nodes[int(np.argmin(gap))]
+    stretch = {queue.at[i, "node_id"]: nodes for i, nodes in enumerate(members)}
+
     queue = (queue.merge(places, on="node_id", how="left")
              .merge(names.rename(columns={"link_id": "arriving_link"}),
                     on="arriving_link", how="left")
@@ -192,7 +204,8 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         ["stranded_km", "node_id"], ascending=[False, True]).reset_index(drop=True)
     queue.insert(0, "rank", np.arange(1, len(queue) + 1))
     # A dead end a person has looked at and left, with their reason, is answered.
-    queue["explained"] = queue["node_id"].isin(explained())
+    answered = explained()
+    queue["explained"] = [bool(answered.intersection(stretch[n])) for n in queue["node_id"]]
 
     # ----------------------------------------------------------------- totals
     big = float(p("inland.dead_end_km"))
