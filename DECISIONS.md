@@ -4702,3 +4702,16 @@ them yet**: joining a traced course to the network is separate work.
 removal "and date their construction". This widens D-114 by one thing: the date a canal or
 cut was made. Navigability and flow modelling stay out. A date carries its source, and one
 from a source that may not be redistributed is a check, not an export.
+
+---
+
+## D-117 — the restricted set's waterways data and OpenHistoricalMap are to be used
+
+*2026-12-07.* Decided by Stephen: "We're not going to redistribute except as a its owner
+publication, and use of the restricted set's data is approved. Yes, use OHM."
+
+the restricted set's deposit may be used to say what each canal or cut was, where it ran and when it
+was made. **Until a publication by its owner, nothing taken from it goes into this repository,
+the tracer's task files or the published site**, all of which are public: it stays in
+`data/` (ignored). OpenHistoricalMap is used under the licence of each element: its 2013
+seed is CC BY-SA 2.0, some ways are CC BY (NLS), the rest CC0.
