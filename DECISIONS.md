@@ -4720,3 +4720,16 @@ seed is CC BY-SA 2.0, some ways are CC BY (NLS), the rest CC0.
 clause 5) forbids using online tools, generative AI included, in connection with a data
 collection without written permission. Whether it binds this copy is not established. No
 further AI processing of the restricted set's data until Stephen has settled it.
+
+**Settled, same day.** Stephen works for its owner and reports its permission for this use.
+Processing resumes. Publication is unchanged: nothing from the deposit goes anywhere public.
+
+---
+
+## D-118 — The historical work is not to be shown publicly until it is published
+
+*2026-12-07.* Decided by Stephen: "the modern network viewer must not show any of the
+historical work until we choose to publish it much later in the project." To be met with
+the GitHub token sign-in the tracer uses. **Not yet implemented.** A sign-in on a public
+page hides the page and not the files behind it, so where historical data and traces are
+kept is still to be settled.
