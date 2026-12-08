@@ -5053,3 +5053,44 @@ Levels are left as they are (they were already `undetermined-drainage` and never
 
 Full mode after the change: 2,416 km removed (from 2,431), 3,669 km of water cut off
 (from 3,792).
+
+## D-124 — First hand-checking of the canal removals, and a channel editor
+
+**8 December 2026**, from Stephen's first pass over the canal list.
+
+**None of the traces had been used.** All five ended on a channel (within 2 m) but not
+within 50 m of a junction, which was all `traces.py` accepted. An end now meets a channel
+anywhere along it and is joined to the nearer end of that channel, the same connected
+water. Tracer logs exported from the page are read from `data/interim/precanal/traces/`
+as well as from the `traces` branch.
+
+**Standedge was left in.** "Standedge Tunnels" is river-form and not canal-named. Names
+ending `Tunnel`, `Tunnels` or `Feeder` are now in the canal set and are `cut`.
+
+**A stream was taken out at Swansea.** A canal-named link that OS draws as river, with no
+canal joining either end, is now `river`.
+
+**The Mersey.** 1,400 km hung on one missing piece of the old Mersey at Woolston, whose
+bed the Ship Canal took. `tools/precanal/joins.csv` holds straight stand-in links for such
+places, applied before the rule's joins. The one row is Claude's, unconfirmed, and should
+give way to a trace.
+
+**Tasks open at their downstream end** (the lowest node with connected water within 2 km),
+replacing D-123's narrowest gap, which put the Mersey task at Standedge.
+
+**The channel editor.** `bin/trace` now runs `tools/tracer/serve.py`, which answers with
+every channel in the view, named, with its state and why it was removed. `C` shows them;
+`E` and a click takes one out or puts one back. This records an `edit` event (link id,
+`remove`, `restore` or `unset`) in the tracer's log, which `run.py`, `gen_severed.py` and
+the server apply over the rule. The server writes nothing and listens on 127.0.0.1 only.
+
+**Not done:** the River Soar. No River Soar link is removed and the river is unbroken;
+the removals touching it are canal-form cuts leaving it. The editor is how to check what
+was seen. Node numbering in the canal run now follows `node_id`, having varied by load.
+
+**The tracer draws as beat's does** (Stephen's request). The drawing code in
+`docs/trace/js/` was ported from the sibling repository `beat`: a spline through clicked
+points, `Ctrl`/`Cmd`+click a sharp corner, `Shift`+click force spline, `Alt`+click no snap,
+`L` spline or straight. A turn over 45 degrees is a corner by itself. Snapping is to the
+task's water and to recorded traces; a line cannot close into a ring. The drag handles
+described in `tools/tracer/PLAN.md` are gone.

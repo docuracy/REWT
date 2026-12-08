@@ -1,41 +1,64 @@
 /**
- * A georeferenced tracer for MapLibre — REWT, phase 2.
+ * A georeferenced tracer for MapLibre — REWT.
  *
- * Click to place a vertex; Enter finishes, Backspace undoes one click, Escape abandons.
+ * THE DRAWING MODEL IS THE ONE IN THE OWNER'S `beat` TRACER, copied from its
+ * `docs/js/tracer/editor.js` (trace mode) and `edits.js` (the spline), December 2026, so
+ * that the two tools draw alike and one pair of hands need learn only one:
  *
- * ADAPTED from `tools/tracer/js/tracer.js`, the scoping exercise's copy carried across
- * unmodified under D-053 and left there so this file's diff shows what changed. Two
- * changes, and one deliberate absence:
+ *   click          place a point; the line is a spline through the points
+ *   Ctrl/Cmd+click that point is a sharp corner
+ *   Shift+click    that point is kept smooth however sharply the line turns
+ *   Alt+click      no snapping: the point stays exactly where it was clicked
+ *   L              spline <-> straight segments
+ *   Enter, or a click on the last point      finish
+ *   Backspace      drop the last point
+ *   Esc            discard the unfinished line; again, stop tracing
  *
- *   - **No livewire.** Phase 2 draws straight segments between clicks and nothing else, so
- *     `snapMode` is `'hand'` — which is the truthful value, because with no cost surface no
- *     vertex came from one. Following printed ink is phase 3.
- *   - **Centring, which is new here**: a vertex may be moved to the middle of the channel
- *     by measuring across the direction of travel (`ink.js`). Experimental, off by default.
- *   - The origin of every vertex is `clicked`, `centred`, or later `snapped`, and it is
- *     **visible while tracing** rather than only recorded in the file — a provenance field
- *     that only a later reader sees does nothing for the person deciding, in the moment,
- *     whether to trust the line.
+ * A turn of more than CORNER_DEG at a point is a corner without being asked. A point
+ * clicked near a line or node the caller offers snaps onto it. Dragging always pans.
  *
- * DESIGN CONSTRAINT, inherited and kept: this module knows nothing about rivers. It is
- * given a map, a way to find the current backdrop, and a callback; it hands back
- * coordinates and per-vertex provenance. What a trace MEANS belongs to the caller.
+ * REWT's two assists read the sheet and are layered on that model, off by default:
+ * *follow the ink* replaces the segment into a new point by the path through the ink
+ * (`livewire.js`), and *centring* moves a new point to the middle of a two-bank channel
+ * (`ink.js`). Alt switches both off for the point, as it does snapping; Shift keeps the
+ * segment into the point a spline rather than an ink path.
+ *
+ * The origin of every vertex — clicked, centred, snapped (followed the ink), shaped or
+ * interpolated (curve) — is **visible while tracing** rather than only recorded in the
+ * file: a provenance field that only a later reader sees does nothing for the person
+ * deciding, in the moment, whether to trust the line.
+ *
+ * DESIGN CONSTRAINT, kept: this module knows nothing about rivers. It is given a map, a
+ * way to find the current backdrop, things to snap to and a callback; it hands back
+ * coordinates and provenance. What a trace MEANS belongs to the caller.
  */
 
 import { loadPatch, patchPixel, patchLonLat, centreOnTransect, metresPerPixel } from './ink.js';
 import { snapSegment, LIVEWIRE_DEFAULTS } from './livewire.js';
-import { splineThrough, maxDeviationM, SPLINE_DEFAULTS } from './spline.js';
+import { splineThrough, splineCorners, maxDeviationM, CORNER_DEG, SPLINE_DEFAULTS }
+  from './spline.js';
 
 const SRC = 'trace-src';
 const SRC_CANDIDATE = 'trace-candidate-src';
 const SRC_VERTEX = 'trace-vertex-src';
-const SRC_HANDLE = 'trace-handle-src';
-/* Below this a press is a click, not a drag. Four pixels is about the wobble of a hand
-   releasing a mouse button, and treating that as a stated tangent would put a direction
-   into the record that nobody meant to state. */
-const DRAG_PX = 4;
+const SRC_POINT = 'trace-point-src';     // the clicked points: corner, smooth, snapped
+const SRC_SNAP = 'trace-snap-src';       // the ring showing where the next click will land
+
+export const SNAP_PX_DEFAULT = 12;
+/* A click this close to the last point finishes the line (beat). */
+const FINISH_PX = 6;
 
 const emptyFC = () => ({ type: 'FeatureCollection', features: [] });
+const point = (coordinates, properties = {}) => ({
+  type: 'Feature', properties, geometry: { type: 'Point', coordinates } });
+const line = (coordinates) => (coordinates.length >= 2
+  ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }
+  : emptyFC());
+
+/* Typing in a field must not draw: the same test the page's other shortcuts use. */
+export const typingIn = (t) => Boolean(t && (t.isContentEditable
+  || /^(TEXTAREA|SELECT)$/.test(t.tagName)
+  || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox')));
 
 /**
  * THE FOUR VERTEX STATES, AS DATA RATHER THAN AS FOUR HAND-WRITTEN STYLE EXPRESSIONS.
@@ -64,12 +87,7 @@ const emptyFC = () => ({ type: 'FeatureCollection', features: [] });
 export function curveOrigins(controlIndex, placed, splineOrigins) {
   return controlIndex.map((ci, i) => (ci >= 0
     ? (placed[ci] || 'clicked')
-    /* THE SPLINE'S OWN VERDICT, not a constant. This returned a hardcoded
-       `'interpolated'` until the pen arrived, and then silently threw away every
-       `shaped` the curve had worked out — the handles were captured, stored, passed in
-       and honoured by the geometry, and the provenance was overwritten one function
-       later. It cost nothing visible: the line bent correctly and the record simply
-       understated what a person had contributed. */
+    /* The spline's own verdict on the points it added, not a constant. */
     : (splineOrigins?.[i] || 'interpolated')));
 }
 
@@ -91,41 +109,114 @@ const byOrigin = (pick, fallback) => ['match', ['get', 'origin'],
   'centred', pick('centred'),
   fallback];
 
-export function createTracer({ map, backdrop, tileSource, onChange, centring = false, snapping = false, splining = false }) {
+/**
+ * What a screen position snaps to: a node first, then the nearest point of a line, within
+ * `px` pixels (beat's order). `targets` is `{ nodes: [lonlat], lines: [{coords, bbox}] }`;
+ * `project` takes lon/lat to pixels; `box` is the lon/lat square `px` round the cursor,
+ * so that only what could be near is projected. Returns `{ kind, ll }` or null.
+ */
+export function snapTarget(at, targets, { px, project, box }) {
+  if (!px || !targets) return null;
+  const [w, s, e, n] = box;
+  let best = null, bd = px;
+  for (const ll of targets.nodes) {
+    if (ll[0] < w || ll[0] > e || ll[1] < s || ll[1] > n) continue;
+    const q = project(ll), d = Math.hypot(q.x - at.x, q.y - at.y);
+    if (d <= bd) { bd = d; best = { kind: 'node', ll: [ll[0], ll[1]] }; }
+  }
+  if (best) return best;
+  for (const { coords, bbox } of targets.lines) {
+    if (bbox[0] > e || bbox[2] < w || bbox[1] > n || bbox[3] < s) continue;
+    let a = project(coords[0]);
+    for (let i = 1; i < coords.length; i++) {
+      const b = project(coords[i]);
+      const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy;
+      const t = l2 ? Math.max(0, Math.min(1, ((at.x - a.x) * vx + (at.y - a.y) * vy) / l2)) : 0;
+      const d = Math.hypot(at.x - a.x - t * vx, at.y - a.y - t * vy);
+      if (d <= bd) {
+        const p = coords[i - 1], q = coords[i];
+        bd = d;
+        best = { kind: 'edge', ll: [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])] };
+      }
+      a = b;
+    }
+  }
+  return best;
+}
+
+/**
+ * The line the placed points describe. Each point is `{ ll, origin, flag, path }`: `flag`
+ * is 'corner', 'smooth' or null; `path` is the ink-followed run INTO the point, which is
+ * drawn as it is, so the spline is made separately either side of it.
+ *
+ * Returns the coordinates, the origin of each, `at` (the point index of each coordinate,
+ * or -1), the corner indices and a function measuring how far the polyline is from the
+ * curve. The preview and the record are both this one function.
+ */
+export function buildCourse(points, { splining = true,
+  toleranceM = SPLINE_DEFAULTS.toleranceM } = {}) {
+  const ctl = points.map((p) => p.ll);
+  const marked = (f) => points.map((p, i) => (p.flag === f ? i : -1)).filter((i) => i >= 0);
+  const corners = splining
+    ? splineCorners(ctl, marked('corner'), CORNER_DEG, marked('smooth')) : [];
+  const interiorMark = (i) => Boolean(i > 0 && i < points.length - 1 && points[i]?.flag);
+  const coords = [], origins = [], at = [], runs = [];
+  const add = (c, origin, i) => { coords.push(c); origins.push(origin); at.push(i); };
+
+  let first = 0;
+  for (let i = 1; i <= points.length; i++) {
+    if (i < points.length && !points[i].path) continue;
+    const run = points.slice(first, i);
+    if (splining) {
+      const control = ctl.slice(first, i);
+      const opts = { toleranceM,
+        corners: corners.map((c) => c - first).filter((c) => c > 0 && c < control.length - 1) };
+      const r = splineThrough(control, opts);
+      const o = curveOrigins(r.controlIndex, run.map((p) => p.origin), r.origins);
+      let before = first;
+      r.coords.forEach((c, k) => {
+        const ci = r.controlIndex[k];
+        if (ci >= 0) { before = first + ci; add(c, o[k], before); return; }
+        /* Curve beside a point the person marked is curve they shaped. */
+        add(c, interiorMark(before) || interiorMark(before + 1) ? 'shaped' : o[k], -1);
+      });
+      runs.push({ control, result: r, opts });
+    } else {
+      run.forEach((p, k) => add(p.ll, p.origin, first + k));
+    }
+    if (i < points.length) points[i].path.forEach((c) => add(c, 'snapped', -1));
+    first = i;
+  }
+  return {
+    coords, origins, at, corners,
+    deviationM: () => Math.max(0, ...runs.map((r) => maxDeviationM(r.control, r.result, r.opts))),
+  };
+}
+
+export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
+  centring = false, snapping = false, splining = true, snapPx = SNAP_PX_DEFAULT }) {
   const state = {
     active: false,
-    /* SNAPPING IS A SEPARATE SWITCH FROM TRACING, and conflating them made the predecessor's
-       tool unusable where it was most needed. Arming the map for clicks and following the
-       printed ink between them are different decisions: the ink runs out, forks, or is
-       crossed by a road, and there the only honest line is the one a person draws. With
-       this off a vertex lands exactly where it was put, the segment to it is straight, and
-       the annotation records every vertex as `clicked` — which is what it is. */
+    /* SNAPPING TO INK IS A SEPARATE SWITCH FROM TRACING: the ink runs out, forks, or is
+       crossed by a road, and there the only honest line is the one a person draws. */
     snapping,
     centring,
-    /* A THIRD SWITCH, AND DELIBERATELY NOT A THIRD ASSIST. Centring and ink-following read
-       the sheet; this one does not read anything. It draws a curve through the points that
-       are already there, on the argument that a straight segment between two clicks is
-       ALSO an invention — one asserting the channel runs straight, which round a bend is
-       simply false. The points it adds are marked `interpolated` and are the weakest thing
-       the tool records. */
+    /* Spline or straight segments, as beat's `L`. The curve reads nothing from the sheet:
+       it is drawn on the argument that a straight segment between two clicks is ALSO an
+       invention, one that round a bend is simply false. */
     splining,
-    /* SHARED WITH THE LIVEWIRE'S `simplifyM` ON PURPOSE. One half of the tool densifying
-       to a finer tolerance than the other simplifies to would be two halves disagreeing
-       about what a metre is worth, and the disagreement would show up as points appearing
-       and vanishing as a contributor toggled switches. */
+    snapPx,                       // snapping to the caller's lines and nodes; 0 is off
+    /* SHARED WITH THE LIVEWIRE'S `simplifyM` ON PURPOSE. */
     splineToleranceM: SPLINE_DEFAULTS.toleranceM,
-    lastSnap: null,
+    points: [],                   // { ll, origin, flag, nosnap, snap, path, inkMode }
+    done: false,                  // finished and waiting to be recorded
+    hover: null,                  // the point a click would add, for the preview
+    snapMark: null,
+    lastSnap: null,               // what the livewire last said
+    lastCentre: null,
     snapAt: 0,
-    coordinates: [],
-    origin: [],
-    /* Parallel to `coordinates`, and null wherever nobody dragged. Stored as the lon/lat
-       the contributor dragged TO — what they actually did — rather than as a tangent
-       vector, which is a derived thing and would lose the gesture. */
-    handles: [],
-    candidate: [],
     patch: null,
     patchKey: null,
-    lastCentre: null,
     busy: false,
   };
 
@@ -141,9 +232,9 @@ export function createTracer({ map, backdrop, tileSource, onChange, centring = f
   }
 
   function ensureLayers() {
-    if (map.getLayer('trace-vertices')) return true;
+    if (map.getLayer('trace-snap')) return true;
     try {
-      for (const id of [SRC, SRC_CANDIDATE, SRC_VERTEX]) {
+      for (const id of [SRC, SRC_CANDIDATE, SRC_VERTEX, SRC_POINT, SRC_SNAP]) {
         if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: emptyFC() });
       }
       map.addLayer({ id: 'trace-line', type: 'line', source: SRC,
@@ -186,17 +277,6 @@ export function createTracer({ map, backdrop, tileSource, onChange, centring = f
          The same move as the viewer's line casings, for the same reason. Ring geometry is
          flush with the marker and does not overlap it: marker 5+2 px, casing 7..9;
          snapped marker 2.5+2, casing 4.5..6.5. */
-      /* HANDLES ARE AN EDITING AID, NOT EVIDENCE, and are drawn only while tracing.
-         Leaving them on a finished line would put a construction line into every
-         screenshot and invite a reader to take the tangent for something the survey drew. */
-      map.addSource(SRC_HANDLE, { type: 'geojson', data: emptyFC() });
-      map.addLayer({ id: 'trace-handle', type: 'line', source: SRC_HANDLE,
-        paint: { 'line-color': '#880000', 'line-width': 1.2, 'line-dasharray': [2, 2],
-                 'line-opacity': 0.9 } });
-      map.addLayer({ id: 'trace-handle-knob', type: 'circle', source: SRC_HANDLE,
-        filter: ['==', ['geometry-type'], 'Point'],
-        paint: { 'circle-radius': 3.2, 'circle-color': '#ffffff',
-                 'circle-stroke-color': '#880000', 'circle-stroke-width': 1.6 } });
       map.addLayer({ id: 'trace-vertex-casing', type: 'circle', source: SRC_VERTEX,
         paint: {
           'circle-color': 'rgba(0,0,0,0)',
@@ -247,8 +327,8 @@ export function createTracer({ map, backdrop, tileSource, onChange, centring = f
             'interpolated', '#2b2b33',
             /* Searched, not chosen: of 604 colours clearing dE 15 against all four
                existing markers and the casing, this measures 26.6 at worst. Deliberately
-               the click's own family and deliberately darker — a shaped point is derived
-               from a direction a person stated, so it belongs with the human end and
+               the click's own family and deliberately darker — a shaped point is curve
+               beside a point a person marked, so it belongs with the human end and
                below it. */
             'shaped', '#880000',
             '#ff3b6b'],
@@ -258,6 +338,20 @@ export function createTracer({ map, backdrop, tileSource, onChange, centring = f
              weight it has not earned. */
           'circle-radius': byOrigin(o => VERTEX_GEOMETRY[o].r, VERTEX_GEOMETRY.clicked.r),
         } });
+      /* beat's marks, over the origin dots: amber a corner, blue a point forced smooth,
+         a ring a point that snapped to a line or node. */
+      map.addLayer({ id: 'trace-points', type: 'circle', source: SRC_POINT,
+        filter: ['any', ['get', 'corner'], ['get', 'smooth']],
+        paint: { 'circle-radius': 5.5, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2,
+                 'circle-color': ['case', ['get', 'corner'], '#ffb300', '#2f80ff'] } });
+      map.addLayer({ id: 'trace-points-snapped', type: 'circle', source: SRC_POINT,
+        filter: ['get', 'snapped'],
+        paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)',
+                 'circle-stroke-color': '#1b1b1b', 'circle-stroke-width': 1.5 } });
+      /* Where the next click lands: white a node, amber a line, as in beat. */
+      map.addLayer({ id: 'trace-snap', type: 'circle', source: SRC_SNAP,
+        paint: { 'circle-radius': 10, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 3,
+                 'circle-stroke-color': ['match', ['get', 'kind'], 'node', '#ffffff', '#ffb300'] } });
       return true;
     } catch {
       retryLater();
@@ -265,92 +359,53 @@ export function createTracer({ map, backdrop, tileSource, onChange, centring = f
     }
   }
 
-  /**
-   * WHAT IS DRAWN AND WHAT IS RECORDED, which with splining on are not the placed points.
-   *
-   * The placed points — clicked, centred, snapped — stay the record of what happened;
-   * this is a derived view over them and nothing here mutates `state.coordinates`. Undo
-   * therefore removes a click rather than an interpolated point, which is the only thing
-   * a person can mean by undo.
-   *
-   * **Recomputed from scratch on every redraw, and the whole curve rather than the last
-   * span.** An interpolating spline's shape near a point depends on its NEIGHBOURS, so
-   * adding a click legitimately changes the span before it. Freezing completed spans would
-   * be cheaper and would draw a line that is not the curve the coordinates describe — the
-   * kind of divergence that survives review because both halves look right.
-   */
-  function curve() {
-    if (!state.splining || state.coordinates.length < 3) {
-      return { coords: state.coordinates, origins: state.origin, controlIndex: null, deviationM: 0 };
-    }
-    const r = splineThrough(state.coordinates,
-      { toleranceM: state.splineToleranceM, handles: state.handles });
-    return {
-      coords: r.coords,
-      origins: curveOrigins(r.controlIndex, state.origin, r.origins),
-      controlIndex: r.controlIndex,
-      deviationM: r.spans.length ? maxDeviationM(state.coordinates, r) : 0,
-    };
-  }
+  const course = (points) => buildCourse(points,
+    { splining: state.splining, toleranceM: state.splineToleranceM });
 
-  /** The tangent at an anchor, drawn both ways because a pen-tool handle is symmetric. */
-  function paintHandles() {
-    if (!map.getSource || !map.getSource(SRC_HANDLE)) return;
-    const feats = [];
-    const add = (anchor, to) => {
-      const back = [2 * anchor[0] - to[0], 2 * anchor[1] - to[1]];
-      feats.push({ type: 'Feature', properties: {},
-                   geometry: { type: 'LineString', coordinates: [back, anchor, to] } });
-      feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: to } });
-      feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: back } });
-    };
-    if (state.active) {
-      state.handles.forEach((h, i) => { if (h && state.coordinates[i]) add(state.coordinates[i], h); });
-      if (drag?.dragged && drag.to) add([drag.at.lng, drag.at.lat], [drag.to.lng, drag.to.lat]);
-    }
-    map.getSource(SRC_HANDLE).setData({ type: 'FeatureCollection', features: feats });
-  }
-
+  /* Recomputed from scratch, the whole curve rather than the last span: an interpolating
+     spline's shape near a point depends on its NEIGHBOURS. While the cursor is over the
+     map the curve runs through it too, so what is shown is what a click would make; the
+     part beyond the last placed point is dashed. */
   function redraw() {
-    if (!map.getLayer('trace-vertices')) { onChange?.(summary()); return; }
-    paintHandles();
-    const c = curve();
-    map.getSource(SRC).setData(c.coords.length >= 2
-      ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c.coords } }
-      : emptyFC());
-    map.getSource(SRC_CANDIDATE).setData(state.candidate.length >= 2
-      ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: state.candidate } }
-      : emptyFC());
-    map.getSource(SRC_VERTEX).setData({
-      type: 'FeatureCollection',
-      features: c.coords.map((coord, i) => ({
-        type: 'Feature', properties: { origin: c.origins[i] || 'clicked' },
-        geometry: { type: 'Point', coordinates: coord },
-      })),
-    });
-    onChange?.(summary());
+    if (!map.getLayer('trace-snap')) return;
+    const n = state.points.length;
+    const c = course(state.hover ? [...state.points, state.hover] : state.points);
+    const cut = state.hover ? c.at.indexOf(n - 1) + 1 : c.coords.length;
+    map.getSource(SRC).setData(line(c.coords.slice(0, cut)));
+    map.getSource(SRC_CANDIDATE).setData(state.hover ? line(c.coords.slice(cut - 1)) : emptyFC());
+    map.getSource(SRC_VERTEX).setData({ type: 'FeatureCollection',
+      features: c.coords.slice(0, cut).map((co, i) => point(co, { origin: c.origins[i] || 'clicked' })) });
+    const corners = new Set(c.corners);
+    map.getSource(SRC_POINT).setData({ type: 'FeatureCollection',
+      features: state.points.map((p, i) => point(p.ll, {
+        corner: corners.has(i), smooth: p.flag === 'smooth', snapped: Boolean(p.snap) })) });
+    map.getSource(SRC_SNAP).setData(state.active && state.snapMark
+      ? point(state.snapMark.ll, { kind: state.snapMark.kind }) : emptyFC());
   }
 
   function summary() {
+    const c = course(state.points);
     return {
       active: state.active,
       centring: state.centring,
       snapping: state.snapping,
       splining: state.splining,
       lastSnap: state.lastSnap,
-      /* TWO COUNTS, NOT ONE. `vertices` is what the person placed and `drawn` is what the
-         curve holds; reporting only the second would let a mode that quietly quadrupled
-         the geometry read as a productive afternoon. */
-      vertices: state.coordinates.length,
-      drawn: state.splining ? curve().coords.length : state.coordinates.length,
-      splineDeviationM: state.splining ? curve().deviationM : 0,
-      handlesStated: state.handles.filter(Boolean).length,
-      coordinates: state.coordinates.slice(),
-      origin: state.origin.slice(),
       lastCentre: state.lastCentre,
       busy: state.busy,
+      /* TWO COUNTS, NOT ONE. `vertices` is what the person placed and `drawn` is what the
+         line holds; reporting only the second would let a curve that quietly quadrupled
+         the geometry read as a productive afternoon. */
+      vertices: state.points.length,
+      drawn: c.coords.length,
+      corners: c.corners.length,
+      splineDeviationM: state.splining ? c.deviationM() : 0,
     };
   }
+
+  /* Something placed or switched changed: redraw and tell the caller. Moving the cursor
+     only redraws. */
+  function changed(extra) { redraw(); onChange?.({ ...summary(), ...extra }); }
 
   /* ── the sheet under the cursor ────────────────────────────────────────────────── */
 
@@ -409,336 +464,313 @@ export function createTracer({ map, backdrop, tileSource, onChange, centring = f
     return state.patch;
   }
 
-  /* ── placing a vertex ──────────────────────────────────────────────────────────── */
+  /* ── placing a point ───────────────────────────────────────────────────────────── */
+
+  /* THE ASSISTS FETCH TILES, SO A CLICK MAY TAKE A MOMENT. Everything that changes the
+     draft goes through one queue, so that points land in the order they were clicked and
+     Enter or Backspace act on what the person saw themselves do. Abandoning starts a new
+     epoch, which drops whatever was still on its way. */
+  let epoch = 0;
+  let chain = Promise.resolve();
+  let queued = 0;
+  function enqueue(job) {
+    const mine = epoch;
+    queued += 1;
+    chain = chain.then(() => (mine === epoch ? job() : null))
+      .catch((e) => console.error('[tracer]', e))
+      .finally(() => { queued -= 1; });
+  }
+
+  function push(p) {
+    const prev = state.points[state.points.length - 1];
+    if (prev && prev.ll[0] === p.ll[0] && prev.ll[1] === p.ll[1]) return;
+    state.points.push(p);
+    state.done = false;
+    state.hover = null;
+    changed();
+  }
 
   /**
-   * Place a vertex, choosing the assist from what the surveyor drew.
+   * Place a point, choosing the assist from what the surveyor drew.
    *
    * THE TWO ASSISTS ARE FOR DIFFERENT REACHES AND THE SAME TEST CHOOSES BETWEEN THEM.
    * Where a channel is drawn as two banks there is a middle to find, and following ink
    * would ride whichever bank is nearer. Where it is a single stroke there is no middle,
-   * and following the ink IS the channel. `centreOnTransect` already distinguishes those
-   * from the pixels — it refuses with *that point is on ink* on a single-stroke reach — so
-   * its answer selects the operation. That is Stephen's correction made mechanical: the
-   * choice is a property of the reach in front of the contributor, not of the loaded sheet.
+   * and following the ink IS the channel. `centreOnTransect` distinguishes those from the
+   * pixels — it refuses with *that point is on ink* on a single-stroke reach — so its
+   * answer selects the operation.
+   *
+   * Neither runs for the first point or an Alt-click. A point that snapped to the
+   * caller's lines is not moved by centring.
    */
-  async function place(lngLat, handle) {
-    const to = [lngLat.lng, lngLat.lat];
-    if (!state.coordinates.length) { push(to, 'clicked', null, null, handle); return; }
-    const prev = state.coordinates[state.coordinates.length - 1];
+  async function place(p) {
+    const prev = state.points[state.points.length - 1];
+    state.lastCentre = null;
+    state.lastSnap = null;
+    if (p.nosnap && state.centring) {
+      state.lastCentre = { moved: false, why: 'Alt was held, so it is exactly where you clicked' };
+    }
+    if (!prev || p.nosnap || !(state.centring || state.snapping)) { push(p); return; }
 
-    state.busy = true; redraw();
+    const mine = epoch;
+    state.busy = true;
+    changed();
     try {
-      const patch = await patchFor(prev, to);
+      const patch = await patchFor(prev.ll, p.ll);
+      if (mine !== epoch) return;
       if (!patch) {
-        push(to, 'clicked', { moved: false, why: 'no readable sheet here' }, null, handle);
+        state.lastCentre = { moved: false, why: 'no readable sheet here' };
+        push(p);
         return;
       }
-      const mPerPx = metresPerPixel(to[1], patch.zoom);
-
       let centre = null;
-      if (state.centring) {
-        const p = patchPixel(patch, to[0], to[1]);
-        const q = patchPixel(patch, prev[0], prev[1]);
-        centre = centreOnTransect(patch, p.x, p.y, q.x, q.y, { mPerPx });
-        /* The handle travels with the vertex when centring moves it. The contributor
-           stated a DIRECTION at a place; shifting the anchor a metre to the middle of the
-           channel does not change which way they said the water goes. */
-        if (centre.code === 'moved') { push([...toLonLatOf(patch, centre)], 'centred', centre, null, handle); return; }
-        if (centre.code === 'central') { push(to, 'clicked', centre, null, handle); return; }
+      if (state.centring && !p.snap) {
+        const to = patchPixel(patch, p.ll[0], p.ll[1]);
+        const from = patchPixel(patch, prev.ll[0], prev.ll[1]);
+        centre = centreOnTransect(patch, to.x, to.y, from.x, from.y,
+          { mPerPx: metresPerPixel(p.ll[1], patch.zoom) });
+        state.lastCentre = centre;
+        if (centre.code === 'moved') {
+          const ll = patchLonLat(patch, centre.x, centre.y);
+          push({ ...p, ll: [ll.lon, ll.lat], origin: 'centred' });
+          return;
+        }
+        if (centre.code === 'central') { push(p); return; }
       }
-
-      /**
-       * FOLLOWING THE INK IS THE ANSWER FOR A SINGLE-STROKE REACH, NOT FOR EVERY REACH
-       * CENTRING DECLINED.
-       *
-       * An earlier version fell through to the livewire on any refusal, and the comment
-       * here claimed that a refusal meant a single stroke. It does not. `no-banks` means
-       * open ground and `width-disagrees` means a channel WAS found and its two sides did
-       * not stay parallel — and on a two-bank reach the livewire follows whichever bank is
-       * cheaper, which is precisely the half-width offset this whole design exists to
-       * avoid. Falling through there would have used the wrong assist at exactly the place
-       * the right one had just failed.
-       *
-       * So the ink is followed when centring is OFF — the contributor's own choice — or
-       * when centring reports `on-ink`, which is the pixels saying the channel here is one
-       * stroke. Any other refusal means neither assist fits, and a straight line between
-       * two clicks is the honest answer.
-       */
+      /* The ink is followed when centring is OFF, or when centring reports `on-ink`, the
+         pixels saying the channel here is one stroke. Any other refusal means neither
+         assist fits: on a two-bank reach the livewire would ride a bank, which is the
+         offset this design exists to avoid. Shift asks for the curve instead. */
       const inkIsTheChannel = !state.centring || centre?.code === 'on-ink';
-      if (state.snapping && inkIsTheChannel) {
-        const snap = snapSegment(patch, prev, to);
+      if (state.snapping && inkIsTheChannel && p.flag !== 'smooth') {
+        const snap = snapSegment(patch, prev.ll, p.ll);
         state.lastSnap = snap;
         if (snap.snapped && snap.coordinates.length > 2) {
-          const body = snap.coordinates.slice(1);
-          body.forEach((c, i) => {
-            /* The interior of a snapped run is machine-placed; the vertex the person
-               actually clicked is the last one, and it is the one their handle belongs to. */
-            const last = i === body.length - 1;
-            state.coordinates.push(c);
-            state.origin.push(last ? 'snapped' : 'snapped');
-            state.handles.push(last ? (handle || null) : null);
-          });
-          if (state.origin.length) state.origin[state.origin.length - 1] = 'clicked';
-          state.lastCentre = centre;
-          state.candidate = [];
-          redraw();
+          push({ ...p, path: snap.coordinates.slice(1, -1), inkMode: snap.mode });
           return;
         }
       }
-      push(to, 'clicked', centre, state.lastSnap, handle);
+      push(p);
     } finally {
       state.busy = false;
-      redraw();
+      if (mine === epoch) changed();
     }
   }
 
-  function toLonLatOf(patch, r) {
-    const ll = patchLonLat(patch, r.x, r.y);
-    return [ll.lon, ll.lat];
-  }
-
-  function push(coord, origin, centreResult, snapResult, handle) {
-    state.coordinates.push(coord);
-    state.origin.push(origin);
-    state.handles.push(handle || null);
-    state.lastCentre = centreResult;
-    if (snapResult !== undefined) state.lastSnap = snapResult;
-    state.candidate = [];
-    redraw();
+  function finish() {
+    if (state.points.length < 2) return;
+    state.done = true;
+    state.hover = null;
+    changed({ finished: true });
   }
 
   /* ── interaction ───────────────────────────────────────────────────────────────── */
 
-  /* The candidate segment, previewed as the cursor moves.
-   *
-   * THROTTLED, AND SYNCHRONOUS-OR-NOTHING. The livewire is a Dijkstra over a corridor and
-   * runs on mouse-move; at 55 ms it is comfortable and at every event it is not. And it
-   * only previews from a patch ALREADY IN HAND — a preview that awaited a tile fetch would
-   * make the line lag the cursor by a network round trip, which reads as the tool being
-   * broken rather than busy. Until the patch arrives the preview is the straight line,
-   * which is also exactly what will be committed if the sheet turns out to be unreadable. */
-  function onMouseMove(e) {
-    if (drag) {
-      const dx = e.point.x - drag.from.x, dy = e.point.y - drag.from.y;
-      if (Math.hypot(dx, dy) > DRAG_PX) { drag.dragged = true; drag.to = e.lngLat; paintHandles(); }
-      return;
-    }
-    if (!state.active || !state.coordinates.length) return;
-    const from = state.coordinates[state.coordinates.length - 1];
-    const to = [e.lngLat.lng, e.lngLat.lat];
-    state.candidate = [from, to];
+  function snapAt(pt) {
+    if (!state.snapPx) return null;
+    const a = map.unproject([pt.x - state.snapPx, pt.y + state.snapPx]);
+    const b = map.unproject([pt.x + state.snapPx, pt.y - state.snapPx]);
+    return snapTarget(pt, snapTargets?.(), {
+      px: state.snapPx, project: (ll) => map.project(ll),
+      box: [a.lng, a.lat, b.lng, b.lat] });
+  }
 
-    if (state.snapping && state.patch && !state.busy) {
-      const now = Date.now();
-      if (now - state.snapAt >= 55) {
+  let pointer = null;     // { point, ll, alt, shift }: the cursor, while over the map
+
+  /* The preview. THE LIVEWIRE IS THROTTLED AND SYNCHRONOUS-OR-NOTHING: it is a Dijkstra
+     over a corridor, and it only previews from a patch already in hand, since a preview
+     that awaited a tile fetch would lag the cursor by a network round trip. */
+  function hover() {
+    if (!state.active || !pointer) return;
+    const snap = pointer.alt ? null : snapAt(pointer.point);
+    const ll = snap ? snap.ll : pointer.ll;
+    const prev = state.points[state.points.length - 1];
+    state.snapMark = snap;
+    state.hover = null;
+    if (prev && !state.done) {
+      state.hover = { ll, origin: 'clicked', flag: null, path: null };
+      if (state.snapping && state.patch && !state.busy && !pointer.alt && !pointer.shift) {
+        const now = Date.now();
+        if (now - state.snapAt < 55) return;
         state.snapAt = now;
-        const snap = snapSegment(state.patch, from, to);
-        if (snap.snapped) state.candidate = snap.coordinates;
+        const ink = snapSegment(state.patch, prev.ll, ll);
+        if (ink.snapped && ink.coordinates.length > 2) state.hover.path = ink.coordinates.slice(1, -1);
       }
     }
     redraw();
   }
-  /* ── the pen gesture ───────────────────────────────────────────────────────────
-   *
-   * Press to place an anchor, drag to state which way the channel leaves it. Measured
-   * before it was built (PLAN.md): a stated tangent beats the one Catmull-Rom guesses by
-   * 24-47% on real reaches, where the guess itself was worth about 2%. What a handle
-   * supplies is INFORMATION — the derivative at the anchor — which is why it works where
-   * more smoothing did not.
-   *
-   * AND IT IS NOT A PRECISION INSTRUMENT, which is the finding that makes it usable by
-   * volunteers: with the handle angle randomised by 45 degrees and its length by 40%, it
-   * is still about a fifth better than straight segments. Nobody needs to be taught to
-   * drag accurately, and the interface must not imply they do.
-   */
-  let drag = null;
 
-  function onDown(e) {
-    if (!state.active || !state.splining) return;
-    drag = { at: e.lngLat, from: e.point, to: null, dragged: false };
-    /* The map must not pan out from under a gesture that starts as a press. */
-    if (e.originalEvent?.button === 0) e.preventDefault?.();
+  function onMouseMove(e) {
+    pointer = { point: e.point, ll: [e.lngLat.lng, e.lngLat.lat],
+                alt: Boolean(e.originalEvent?.altKey), shift: Boolean(e.originalEvent?.shiftKey) };
+    hover();
   }
 
-  function onUp(e) {
-    if (!drag) return;
-    const d = drag; drag = null;
-    paintHandles();
-    if (!state.active) return;
-    place(d.at, d.dragged && d.to ? [d.to.lng, d.to.lat] : null);
-  }
-
-  function onClick(e) {
-    /* With the pen active the anchor is committed on mouseup, so letting `click` through
-       would place every vertex twice. */
-    if (state.active && !state.splining) place(e.lngLat, null);
-  }
-  function onKey(e) {
-    if (!state.active) return;
-    if (e.key === 'Escape') cancel();
-    else if (e.key === 'Enter') onChange?.({ ...summary(), finished: true });
-    else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
-  }
-
-  /* One Backspace undoes ONE CLICK, not one algorithmically-placed pixel. A snapped run can
-     be dozens of vertices and none of them was a decision. */
-  function undo() {
-    if (!state.coordinates.length) return;
-    state.coordinates.pop();
-    state.origin.pop();
-    state.handles.pop();
-    while (state.origin.length && state.origin[state.origin.length - 1] === 'snapped') {
-      state.coordinates.pop();
-      state.origin.pop();
-      state.handles.pop();
-    }
-    state.candidate = [];
-    state.lastCentre = null; state.lastSnap = null;
+  function onMouseOut() {
+    pointer = null;
+    state.hover = null;
+    state.snapMark = null;
     redraw();
+  }
+
+  /* Per point (beat): Ctrl or Cmd forces a corner, Shift forces smooth, Alt means no
+     snapping; Alt combines with either. */
+  function onClick(e) {
+    const k = e.originalEvent || {};
+    const nosnap = Boolean(k.altKey);
+    const flag = k.ctrlKey || k.metaKey ? 'corner' : k.shiftKey ? 'smooth' : null;
+    const snap = nosnap ? null : snapAt(e.point);
+    const ll = snap ? snap.ll : [e.lngLat.lng, e.lngLat.lat];
+    const at = e.point;
+    enqueue(() => {
+      const n = state.points.length;
+      if (n >= 2) {
+        const last = map.project(state.points[n - 1].ll);
+        if (Math.hypot(last.x - at.x, last.y - at.y) < FINISH_PX) { finish(); return null; }
+      }
+      return place({ ll, origin: 'clicked', flag, nosnap, snap: snap?.kind ?? null, path: null });
+    });
+  }
+
+  function onKey(e) {
+    if (e.key === 'Alt' || e.key === 'Shift') {
+      if (pointer) { pointer[e.key.toLowerCase()] = e.type === 'keydown'; hover(); }
+      return;
+    }
+    if (e.type !== 'keydown' || typingIn(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      if (state.points.length || queued) cancel(); else stop();
+    } else if (e.key === 'Enter') {
+      /* The first Enter finishes and must not also press whatever button has focus; once
+         finished, Enter is the page's again (it records). */
+      if (!state.done && (state.points.length >= 2 || queued)) e.preventDefault();
+      enqueue(finish);
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      enqueue(undo);
+    } else if (e.key === 'l' || e.key === 'L') {
+      setSplining(!state.splining);
+    }
+  }
+
+  /* One Backspace undoes ONE CLICK, and with it the ink run that led to it. */
+  function undo() {
+    if (!state.points.length) return;
+    state.points.pop();
+    state.done = false;
+    state.hover = null;
+    state.lastCentre = null;
+    state.lastSnap = null;
+    changed();
   }
 
   function cancel() {
-    state.coordinates = []; state.origin = []; state.handles = [];
-    state.candidate = []; state.lastCentre = null;
-    drag = null;
-    redraw();
+    epoch += 1;
+    state.points = [];
+    state.done = false;
+    state.hover = null;
+    state.busy = false;
+    state.lastCentre = null;
+    state.lastSnap = null;
+    changed();
   }
 
-  /**
-   * THE GESTURE COLLIDES WITH PANNING, and something has to give.
-   *
-   * A left-drag on a map means pan, and with the pen active it has to mean "state the
-   * tangent" — the two cannot both own the same button. But a contributor tracing a long
-   * channel MUST be able to move the map, so simply disabling the pan would trade one
-   * unusable tool for another.
-   *
-   * Space held down restores panning, which is what Photoshop does — and Photoshop is
-   * where this gesture comes from, so the hand that knows the pen already knows the
-   * escape. It is also the only spare key that is not already a browser shortcut.
-   *
-   * Panning is disabled ONLY while the pen is active. With the curve mode off, drag is
-   * pan exactly as before, and none of this is reachable.
-   */
-  function penHasTheMouse() { return state.active && state.splining; }
-
-  function applyDragPan() {
-    if (penHasTheMouse() && !spaceDown) map.dragPan.disable();
-    else map.dragPan.enable();
-    map.getCanvas().style.cursor =
-      !state.active ? '' : (spaceDown ? 'grab' : 'crosshair');
-  }
-
-  let spaceDown = false;
-  function onSpace(e) {
-    if (e.code !== 'Space' || !state.active) return;
-    const want = e.type === 'keydown';
-    if (want === spaceDown) return;
-    /* Space scrolls the page by default, which would move the map out from under the
-       cursor at the exact moment somebody reached for it. */
-    e.preventDefault();
-    spaceDown = want;
-    applyDragPan();
-  }
+  /* Drag stays pan. Shift+click and Ctrl+click are points, so the map's box zoom and
+     rotation, which would take them, are off while tracing (beat). */
+  const mapGestures = (on) => {
+    for (const g of [map.boxZoom, map.dragRotate, map.doubleClickZoom]) {
+      if (on) g.enable(); else g.disable();
+    }
+    map.getCanvas().style.cursor = on ? '' : 'crosshair';
+  };
 
   function start() {
     ensureLayers();
-    state.active = true;
-    map.on('mousemove', onMouseMove);
-    map.on('mousedown', onDown);
-    map.on('mouseup', onUp);
-    map.on('click', onClick);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keydown', onSpace);
-    window.addEventListener('keyup', onSpace);
-    applyDragPan();
-    redraw();
+    if (!state.active) {
+      state.active = true;
+      state.done = false;
+      mapGestures(false);
+      map.on('mousemove', onMouseMove);
+      map.on('mouseout', onMouseOut);
+      map.on('click', onClick);
+      window.addEventListener('keydown', onKey);
+      window.addEventListener('keyup', onKey);
+    }
+    changed();
   }
 
   function stop() {
-    state.active = false;
-    drag = null; spaceDown = false;
-    map.off('mousemove', onMouseMove);
-    map.off('mousedown', onDown);
-    map.off('mouseup', onUp);
-    map.off('click', onClick);
-    window.removeEventListener('keydown', onKey);
-    window.removeEventListener('keydown', onSpace);
-    window.removeEventListener('keyup', onSpace);
-    map.dragPan.enable();
-    map.getCanvas().style.cursor = '';
-    state.candidate = [];
-    redraw();
+    if (state.active) {
+      state.active = false;
+      map.off('mousemove', onMouseMove);
+      map.off('mouseout', onMouseOut);
+      map.off('click', onClick);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      mapGestures(true);
+    }
+    pointer = null;
+    state.hover = null;
+    state.snapMark = null;
+    changed();
   }
 
-  /* Changing a mode must not disturb what is already drawn: the vertices placed so far keep
-     their own provenance, and only the segment now under the cursor changes shape. */
-  function setSnapping(on) {
-    state.snapping = Boolean(on);
-    state.candidate = [];
-    redraw();
-    onChange?.(summary());
-  }
-
-  function setSplining(on) {
-    state.splining = Boolean(on);
-    drag = null;
-    /* Turning the pen off mid-trace has to give the mouse back to the map immediately,
-       or the contributor is left unable to pan with no visible reason why. */
-    applyDragPan();
-    redraw();
-  }
-
+  /* Changing an assist must not disturb what is already drawn: the points placed so far
+     keep their own provenance. Spline or straight applies to the whole line, as in beat. */
+  function setSnapping(on) { state.snapping = Boolean(on); state.hover = null; changed(); }
+  function setSplining(on) { state.splining = Boolean(on); changed(); }
   function setCentring(on) {
     state.centring = Boolean(on);
     state.patch = null; state.patchKey = null;
-    onChange?.(summary());
+    changed();
+  }
+  function setSnapPx(px) {
+    state.snapPx = Number.isFinite(px) ? Math.max(0, Math.min(60, px)) : SNAP_PX_DEFAULT;
   }
 
-  /* A style change wipes every source and layer on the map, so a backdrop switch destroys
-     the trace layers while leaving `state` intact. The caller calls this after switching
-     and the course in progress reappears — rather than the contributor watching their work
-     vanish because they changed sheet. */
+  /* A style change wipes every source and layer on the map, so a backdrop switch can
+     destroy the trace layers while leaving `state` intact. The caller calls this after
+     switching and the course in progress reappears. */
   function refresh() { if (ensureLayers()) redraw(); else retryLater(); }
 
   return {
-    start, stop, undo, cancel, setCentring, setSnapping, setSplining, refresh,
+    start, stop, undo, cancel, setCentring, setSnapping, setSplining, setSnapPx, refresh,
     get active() { return state.active; },
     get centring() { return state.centring; },
     get snapping() { return state.snapping; },
     get splining() { return state.splining; },
     result: () => {
-      const c = curve();
+      const pts = state.points;
+      const c = course(pts);
+      const curved = state.splining && pts.length > 2;
+      const where = (test) => pts.map((p, i) => (test(p, i) ? i : -1)).filter((i) => i >= 0);
+      const interior = (i) => i > 0 && i < pts.length - 1;
       return {
-      /* THE CURVE IS WHAT IS RECORDED, and the clicks are recorded beside it.
-         Storing control points alone would be smaller and exactly reproducible, and is
-         wrong here: a consumer reading our GeoJSON without our spline would get a visibly
-         different river, and D-035 settled that a published geometry has to be readable
-         without our code. So the densified line is the geometry, and the clicks travel
-         with it as the record of what a person actually did — which is also what a later
-         re-tracing at a different tolerance would need. */
-      coordinates: c.coords.slice(),
-      vertexOrigin: c.origins.slice(),
-      splining: state.splining,
-      controlPoints: state.splining ? state.coordinates.slice() : null,
-      controlOrigin: state.splining ? state.origin.slice() : null,
-      /* The tolerance ASKED FOR and the deviation MEASURED, because they are different
-         claims and only the second is evidence. */
-      splineToleranceM: state.splining ? state.splineToleranceM : null,
-      /* What the contributor dragged, kept as they did it. A tangent is derivable from
-         this; the gesture is not derivable from a tangent. */
-      handles: state.splining ? state.handles.slice() : null,
-      handlesStated: state.handles.filter(Boolean).length,
-      splineDeviationM: state.splining ? c.deviationM : null,
-      /* WHAT THE ANNOTATION IS ENTITLED TO SAY. With snapping off no vertex came from a
-         cost surface, so naming the sheet's colour mode would imply a machine read one when
-         none did — `hand` is the truthful value, and it stays truthful where centring moved
-         a vertex, because centring measures a width across the channel and does not follow
-         ink along it. Only a run the livewire actually produced earns `monochrome` or
-         `coloured`, and `vertexOrigin` says which vertices those were. */
-      snapMode: state.origin.includes('snapped')
-        ? (state.lastSnap?.mode ?? 'monochrome')
-        : 'hand',
+        /* THE CURVE IS WHAT IS RECORDED, and the clicks are recorded beside it: D-035
+           settled that a published geometry has to be readable without our code. */
+        coordinates: c.coords.slice(),
+        vertexOrigin: c.origins.slice(),
+        splining: state.splining,
+        controlPoints: pts.map((p) => p.ll),
+        controlOrigin: pts.map((p) => p.origin),
+        /* What was asked of each click, under beat's names where beat has one. */
+        controlRecord: {
+          spline: curved ? 'centripetal-catmull-rom' : 'straight',
+          ...(curved ? { corners: c.corners, corner_deg: CORNER_DEG } : {}),
+          sharp_points: where((p, i) => p.flag === 'corner' && interior(i)),
+          smooth_points: where((p, i) => p.flag === 'smooth' && interior(i)),
+          nosnap_points: where((p) => p.nosnap),
+          snapped_to: pts.map((p) => p.snap),
+          ink_segments: where((p) => p.path),
+        },
+        /* The tolerance ASKED FOR and the deviation MEASURED, because they are different
+           claims and only the second is evidence. */
+        splineToleranceM: curved ? state.splineToleranceM : null,
+        splineDeviationM: curved ? c.deviationM() : null,
+        /* WHAT THE ANNOTATION IS ENTITLED TO SAY. Only a run the livewire produced earns
+           `monochrome` or `coloured`; centring measures a width across the channel and
+           does not follow ink along it, so it leaves `hand` truthful. */
+        snapMode: pts.find((p) => p.path)?.inkMode ?? 'hand',
       };
     },
   };

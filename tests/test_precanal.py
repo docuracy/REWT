@@ -262,3 +262,61 @@ def test_a_channel_older_than_the_target_date_is_kept(net, year, made):
     ev = pd.DataFrame({"sat_verdict": "canal", "sat_opened": year}, index=cs)
     _, v = _decide(net, "full", ev)
     assert set(v.loc[v["waterway"] == "Test Canal", "made"]) == {made}
+
+
+# --- D-124: ends along a channel, hand edits, river-form canal names, tunnels ---------
+
+
+def test_a_trace_may_end_partway_along_a_channel(net):
+    """A person traces to the water, not to a junction. 300 m up the river from R2's
+    junction at M is no node, and is still the river."""
+    key, v, alive, removed, joins, tasks = _cut_open(net)
+    live = np.zeros(net.n, bool)
+    live[net.u[alive]] = live[net.v[alive]] = True
+    trace = _event("trace", _task_id(), "traced", coords=[(500, 1500), (3, 1250)])
+    i = np.flatnonzero(alive)
+    channels = (net.lines[i], net.u[i], net.v[i])
+    assert not TR.read([trace], net.xy, live, SNAP_M).links          # nodes alone: refused
+    read = TR.read([trace], net.xy, live, SNAP_M, channels=channels)
+    assert len(read.links) == 1
+    traced, _ = P.traced_joins(net, key, alive, removed, joins, read, tasks, UNDER_M)
+    assert net.connected(alive, joins + traced)[0]                   # the stream drains
+
+
+def test_a_person_may_take_a_channel_out_or_put_it_back(net):
+    key, v = _decide(net)
+    link = net.e["link_id"].to_numpy()
+    def edit(n, lid, to):
+        return _event("edit", None, "by hand", n=n, payload={"link_ids": [lid], "to": to})
+    said = TR.edits([edit(0, "L-canal-2", "restore"), edit(1, "L-brook", "remove")])
+    out = set(link[P.cut_mask(net, v, edits=said)])
+    assert out == {"L-canal-1", "L-canal-3", "L-brook"}
+    # The latest word wins, and `unset` hands the link back to the rule.
+    said = TR.edits([edit(0, "L-canal-2", "restore"), edit(1, "L-canal-2", "unset")])
+    assert said == {} and "L-canal-2" in set(link[P.cut_mask(net, v, edits=said)])
+
+
+@pytest.mark.parametrize("name, form, made", [
+    ("Test Canal", "inlandRiver", "river"),      # canal-named, river-form, no canal either side
+    ("Test Canal", "canal", "cut"),
+    ("Test Tunnels", "inlandRiver", "cut"),      # a tunnel, whatever OS draws it as
+])
+def test_form_and_name_of_a_lone_link(net, name, form, made):
+    i = net.e.index[net.e["link_id"] == "L-brook"][0]
+    net.e.loc[i, ["name", "form"]] = [name, form]
+    net.e.loc[net.e["name"] == "Test Canal", "name"] = "Test Canal"
+    if name == "Test Canal":
+        # take the other canal edges out of the set, so that this one stands alone
+        others = net.e["link_id"].isin(["L-canal-1", "L-canal-2", "L-canal-3"])
+        net.e.loc[others, ["name", "form"]] = ["River Test", "inlandRiver"]
+    ev = pd.DataFrame({"sat_verdict": "canal", "sat_opened": np.nan},
+                      index=np.flatnonzero((P.waterways(net) != "").to_numpy()))
+    _, v = _decide(net, "full", ev)
+    assert v.at[i, "made"] == made
+
+
+def test_the_standing_joins_find_their_nodes():
+    """Each is written as two points; a rebuild that moved a node would strand it."""
+    if not paths.DB_PATH.exists():
+        pytest.skip("no database")
+    assert len(P.standing_joins(P.Network())) >= 1

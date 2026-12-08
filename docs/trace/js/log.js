@@ -48,7 +48,7 @@ function tx(db, mode, fn) {
 
 /* ── the event ────────────────────────────────────────────────────────────── */
 
-export const ACTS = ['trace', 'revise', 'withdraw', 'skip', 'note', 'hold-taken'];
+export const ACTS = ['trace', 'revise', 'withdraw', 'skip', 'note', 'hold-taken', 'edit'];
 
 /**
  * Every judgement in this repository carries `reason`, `evidence`, `author` and `dated`,

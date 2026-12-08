@@ -26,9 +26,15 @@
  *     What it buys is the absence of loops and cusps, which is a correctness property
  *     rather than a smaller number, and that is the trade being made.
  *   - The points it adds are marked `interpolated` and are NOT the same evidence as a
- *     click. They are offered to the assists, and where the ink supports one it is
- *     promoted and stops being an inference. Where it does not, it stays an inference and
- *     is drawn as the weakest of the four states.
+ *     click.
+ *
+ * THE CURVE IS THE ONE IN THE OWNER'S `beat` TRACER, copied from its
+ * `docs/js/tracer/edits.js` (`splineCorners`, `smoothLine`; December 2026), so that the two
+ * tools draw alike. Where the line turns by more than CORNER_DEG at a clicked point the
+ * curve is broken there, and the pieces either side are smoothed separately and meet in a
+ * sharp vertex. A click may also be forced to a corner, or forced smooth. Each piece ends
+ * as beat's does, with its end point repeated. What differs from beat is only how finely
+ * the curve is sampled (next paragraph; beat samples every 1.5 m).
  *
  * DENSIFY BY SAGITTA, NOT BY SPACING. Adding a point every N metres over-samples the
  * straight reaches and under-samples the bends the spline was added for — and it makes
@@ -46,29 +52,44 @@ export const SPLINE_DEFAULTS = {
   minSpacingM: 1.0,    // never emit two points closer than this
   maxDepth: 8,         // 2^8 = 256 subdivisions per span is far past any real need
   maxPointsPerSpan: 64,
-  /* Below this a drag was a click with a tremor in it. A pen tool that turned every
-     imprecise press into a tangent would make the gesture unusable for the people least
-     able to complain about it. */
-  minHandleM: 0.5,
 };
 
-const R = 6378137;
-const D2R = Math.PI / 180;
+/* The turn, in degrees, above which a clicked point is a corner unless forced smooth. */
+export const CORNER_DEG = 45;
 
 /* METRES, LOCALLY. The tolerance is in metres, so the maths has to happen somewhere
    metres are constant. Web Mercator is not that place — it stretches by about 1.6 at
-   these latitudes, so a 1 m tolerance would silently become 1.6 m of ground. A local
-   equirectangular frame about the trace's own centre is exact enough over the few
-   kilometres a trace spans and costs one cosine. */
+   these latitudes. An equirectangular frame at the first point, as in beat: conformal
+   enough over a trace that angles are the screen's. */
 function frame(control) {
-  let lat0 = 0, lon0 = 0;
-  for (const [lon, lat] of control) { lon0 += lon; lat0 += lat; }
-  lon0 /= control.length; lat0 /= control.length;
-  const kx = Math.cos(lat0 * D2R) * R * D2R, ky = R * D2R;
+  const [lon0, lat0] = control[0];
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574;
   return {
     toXY: ([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * ky],
     toLonLat: ([x, y]) => [lon0 + x / kx, lat0 + y / ky],
   };
+}
+
+const usable = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+
+/**
+ * Indices of the control points (lon/lat) that are corners: turning by more than `deg`, or
+ * in `forced`; never one in `smooth` unless it is also forced. The two ends are never
+ * corners. (beat, `edits.js`.)
+ */
+export function splineCorners(ctl, forced = [], deg = CORNER_DEG, smooth = []) {
+  const out = new Set(forced.filter(i => i > 0 && i < ctl.length - 1)), no = new Set(smooth);
+  if (ctl.length < 3) return [];
+  const f = frame(ctl), P = ctl.map(f.toXY);
+  for (let i = 1; i < P.length - 1; i++) {
+    const u = [P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]];
+    const v = [P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]];
+    const nu = Math.hypot(u[0], u[1]), nv = Math.hypot(v[0], v[1]);
+    if (nu < 1e-6 || nv < 1e-6) continue;                 // a repeated point: no direction
+    const c = Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (nu * nv)));
+    if (Math.acos(c) * 180 / Math.PI > deg && !no.has(i)) out.add(i);
+  }
+  return [...out].sort((a, b) => a - b);
 }
 
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -87,6 +108,8 @@ function pointAt(p0, p1, p2, p3, t0, t1, t2, t3, t) {
   return lerp(B1, B2, t1, t2);
 }
 
+/* A repeated end point gives a zero knot interval; `lerp` above returns the point itself
+   then, which is the limit beat's 1e-3 floor approximates. */
 function knots(p0, p1, p2, p3, alpha) {
   const t0 = 0;
   const t1 = t0 + Math.pow(dist(p0, p1), alpha);
@@ -103,39 +126,6 @@ function offChord(p, a, b) {
   let u = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len2;
   u = Math.max(0, Math.min(1, u));
   return Math.hypot(p[0] - (a[0] + u * vx), p[1] - (a[1] + u * vy));
-}
-
-/* Cubic Bezier, which is what a pen-tool handle IS. */
-function bezierAt(P0, C1, C2, P3, t) {
-  const u = 1 - t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t;
-  return [a*P0[0] + b*C1[0] + c*C2[0] + d*P3[0],
-          a*P0[1] + b*C1[1] + c*C2[1] + d*P3[1]];
-}
-
-/**
- * The centripetal Catmull-Rom span p1->p2, converted EXACTLY to Bezier controls.
- *
- * Exact rather than approximated, and that matters: it is what lets one code path serve
- * both modes. A span whose anchors nobody dragged must draw precisely the curve the
- * Catmull-Rom implementation drew before handles existed, or every measurement taken
- * against that mode stops applying to it.
- *
- * The span is a cubic in t, so four samples determine it. Evaluating at 0, 1/3, 2/3 and 1
- * and inverting the Bernstein basis recovers the control points without differentiating
- * Barry-Goldman by hand — which is where the sign errors live.
- */
-function crControls(p0, p1, p2, p3, alpha) {
-  const [t0, t1, t2, t3] = knots(p0, p1, p2, p3, alpha);
-  const at = u => pointAt(p0, p1, p2, p3, t0, t1, t2, t3, t1 + (t2 - t1) * u);
-  const P0 = at(0), Q1 = at(1/3), Q2 = at(2/3), P3 = at(1);
-  const C1 = [], C2 = [];
-  for (let k = 0; k < 2; k++) {
-    const A = 27*Q1[k] - 8*P0[k] - P3[k];
-    const B = 27*Q2[k] - P0[k] - 8*P3[k];
-    C1[k] = (2*A - B) / 18;
-    C2[k] = (B - 6*C1[k]) / 12;
-  }
-  return [C1, C2];
 }
 
 /* Recursive bisection in PARAMETER space, with the test in GROUND space. Splitting the
@@ -168,121 +158,98 @@ function refine(out, ev, ta, tb, pa, pb, tol, depth, budget) {
 }
 
 /**
- * Every span as a cubic Bezier, with a stated handle overriding the guessed tangent.
+ * Every span p1->p2 of the course as a function of t in [0, 1], and the control indices it
+ * joins. The course is cut at `corners` into pieces smoothed on their own; each piece is
+ * extended by repeating its end points (beat's end condition), so a piece of two points is
+ * a straight line.
  *
- * THE WHOLE POINT OF THE HANDLE, in one line of code. Catmull-Rom must GUESS the tangent
- * at an anchor from its neighbours, and when the neighbours are a meander wavelength apart
- * the guess carries no information about the bend — measured, and worth about 2%. A drag
- * states the tangent instead, from somebody looking at the ink, and the same measurement
- * puts that at 24-47%. So a handle simply replaces the control point the guess produced.
- *
- * Symmetric, as a pen tool is: dragging H from an anchor sends the curve out along +H and
- * brings it in along -H, so one gesture shapes both sides and the curve stays smooth
- * through the anchor.
+ * Unusable points and repeats of the point before are left out of the curve, and the
+ * indices returned are those of `control` as given, so per-point flags stay aligned.
  */
-function spansOf(P, handles, alpha) {
-  const ext = [reflect(P[0], P[1]), ...P, reflect(P[P.length - 1], P[P.length - 2])];
+function spansOf(control, { corners = [], alpha }) {
+  const kept = [];                        // { ll, i, corner }
+  (control || []).forEach((p, i) => {
+    if (!usable(p)) return;
+    const prev = kept[kept.length - 1];
+    if (prev && prev.ll[0] === p[0] && prev.ll[1] === p[1]) {
+      prev.corner ||= corners.includes(i);
+      return;
+    }
+    kept.push({ ll: [p[0], p[1]], i, corner: corners.includes(i) });
+  });
+  if (kept.length < 2) return { kept, spans: [], f: null };
+
+  const f = frame(kept.map(k => k.ll));
+  const P = kept.map(k => f.toXY(k.ll));
   const spans = [];
-  for (let i = 0; i + 3 < ext.length; i++) {
-    const [p0, p1, p2, p3] = [ext[i], ext[i + 1], ext[i + 2], ext[i + 3]];
-    let [C1, C2] = crControls(p0, p1, p2, p3, alpha);
-    const hA = handles && handles[i], hB = handles && handles[i + 1];
-    if (hA) C1 = [p1[0] + hA[0], p1[1] + hA[1]];
-    if (hB) C2 = [p2[0] - hB[0], p2[1] - hB[1]];
-    spans.push({ P0: p1, C1, C2, P3: p2, from: i, to: i + 1,
-                 shaped: Boolean(hA || hB) });
+  let first = 0;
+  for (let last = 1; last < kept.length; last++) {
+    if (!kept[last].corner && last < kept.length - 1) continue;
+    const piece = P.slice(first, last + 1);
+    const ext = [piece[0], ...piece, piece[piece.length - 1]];
+    for (let j = 0; j + 3 < ext.length; j++) {
+      const [p0, p1, p2, p3] = [ext[j], ext[j + 1], ext[j + 2], ext[j + 3]];
+      const [t0, t1, t2, t3] = knots(p0, p1, p2, p3, alpha);
+      spans.push({
+        P0: p1, P3: p2, from: kept[first + j].i, to: kept[first + j + 1].i,
+        ev: u => pointAt(p0, p1, p2, p3, t0, t1, t2, t3, t1 + (t2 - t1) * u),
+        to_ll: kept[first + j + 1].ll,
+      });
+    }
+    first = last;
   }
-  return spans;
+  return { kept, spans, f };
 }
 
 /**
- * A centripetal Catmull-Rom curve through `control`, densified to a sagitta tolerance.
+ * A centripetal Catmull-Rom curve through `control`, broken at `opts.corners` (indices into
+ * `control`), densified to a sagitta tolerance.
  *
  * Returns `{ coords, origins, controlIndex, spans }` where `origins[i]` is `'clicked'`
  * for a control point and `'interpolated'` for one this module invented, and
  * `controlIndex[i]` is the index in `control` for a clicked point or `-1` otherwise.
  *
  * Fewer than three control points is not a refusal and not an error — two points ARE a
- * straight line, and there is nothing to curve. It returns them unchanged so the caller
- * has no special case to forget.
+ * straight line, and there is nothing to curve.
  */
 export function splineThrough(control, opts = {}) {
   const o = { ...SPLINE_DEFAULTS, ...opts };
-  const pts = dedupe(control);
-  if (pts.length < 3) {
+  const { kept, spans, f } = spansOf(control, o);
+  if (kept.length < 3) {
     return {
-      coords: pts.map(p => p.slice()),
-      origins: pts.map(() => 'clicked'),
-      controlIndex: pts.map((_, i) => i),
+      coords: kept.map(k => k.ll),
+      origins: kept.map(() => 'clicked'),
+      controlIndex: kept.map(k => k.i),
       spans: [],
-      why: pts.length < 2 ? 'nothing to curve yet' : 'two points are a straight line',
+      why: kept.length < 2 ? 'nothing to curve yet' : 'two points are a straight line',
     };
   }
 
-  const f = frame(pts);
-  const P = pts.map(f.toXY);
-  /* A handle arrives as the lon/lat the contributor dragged TO — what they actually did —
-     and becomes an offset in metres here. Anything that is not a usable pair is dropped
-     rather than trusted: a half-finished drag must degrade to a plain anchor, not to NaN. */
-  const H = (opts.handles || []).map((h, i) => {
-    if (!Array.isArray(h) || !Number.isFinite(h[0]) || !Number.isFinite(h[1])) return null;
-    const q = f.toXY(h), a = P[i];
-    if (!a) return null;
-    const v = [q[0] - a[0], q[1] - a[1]];
-    return Math.hypot(v[0], v[1]) < (o.minHandleM ?? 0.5) ? null : v;
-  });
-  const anyHandle = H.some(Boolean);
-
-  const spans = spansOf(P, anyHandle ? H : null, o.alpha);
-
-  const coords = [pts[0].slice()];
+  const coords = [kept[0].ll];
   const origins = ['clicked'];
-  const controlIndex = [0];
+  const controlIndex = [kept[0].i];
   const spanInfo = [];
 
   for (const sp of spans) {
-    const ev = t => bezierAt(sp.P0, sp.C1, sp.C2, sp.P3, t);
     const interior = [];
     const budget = { n: 0, max: o.maxPointsPerSpan, maxDepth: o.maxDepth };
-    refine(interior, ev, 0, 1, sp.P0, sp.P3, o.toleranceM, 0, budget);
+    refine(interior, sp.ev, 0, 1, sp.P0, sp.P3, o.toleranceM, 0, budget);
 
-    let last = sp.P0, kept = 0;
+    let last = sp.P0, added = 0;
     for (const q of interior) {
       if (dist(q, last) < o.minSpacingM || dist(q, sp.P3) < o.minSpacingM) continue;
       coords.push(f.toLonLat(q));
-      /* SHAPED IS NOT INTERPOLATED, and collapsing them would be the quiet kind of lie.
-         A point on a span whose anchor somebody dragged is derived from a stated human
-         judgement about which way the channel leaves that anchor; a point on a span with
-         no handle is derived from a smoothness assumption and nobody looked at it. */
-      origins.push(sp.shaped ? 'shaped' : 'interpolated');
+      origins.push('interpolated');
       controlIndex.push(-1);
-      last = q; kept++;
+      last = q; added++;
     }
-    coords.push(pts[sp.to].slice());
+    coords.push(sp.to_ll);
     origins.push('clicked');
     controlIndex.push(sp.to);
-    spanInfo.push({ from: sp.from, to: sp.to, added: kept, shaped: sp.shaped,
-                    chordM: dist(sp.P0, sp.P3) });
+    spanInfo.push({ from: sp.from, to: sp.to, added, chordM: dist(sp.P0, sp.P3) });
   }
 
-  return { coords, origins, controlIndex, spans: spanInfo, shaped: anyHandle };
-}
-
-function reflect(a, b) { return [2 * a[0] - b[0], 2 * a[1] - b[1]]; }
-
-/* Two clicks at the same place are one click. Left in, they give a zero-length span whose
-   centripetal knot collapses, and the curve fills with NaN — the failure looks like a
-   blank map rather than a bad point, so it is cheaper to refuse the duplicate here. */
-function dedupe(control) {
-  const out = [];
-  for (const p of control || []) {
-    if (!Array.isArray(p) || p.length < 2) continue;
-    if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
-    const prev = out[out.length - 1];
-    if (prev && prev[0] === p[0] && prev[1] === p[1]) continue;
-    out.push([p[0], p[1]]);
-  }
-  return out;
+  return { coords, origins, controlIndex, spans: spanInfo };
 }
 
 /**
@@ -290,33 +257,28 @@ function dedupe(control) {
  *
  * **This exists so the tolerance is a measurement and not a hope.** The subdivision stops
  * when a midpoint is within tolerance, which bounds that midpoint and not the whole span;
- * checking the claim needs an independent, much denser sampling. The tests use it, and it
- * is exported so a future caller can put a real number in the record rather than repeating
- * the parameter it asked for.
+ * checking the claim needs an independent, much denser sampling. `opts` must be the ones
+ * the result was made with (the corners above all).
  */
 export function maxDeviationM(control, result, opts = {}) {
   const o = { ...SPLINE_DEFAULTS, ...opts };
-  const pts = dedupe(control);
-  if (pts.length < 3) return 0;
-  const f = frame(pts);
-  const P = pts.map(f.toXY);
-  const H = (opts.handles || []).map((h, i) => {
-    if (!Array.isArray(h) || !Number.isFinite(h[0]) || !Number.isFinite(h[1])) return null;
-    const q = f.toXY(h), a = P[i];
-    if (!a) return null;
-    const v = [q[0] - a[0], q[1] - a[1]];
-    return Math.hypot(v[0], v[1]) < (o.minHandleM ?? 0.5) ? null : v;
-  });
-  const spans = spansOf(P, H.some(Boolean) ? H : null, o.alpha);
+  const { kept, spans, f } = spansOf(control, o);
+  if (kept.length < 3) return 0;
   const poly = result.coords.map(f.toXY);
-  let worst = 0;
+  let worst = 0, from = 0;
   for (const sp of spans) {
+    /* Only this span's own stretch of the polyline: it runs from one control point to the
+       next, and searching the whole line for every sample grows with the square of the
+       trace. */
+    let end = from + 1;
+    while (end < poly.length - 1 && result.controlIndex[end] !== sp.to) end++;
     for (let k = 0; k <= 200; k++) {
-      const q = bezierAt(sp.P0, sp.C1, sp.C2, sp.P3, k / 200);
+      const q = sp.ev(k / 200);
       let near = Infinity;
-      for (let j = 0; j + 1 < poly.length; j++) near = Math.min(near, offChord(q, poly[j], poly[j + 1]));
+      for (let j = from; j < end; j++) near = Math.min(near, offChord(q, poly[j], poly[j + 1]));
       worst = Math.max(worst, near);
     }
+    from = end;
   }
   return worst;
 }

@@ -53,6 +53,8 @@ import traces as TR  # noqa: E402
 
 OUT = ROOT / "data" / "interim" / "precanal"
 JUDGED = ROOT / "tools" / "precanal" / "waterways.csv"
+JOINS = ROOT / "tools" / "precanal" / "joins.csv"
+EXPORTS = OUT / "traces"
 MODES = ("open", "full")
 
 # The basins the yardstick leaves out (INLAND.md), read rather than copied: this held
@@ -79,10 +81,13 @@ SELECT n.node_id, n.easting, n.northing, h.elevation_m
 FROM (SELECT node_id, easting, northing FROM node
       UNION SELECT node_id, easting, northing FROM repair_node) n
 LEFT JOIN node_elevation h USING (node_id)
+ORDER BY n.node_id
 """
 
 _ALONE = "removing it cuts off under 1 km of other water"
 
+# Named for what only a made channel has, though OS may draw it as river (D-124).
+MADE_NAMES = r"(?:Tunnels?|Feeder)$"
 NATURAL = r"(?:Brook|Beck|Burn|Water|Gill|Stream|brook)$|^(?:River|Afon|Nant) "
 
 # Which deciding evidence each verdict may rest on, and whether it may leave data/.
@@ -93,6 +98,7 @@ class Network:
     def __init__(self, frames: dict | None = None) -> None:
         """From the database, read-only and briefly; or, for tests, from frames: `edges`
         (the _EDGES columns, with `wkb` or `geometry`), `nodes`, `seeds`, `structure`."""
+        self.from_db = frames is None
         if frames is None:
             with db.session(read_only=True) as con:
                 self.e = con.execute(_EDGES).df()
@@ -151,7 +157,8 @@ class Network:
 def waterways(net: Network) -> pd.Series:
     """The canal set as named waterways; unnamed lengths by connected run."""
     e = net.e
-    in_set = (((e["form"] == "canal") | e["name"].str.contains("Canal"))
+    in_set = (((e["form"] == "canal") | e["name"].str.contains("Canal")
+               | e["name"].str.contains(MADE_NAMES, regex=True))
               & (e["origin"] != "connector")).to_numpy()
     unnamed = in_set & (e["name"] == "").to_numpy()
     run = pd.Series(net.pieces(unnamed)[net.u], index=e.index)
@@ -178,6 +185,8 @@ def name_rule(plain: str) -> tuple[str, str, str] | None:
         return "river", "name", "a natural name on canal form"
     if "Aqueduct" in plain or plain == "New River":
         return "cut", "name", "named as an aqueduct"
+    if "Canal" not in plain and re.search(MADE_NAMES, plain):
+        return "cut", "name", "named as a canal tunnel or feeder"
     if plain and "Canal" not in plain:
         return "undetermined-drainage", "name", "a drain or channel; not judged in this pass"
     return None
@@ -251,6 +260,13 @@ def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
             judged = {r["name"]: r for r in csv.DictReader(fh)}
     gaz = EV.gazetteer_dates().set_index("waterway")
 
+    # A canal-named link that OS draws as river, with no canal at either end, is a stream
+    # that took the canal's name (D-124).
+    cs = ev.index.to_numpy()
+    touching = np.bincount(np.concatenate([net.u[cs], net.v[cs]]), minlength=net.n)
+    alone = ((net.e["form"] != "canal").to_numpy() & (touching[net.u] == 1)
+             & (touching[net.v] == 1))
+
     rows = []
     for i in ev.index:
         w = key.iat[i]
@@ -264,6 +280,9 @@ def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
         elif on_edge[i]:
             made, by, why = ("cut", "structure",
                              "a recorded aqueduct or tunnel mouth on this stretch")
+        elif alone[i]:
+            made, by, why = ("river", "form",
+                             "drawn as a river, with no canal joining either end")
         elif sat:
             made, why = _RESTRICTED_SET[sat]
             by = "restricted_set"
@@ -398,6 +417,30 @@ def rejoin(net: Network, alive: np.ndarray, removed: np.ndarray, within: float,
         made += [(s, t, d) for d, s, t in sorted(best.values())]
 
 
+def standing_joins(net: Network) -> list[tuple]:
+    """Stand-in links written down in joins.csv (D-124), each a straight line between two
+    nodes, for a lost course not yet traced. A row whose ends find no node is an error."""
+    if not JOINS.exists():
+        return []
+    out = []
+    with JOINS.open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            ends = []
+            for k in ("from", "to"):
+                d = np.hypot(*(net.xy - (float(r[k + "_e"]), float(r[k + "_n"]))).T)
+                assert d.min() <= 5, f"joins.csv: no node within 5 m of its {k} end"
+                ends.append(int(np.argmin(d)))
+            out.append((*ends, float(np.hypot(*(net.xy[ends[0]] - net.xy[ends[1]])))))
+    return out
+
+
+def joined(net: Network, alive: np.ndarray, removed: np.ndarray, within: float,
+           rise: float) -> list[tuple]:
+    """The written stand-ins, then the rule's short joins built on them."""
+    fixed = standing_joins(net) if net.from_db else []
+    return fixed + rejoin(net, alive, removed, within, rise, joins=fixed)
+
+
 def without(net: Network, removed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(alive, removed) with these edges out. A connector the build made onto a removed
     channel goes with it."""
@@ -407,9 +450,15 @@ def without(net: Network, removed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return ~(removed | (connector & (on_cut[net.u] | on_cut[net.v]))), removed
 
 
-def cut_mask(net: Network, v: pd.DataFrame, classes=("cut",)) -> np.ndarray:
+def cut_mask(net: Network, v: pd.DataFrame, classes=("cut",),
+             edits: dict[str, str] | None = None) -> np.ndarray:
+    """The edges that come out: by verdict, then as people have edited them (D-124)."""
     m = np.zeros(len(net.e), bool)
     m[v.index[v["made"].isin(classes)]] = True
+    if edits:
+        said = net.e["link_id"].map(edits).to_numpy()
+        m[said == "remove"] = True
+        m[said == "restore"] = False
     return m
 
 
@@ -531,7 +580,7 @@ def if_cut(net: Network, key: pd.Series, v: pd.DataFrame, within: float,
 
     def unconnected(extra: np.ndarray) -> float:
         alive, removed = without(net, rules | extra)
-        joins = rejoin(net, alive, removed, within, rise)
+        joins = joined(net, alive, removed, within, rise)
         return net.km(other & alive & ~net.connected(alive, joins))
 
     base = unconnected(np.zeros(len(net.e), bool))
@@ -562,7 +611,8 @@ def waterway_table(net: Network, v: pd.DataFrame, st: pd.DataFrame) -> pd.DataFr
 
 
 def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge: np.ndarray,
-             read: TR.Read | None, tasks: list[dict], quiet: bool = False) -> dict:
+             read: TR.Read | None, tasks: list[dict], quiet: bool = False,
+             said: dict[str, str] | None = None) -> dict:
     """One mode, end to end. Writes data/interim/precanal/<mode>/ and returns figures."""
     say = (lambda *a: None) if quiet else print
     within = float(config.param("precanal.join_within_m"))
@@ -585,16 +635,16 @@ def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge:
     f["by_evidence"] = by
 
     for label, classes in (("cuts out", ("cut",)), ("undetermined out too", ("cut", "undetermined"))):
-        alive, removed = without(net, cut_mask(net, v, classes))
-        joins = rejoin(net, alive, removed, within, rise)
+        alive, removed = without(net, cut_mask(net, v, classes, said))
+        joins = joined(net, alive, removed, within, rise)
         f[label] = (net.km(removed), net.km(other & alive & ~net.connected(alive)),
                     net.km(other & alive & ~net.connected(alive, joins)), len(joins))
         say(f"{label}: {f[label][0]:,.0f} km removed; unconnected {f[label][1]:,.0f} km, "
             f"{f[label][2]:,.0f} km after {len(joins)} joins within {within:g} m "
             f"rising <= {rise:g} m")
 
-    alive, removed = without(net, cut_mask(net, v))
-    joins = rejoin(net, alive, removed, within, rise)
+    alive, removed = without(net, cut_mask(net, v, edits=said))
+    joins = joined(net, alive, removed, within, rise)
     traced, tr_rows = ([], pd.DataFrame())
     if read is not None:
         traced, tr_rows = traced_joins(net, key, alive, removed, joins, read, tasks, under_m)
@@ -633,11 +683,31 @@ def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge:
     return f
 
 
+def events_from(source: str | None, fetch: bool = False) -> tuple[list[dict], str]:
+    """Tracer events: from `source` if one is named, else the `traces` branch together with
+    the logs exported from the tracer and put under data/interim/precanal/traces/."""
+    if source:
+        return TR.load(source, fetch=fetch)
+    events, where = TR.load("origin/traces", fetch=fetch)
+    if EXPORTS.is_dir():
+        more, also = TR.load(EXPORTS)
+        events, where = events + more, f"{where}; {also}"
+    return events, where
+
+
+def read_events(net: Network, alive: np.ndarray, events: list[dict]) -> TR.Read:
+    live_node = np.zeros(net.n, bool)
+    live_node[net.u[alive]] = live_node[net.v[alive]] = True
+    i = np.flatnonzero(alive)
+    return TR.read(events, net.xy, live_node, float(config.param("precanal.trace_snap_m")),
+                   channels=(net.lines[i], net.u[i], net.v[i]))
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--open", action="store_true", help="open evidence only")
-    ap.add_argument("--traces", default="origin/traces",
-                    help="a git ref or a directory of tracer logs (default origin/traces)")
+    ap.add_argument("--traces", help="a git ref or a directory of tracer logs (default: "
+                    "origin/traces and data/interim/precanal/traces/)")
     ap.add_argument("--no-traces", action="store_true")
     ap.add_argument("--fetch", action="store_true", help="git fetch origin traces first")
     a = ap.parse_args(argv)
@@ -658,22 +728,21 @@ def main(argv: list[str] | None = None) -> None:
     # The canal tasks are the ones the tracer's list was made from: the fullest evidence,
     # rule joins only. Their ids resolve a skip to the places where the canal cut the water.
     v_tasks = decide(net, key, modes[-1], st, on_edge)
-    alive, removed = without(net, cut_mask(net, v_tasks))
+    events, where = ([], "") if a.no_traces else events_from(a.traces, a.fetch)
+    said = TR.edits(events)
+    alive, removed = without(net, cut_mask(net, v_tasks, edits=said))
     within = float(config.param("precanal.join_within_m"))
     rise = float(config.param("precanal.join_rise_m"))
-    tasks = severed(net, key, alive, removed, rejoin(net, alive, removed, within, rise))
+    tasks = severed(net, key, alive, removed, joined(net, alive, removed, within, rise))
 
     read = None
     if not a.no_traces:
-        events, where = TR.load(a.traces, fetch=a.fetch)
-        live_node = np.zeros(net.n, bool)
-        live_node[net.u[alive]] = live_node[net.v[alive]] = True
-        read = TR.read(events, net.xy, live_node, float(config.param("precanal.trace_snap_m")))
+        read = read_events(net, alive, events)
         print(f"traces: {len(events)} event(s) from {where}; {len(read.links)} trace(s) "
               f"snapped, {len(read.under)} passes-under, {len(read.suggest)} suggestion(s), "
-              f"{len(read.unused)} not used" + "".join("\n  " + n for n in read.notes))
+              f"{len(said)} channel(s) edited, {len(read.unused)} not used" + "".join("\n  " + n for n in read.notes))
 
-    res = {m: run_mode(net, key, m, st, on_edge, read, tasks) for m in modes}
+    res = {m: run_mode(net, key, m, st, on_edge, read, tasks, said=said) for m in modes}
 
     if "full" in res:
         import check as CK

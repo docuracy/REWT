@@ -69,22 +69,23 @@ const CLASSES = {
       t_note: '',
     }),
     /* What a person needs to see to answer, each switchable, drawn in this order (first
-       lowest). The keys are the task file's `layers`. */
+       lowest). The keys are the task file's `layers`. `snap` marks the water a traced
+       point may snap onto; the removed canal is not, since a trace must not end on it. */
     overlays: [
-      { id: 'water', label: 'Water that still connects', type: 'line',
+      { id: 'water', snap: true, label: 'Water that still connects', type: 'line',
         paint: { 'line-color': '#1971c2', 'line-width': 2.2, 'line-opacity': 0.85 },
         swatch: 'border-top:3px solid #1971c2' },
       { id: 'canal', label: 'The canal, taken out', type: 'line',
         paint: { 'line-color': '#343a40', 'line-width': 3, 'line-dasharray': [1.2, 1.2],
                  'line-opacity': 0.8 },
         swatch: 'border-top:3px dotted #343a40' },
-      { id: 'joins', label: 'Short joins already made', type: 'line',
+      { id: 'joins', snap: true, label: 'Short joins already made', type: 'line',
         paint: { 'line-color': '#2b8a3e', 'line-width': 4, 'line-opacity': 0.9 },
         swatch: 'border-top:4px solid #2b8a3e' },
-      { id: 'severed', label: 'Cut-off water: trace on from here', type: 'line',
+      { id: 'severed', snap: true, label: 'Cut-off water: trace on from here', type: 'line',
         paint: { 'line-color': '#9c36b5', 'line-width': 3.5, 'line-opacity': 0.85 },
         swatch: 'border-top:4px solid #9c36b5' },
-      { id: 'cuts', label: 'Where the canal cut it', type: 'circle',
+      { id: 'cuts', snap: true, label: 'Where the canal cut it', type: 'circle',
         paint: { 'circle-radius': 8, 'circle-color': 'rgba(0,0,0,0)',
                  'circle-stroke-color': '#000', 'circle-stroke-width': 2.5 },
         swatch: 'width:10px;height:10px;border:2.5px solid #000;border-radius:50%;vertical-align:-1px' },

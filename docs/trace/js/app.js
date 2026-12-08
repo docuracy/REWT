@@ -11,15 +11,17 @@
 import { BUILD, REPO, HOLD_BY_DEFAULT, MODE_KEY } from './config.js';
 import * as gh from './gh.js';
 import { ACTS, makeEvent, store, createSync, serialise, union } from './log.js';
-import { createTracer } from './tracer.js';
+import { createTracer, typingIn, SNAP_PX_DEFAULT } from './tracer.js';
 import { traceAnnotation, boundFromSurveyYear, boundInWords, representativePoint } from './anno.js';
 import { parseSlice, loadQueue, describeTask } from './queue.js';
+import { initChannels } from './channels.js';
 import { loadCounties, registerProtocol, compositeTileCached, countiesFor } from './composite.js';
 
 const $ = (id) => document.getElementById(id);
 
 let SESSION = null;   // { token, login, sync }
 let MAP = null;
+let CHANNELS = null;   // every channel, shown and editable (channels.js)
 let TRACER = null;
 let BACKDROPS = [];
 let CURRENT = null;   // the backdrop being traced on
@@ -28,6 +30,10 @@ let COUNTIES = null;  // Historic Counties polygons, for masking the first editi
 let AT = 0;           // index into QUEUE.tasks
 let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `basemap`)
 let OUTLINE_ATTRIBUTION = null;   // the task file's own, for the water it outlines
+let SAVED = [];       // recorded traces' geometries, from the store
+let SNAP_CACHE = null;   // what a traced point may snap to; null until next asked
+
+const SNAP_KEY = 'rewt_tracer_snap_px';
 
 /* ── status: a count and a time, never a spinner ──────────────────────────── */
 
@@ -106,6 +112,8 @@ function paintSaved(rows) {
   $('heretraces').hidden = !here;
   $('heretraces').textContent = n === 0 ? 'Nothing recorded here yet.'
     : `${n} trace${n === 1 ? '' : 's'} recorded here, drawn in amber on the map.`;
+  SAVED = traces.map((e) => e.payload.annotation.target.selector.value);
+  SNAP_CACHE = null;
   const src = MAP?.getSource?.('saved-src');
   if (!src) return;
   src.setData({ type: 'FeatureCollection', features: traces.map((e) => ({
@@ -227,6 +235,7 @@ async function startQueue() {
     /* No queue is a working state, not a broken one: a contributor can trace a place they
        already know. Say which it is rather than leaving the panel blank. */
     QUEUE = null;
+    SNAP_CACHE = null;
     if (MAP) { setWaterSource(null); setTaskOverlays([]); store.all().then(paintSaved).catch(() => {}); }
     for (const id of ['tasknav', 'taskcaptions', 'taskcaveat', 'taskblurb', 'quickskips', 'skipbar']) {
       $(id).hidden = true;
@@ -289,6 +298,7 @@ function showTask() {
  */
 function frame(t) {
   if (!MAP) return;
+  SNAP_CACHE = null;
   for (const o of QUEUE?.spec?.overlays ?? []) {
     const g = t.layers?.[o.id];
     MAP.getSource(`task-${o.id}`)?.setData(g ? { type: 'Feature', properties: {}, geometry: g }
@@ -355,6 +365,23 @@ async function coverPlace(t) {
     await paint(`${was} has no sheet here, and none of the others tried does either. `
       + 'Choose another from the Sheet list, or skip and say so.', true);
   }
+}
+
+/** Taking a channel out, or putting one back, is an event like any other (D-124). */
+async function recordEdit({ linkId, to, name, lon, lat }) {
+  if (!SESSION) { await paint('sign in first', true); return; }
+  const what = { remove: 'taken out', restore: 'put back', unset: 'edit withdrawn' }[to];
+  const seq = (await store.all()).length;
+  await store.put(makeEvent({
+    act: 'edit', taskId: QUEUE?.tasks[AT]?.id ?? null,
+    reason: `${what} by hand: ${name || 'unnamed channel'}`,
+    evidence: `the channels shown over ${CURRENT?.name ?? 'no sheet'}`,
+    lon, lat,
+    payload: { link_ids: [linkId], to },
+  }, SESSION.login, seq));
+  SESSION.sync.touch();
+  await paint(`${name || 'channel'}: ${what}`);
+  await paintLedger();
 }
 
 /** A skip is an event with a reason and a place, exactly like a trace. */
@@ -569,14 +596,50 @@ function setTaskOverlays(overlays) {
     const label = document.createElement('label');
     label.className = 'check';
     const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
-    box.onchange = () => MAP.setLayoutProperty(`task-${o.id}`, 'visibility',
-                                               box.checked ? 'visible' : 'none');
+    box.onchange = () => {
+      MAP.setLayoutProperty(`task-${o.id}`, 'visibility', box.checked ? 'visible' : 'none');
+      SNAP_CACHE = null;
+    };
     const sw = document.createElement('i');
     sw.className = 'swatch';
     sw.style.cssText = o.swatch;
     label.append(box, sw, ' ' + o.label);
     return label;
   }));
+}
+
+/**
+ * What a traced point may snap to: the current place's water layers that are marked `snap`
+ * and switched on, and every recorded trace, so a side stream can join the river already
+ * traced. Line ends and the cut points are nodes; the lines themselves are edges. Today's
+ * water outline (a reservoir's shore) is not a course and is not offered.
+ */
+function snapTargets() {
+  if (SNAP_CACHE) return SNAP_CACHE;
+  const nodes = [];
+  const lines = [];
+  const add = (g) => {
+    if (!g) return;
+    if (g.type === 'Point') nodes.push(g.coordinates);
+    else if (g.type === 'MultiPoint') nodes.push(...g.coordinates);
+    else for (const coords of (g.type === 'LineString' ? [g.coordinates] : g.coordinates)) {
+      if (coords.length < 2) continue;
+      nodes.push(coords[0], coords[coords.length - 1]);
+      const xs = coords.map((c) => c[0]);
+      const ys = coords.map((c) => c[1]);
+      lines.push({ coords, bbox: [Math.min(...xs), Math.min(...ys),
+                                  Math.max(...xs), Math.max(...ys)] });
+    }
+  };
+  const t = QUEUE?.tasks?.[AT];
+  for (const o of QUEUE?.spec?.overlays ?? []) {
+    if (o.snap && MAP.getLayoutProperty(`task-${o.id}`, 'visibility') !== 'none') {
+      add(t?.layers?.[o.id]);
+    }
+  }
+  SAVED.forEach(add);
+  SNAP_CACHE = { nodes, lines };
+  return SNAP_CACHE;
 }
 
 /* The water and the recorded traces, between the sheet and the trace being drawn. Added
@@ -681,7 +744,20 @@ async function startMap() {
     tileSource: () => (CURRENT?.composited
       ? (z, x, y) => compositeTileCached(z, x, y, { counties: COUNTIES })
       : null),
+    snapTargets,
+    snapPx: Number($('snappx').value),
+    splining: $('splining').checked,
+    snapping: $('snapping').checked,
+    centring: $('centring').checked,
     onChange: paintTrace,
+  });
+
+  CHANNELS = initChannels({
+    map: MAP,
+    events: () => store.all(),
+    record: recordEdit,
+    canEdit: () => !TRACER.active,
+    say: (text) => paint(text, true),
   });
 
   await startQueue();
@@ -703,7 +779,10 @@ async function startMap() {
 }
 
 function paintTrace(s) {
+  if (s.active) CHANNELS?.stop();               // a click is a point on the line, not an edit
   const n = s.vertices ?? 0;
+  $('starttrace').textContent = s.active ? 'Tracing — click along the channel' : 'Start tracing';
+  $('splining').checked = s.splining;          // `L` switches it from the keyboard
   $('finish').disabled = n < 2;
   $('undo').disabled = n < 1;
   $('abandon').disabled = n < 1;
@@ -771,30 +850,23 @@ function paintSnap(s) {
 /**
  * What the curve is, said in the words that make its standing clear.
  *
- * **This is the note that has to be most careful, because this assist reads nothing.**
- * Centring and ink-following can at least point at pixels; a curve is a claim that the
- * channel bends smoothly, which is a better guess than the straight line it replaces and
- * is still a guess. The note therefore leads with what was actually done — how many points
- * a person placed against how many are drawn — rather than with the reassuring part.
+ * **This note has to be careful, because the curve reads nothing.** It is a claim that the
+ * channel bends smoothly, a better guess than the straight line it replaces and still a
+ * guess. So it leads with how many points a person placed against how many are drawn.
  */
 function paintSpline(s) {
   const el = $('splinenote');
-  if (!s.splining) { el.textContent = ''; return; }
-  if (s.vertices < 3) {
-    el.textContent = 'Curving between your clicks. Click to place a point, or press and '
-      + 'DRAG to say which way the channel leaves it — a rough drag is enough. '
-      + 'Hold Space to move the map.';
+  const added = (s.drawn ?? 0) - (s.vertices ?? 0);
+  if (!s.splining) {
+    el.textContent = s.vertices >= 3 ? 'Straight segments between your points (L for the curve).' : '';
     return;
   }
-  const added = s.drawn - s.vertices;
-  const stated = s.handlesStated
-    ? `${s.handlesStated} of your ${s.vertices} points say which way the channel goes. `
-    : 'None of your points say which way the channel goes, so the curve is guessing '
-      + 'between them — drag from a point to tell it. ';
-  el.textContent = added === 0
-    ? stated + `${s.drawn} points drawn; this reach is straight enough that the curve adds nothing.`
-    : stated + `${added} of the ${s.drawn} points drawn are curve. `
-      + `It stays within ${s.splineDeviationM.toFixed(2)} m of what your points describe.`;
+  if (s.vertices < 3) { el.textContent = ''; return; }
+  const corners = s.corners ? `${s.corners} sharp corner${s.corners === 1 ? '' : 's'}. ` : '';
+  el.textContent = corners + (added === 0
+    ? `${s.drawn} points drawn; straight enough that the curve adds nothing.`
+    : `${added} of the ${s.drawn} points drawn are curve. `
+      + `It stays within ${s.splineDeviationM.toFixed(2)} m of what your points describe.`);
 }
 
 /* ── wiring ───────────────────────────────────────────────────────────────── */
@@ -904,17 +976,24 @@ function boot() {
     if (SESSION.sync.dirty) SESSION.sync.push(true);
   });
 
-  $('starttrace').onclick = () => {
-    TRACER.cancel(); TRACER.start();
-    $('starttrace').textContent = 'Tracing — click along the channel';
-  };
+  $('starttrace').onclick = () => { TRACER.cancel(); TRACER.start(); };
   $('undo').onclick = () => TRACER.undo();
-  $('abandon').onclick = () => { TRACER.cancel(); TRACER.stop();
-    $('starttrace').textContent = 'Start tracing'; };
-  $('finish').onclick = () => { TRACER.stop(); $('starttrace').textContent = 'Start tracing'; };
+  $('abandon').onclick = () => { TRACER.cancel(); TRACER.stop(); };
+  $('finish').onclick = () => TRACER.stop();
   $('centring').onchange = (e) => TRACER.setCentring(e.target.checked);
   $('snapping').onchange = (e) => TRACER.setSnapping(e.target.checked);
   $('splining').onchange = (e) => TRACER.setSplining(e.target.checked);
+  try {
+    const px = localStorage.getItem(SNAP_KEY);
+    if (px !== null) $('snappx').value = px;
+  } catch { /* */ }
+  $('snappx').onchange = () => {
+    const typed = $('snappx').value.trim();
+    const px = Math.max(0, Math.min(60, typed === '' ? SNAP_PX_DEFAULT : Number(typed)));
+    $('snappx').value = String(px);
+    TRACER?.setSnapPx(px);
+    try { localStorage.setItem(SNAP_KEY, String(px)); } catch { /* */ }
+  };
   $('record').onclick = recordTrace;
   $('prevtask').onclick = () => { if (AT > 0) { AT -= 1; showTask(); } };
   $('nexttask').onclick = () => { if (QUEUE && AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); } };
@@ -922,15 +1001,17 @@ function boot() {
   $('skipreason').onkeydown = (e) => { if (e.key === 'Enter') skipTask(); };
   $('fitplace').onclick = () => { if (QUEUE) frame(QUEUE.tasks[AT]); };
   $('opacity').oninput = () => setOpacity(Number($('opacity').value));
-  /* `O`, and only where it cannot be a letter somebody is typing. */
+  /* `O` and `T` (beat's key for starting a trace), only where they cannot be a letter
+     somebody is typing. The keys that act while tracing are the tracer's own. */
   addEventListener('keydown', (e) => {
-    if (!MAP || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (e.key !== 'o' && e.key !== 'O') return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName)
-      || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
-    e.preventDefault();
-    flick();
+    if (!MAP || e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingIn(e.target)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'o') { e.preventDefault(); flick(); }
+    /* Not over a line already drawn: `T` must never throw one away. */
+    if (key === 't' && TRACER && !TRACER.active && $('record').disabled && $('undo').disabled) {
+      e.preventDefault();
+      TRACER.start();
+    }
   });
   addEventListener('hashchange', () => startQueue());
 
@@ -958,6 +1039,7 @@ async function recordTrace() {
          error rather than a quietly thinner record. */
       controlPoints: r.controlPoints,
       controlOrigin: r.controlOrigin,
+      controlRecord: r.controlRecord,
       splineToleranceM: r.splineToleranceM,
       splineDeviationM: r.splineDeviationM,
       id: `urn:uuid:${crypto.randomUUID()}`,
@@ -988,6 +1070,7 @@ async function recordTrace() {
       payload: { annotation },
     }, SESSION.login, seq);
     await store.put(ev);
+    CHANNELS?.refresh();                        // show what the trace connects
     TRACER.cancel();
     SESSION.sync.touch();
     /* Move on, because the unit of work is a place and the contributor has finished this

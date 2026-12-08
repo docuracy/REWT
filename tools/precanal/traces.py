@@ -8,8 +8,12 @@ give it fixtures. It never writes to it.
 What it does with the folded log:
 
 - A `trace` on a canal (`cn-`) or reservoir (`rv-`) task whose two ends each lie within
-  `precanal.trace_snap_m` of a network node becomes a link of origin `traced` between
-  those nodes. An end that finds no node is named, and the trace is not used.
+  `precanal.trace_snap_m` of water left in the network becomes a link of origin `traced`.
+  An end may meet a channel anywhere along it, not only at a junction: it is joined to the
+  nearer end of that channel, which is the same connected water. An end that finds no
+  water is named, and the trace is not used.
+- An `edit` (D-124) is a person saying a channel should be taken out or put back, by link
+  id. The latest word on a link wins; `unset` returns it to the rule.
 - A canal task skipped as "the stream passes under the canal" joins each point where the
   canal cut that water to the nearest point where the same removed canal met water that
   still connects, within `precanal.under_within_m`.
@@ -118,6 +122,7 @@ def course(e: dict) -> list | None:
 class Read:
     """What the log asks of the network."""
     links: list[dict] = field(default_factory=list)        # trace -> link, snapped
+    edits: dict[str, str] = field(default_factory=dict)    # link id -> remove | restore
     under: list[dict] = field(default_factory=list)        # passes-under skips
     suggest: list[dict] = field(default_factory=list)      # "canal was the channel" skips
     unused: list[dict] = field(default_factory=list)       # named, with why
@@ -127,26 +132,55 @@ class Read:
 _TO_BNG = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
 
 
-def read(events: list[dict], node_xy: np.ndarray, live_node: np.ndarray, snap_m: float) -> Read:
+def edits(events: list[dict]) -> dict[str, str]:
+    """What people have said to take out (`remove`) or put back (`restore`), by link id."""
+    out: dict[str, str] = {}
+    for e in fold(events)[0]:
+        if e.get("act") != "edit":
+            continue
+        p = e.get("payload") or {}
+        for lid in p.get("link_ids", []):
+            if p.get("to") in ("remove", "restore"):
+                out[str(lid)] = p["to"]
+            else:
+                out.pop(str(lid), None)
+    return out
+
+
+def read(events: list[dict], node_xy: np.ndarray, live_node: np.ndarray, snap_m: float,
+         channels: tuple | None = None) -> Read:
     """Sort the folded events into what the run applies, suggests and leaves.
 
     `live_node` marks the nodes a traced end may snap to: those of water left in the
-    network, never of a removed channel."""
+    network, never of a removed channel. `channels` is (lines, from nodes, to nodes) of that
+    water, so that an end meeting a channel between its junctions is found too."""
+    said = edits(events)
     events, notes = fold(events)
-    out = Read(notes=notes)
+    out = Read(notes=notes, edits=said)
     idx = np.flatnonzero(live_node)
     tree = shapely.STRtree(shapely.points(node_xy[idx]))
 
+    along = shapely.STRtree(channels[0]) if channels else None
+
     def snap(x: float, y: float) -> tuple[int, float]:
-        j = tree.query_nearest(shapely.Point(x, y), max_distance=snap_m, return_distance=True)
-        if not len(j[0]):
-            return -1, float("nan")
-        return int(idx[j[0][0]]), float(j[1][0])
+        p = shapely.Point(x, y)
+        j = tree.query_nearest(p, max_distance=snap_m, return_distance=True)
+        if len(j[0]):
+            return int(idx[j[0][0]]), float(j[1][0])
+        if along is not None:
+            k = along.query_nearest(p, max_distance=snap_m, return_distance=True)
+            if len(k[0]):
+                i = int(k[0][0])
+                ends = int(channels[1][i]), int(channels[2][i])
+                return min(ends, key=lambda n: np.hypot(*(node_xy[n] - (x, y)))), float(k[1][0])
+        return -1, float("nan")
 
     for e in events:
         tid = str(e.get("task_id") or "")
         base = {"uuid": e.get("uuid"), "task_id": tid, "author": e.get("author"),
                 "dated": e.get("dated"), "reason": e.get("reason")}
+        if e.get("act") == "edit":
+            continue                                    # gathered above, whatever the task
         if not tid.startswith(TASK_PREFIXES):
             out.unused.append({**base, "why": "not a canal or reservoir task"})
             continue
@@ -162,7 +196,7 @@ def read(events: list[dict], node_xy: np.ndarray, live_node: np.ndarray, snap_m:
             b, db = snap(xs[-1], ys[-1])
             if a < 0 or b < 0:
                 end = "both ends" if a < 0 and b < 0 else ("its start" if a < 0 else "its end")
-                out.unused.append({**base, "why": f"{end} not within {snap_m:g} m of a network node",
+                out.unused.append({**base, "why": f"{end} not within {snap_m:g} m of water in the network",
                                    "easting": round(xs[0]), "northing": round(ys[0])})
                 continue
             if a == b:

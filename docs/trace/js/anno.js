@@ -261,23 +261,19 @@ export function traceAnnotation(o) {
       vertices_interpolated: interpolated,
       vertices_shaped: shaped,
       vertices_clicked: o.coordinates.length - snapped - derived,
-      /* The clicks, kept beside the curve rather than instead of it. Present only when
-         something was interpolated, so an ordinary trace is not padded with a duplicate
-         of its own geometry. */
-      ...(derived ? {
+      /* The clicks, kept beside the line rather than instead of it, with what was asked of
+         each (`controlRecord`: which are corners, which were forced sharp or smooth,
+         which were not to snap and what the others snapped to). Index lists refer to
+         `control_points`. A reader can tell a corner a person asked for from one the
+         45-degree rule made, which the geometry cannot say afterwards. */
+      ...(Array.isArray(o.controlPoints) ? {
         control_points: o.controlPoints,
         control_origin: o.controlOrigin ?? null,
+        ...(o.controlRecord || (derived ? { spline: 'centripetal-catmull-rom' } : {})),
+      } : {}),
+      ...(derived ? {
         spline_tolerance_m: o.splineToleranceM ?? null,
         spline_deviation_m: Math.round(o.splineDeviationM * 100) / 100,
-        /* WHICH TANGENT MADE THIS CURVE, per anchor. `handles` is parallel to
-           `control_points` and null wherever nobody dragged, so a reader can tell a
-           direction a person STATED from one the algorithm guessed — which is the whole
-           difference between a `shaped` vertex and an `interpolated` one, and is not
-           recoverable from the geometry afterwards. */
-        handles: o.handles ?? null,
-        handles_stated: (o.handles || []).filter(Boolean).length,
-        spline: shaped ? 'cubic-bezier, handles where stated, centripetal-catmull-rom elsewhere'
-                       : 'centripetal-catmull-rom',
       } : {}),
       /* Parallel to the coordinate array, so a reader can tell position by position
          whether a person put the vertex there or an algorithm did. */

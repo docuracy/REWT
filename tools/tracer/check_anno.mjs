@@ -127,26 +127,32 @@ throws(() => traceAnnotation({ ...splined, splineDeviationM: undefined }),
 ok(JSON.parse(a.body.find((b) => b.purpose === 'describing').value).control_points === undefined,
   'an unsplined trace carries no control_points');
 
-// 13. a shaped course: the handles are recorded, and shaped is counted apart from interpolated
-const shapedTrace = {
+// 13. what was asked of each click travels with the course
+const marked = {
   ...splined,
-  vertexOrigin: ['clicked', 'shaped', 'clicked', 'interpolated', 'clicked'],
-  handles: [[-0.0975, 51.53095], null, null],
+  vertexOrigin: ['clicked', 'shaped', 'clicked', 'shaped', 'clicked'],
+  controlRecord: { spline: 'centripetal-catmull-rom', corners: [], corner_deg: 45,
+                   sharp_points: [], smooth_points: [1], nosnap_points: [0],
+                   snapped_to: [null, null, 'node'], ink_segments: [] },
 };
-const sh = traceAnnotation(shapedTrace);
+const sh = traceAnnotation(marked);
 const shBody = JSON.parse(sh.body.find((b) => b.purpose === 'describing').value);
-ok(shBody.vertices_shaped === 1 && shBody.vertices_interpolated === 1,
-  'shaped and interpolated are counted apart — they are different evidence');
+ok(shBody.vertices_shaped === 2 && shBody.vertices_interpolated === 0,
+  'shaped and interpolated are counted apart');
 ok(shBody.vertices_clicked === 3,
   'clicked is the remainder after snapped, shaped AND interpolated');
-ok(shBody.handles_stated === 1, 'the number of stated tangents is recorded');
-ok(JSON.stringify(shBody.handles) === JSON.stringify(shapedTrace.handles),
-  'the handles travel as dragged, parallel to the control points');
-ok(/bezier/i.test(shBody.spline) && /catmull/i.test(shBody.spline),
-  'the record names both curve families, because a mixed course used both');
-ok(!/bezier/i.test(JSON.parse(sp.body.find((b) => b.purpose === 'describing').value).spline),
-  'a course with no handle does not claim a Bezier it never used');
-throws(() => traceAnnotation({ ...shapedTrace, controlPoints: undefined }),
+ok(JSON.stringify(shBody.smooth_points) === '[1]' && JSON.stringify(shBody.nosnap_points) === '[0]'
+  && shBody.snapped_to[2] === 'node' && shBody.corner_deg === 45,
+  'the per-point flags are carried under their own names');
+ok(sh.target.selector.value.type === 'LineString'
+  && sh.target.selector.value.coordinates.length === 5, 'the geometry is the same LineString as ever');
+const flat = traceAnnotation({ ...good, controlPoints: good.coordinates,
+  controlRecord: { spline: 'straight', sharp_points: [] } });
+const flatBody = JSON.parse(flat.body.find((b) => b.purpose === 'describing').value);
+ok(flatBody.spline === 'straight' && flatBody.control_points.length === 3
+  && flatBody.spline_deviation_m === undefined,
+  'a straight course records its clicks and claims no curve');
+throws(() => traceAnnotation({ ...marked, controlPoints: undefined }),
   'a shaped course without its control points must be refused too');
 
 console.log(`${pass} passed, ${fails.length} failed`);

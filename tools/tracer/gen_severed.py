@@ -51,7 +51,8 @@ OUT = ROOT / "docs" / "trace" / "tasks" / "restricted" / "severed.json"
 # off by a towpath is not worth a person's ten minutes, and the list is largest first.
 MIN_KM = 1.0
 AROUND_M = 1000      # how far round the severed piece the canal, water and joins are shown
-FOCUS_M = 600        # the view a task opens on, round its narrowest gap
+FOCUS_M = 600        # the view a task opens on, round its downstream gap
+REACH_M = 2000       # a gap wider than this is not offered where a narrower one exists
 SIMPLIFY_M = {"severed": 5, "canal": 10, "water": 10, "joins": 0}
 DP = 5               # decimal places of a degree: about a metre
 
@@ -60,11 +61,12 @@ def main() -> None:
     net = P.Network()                      # the only database access: read-only, brief
     key = P.waterways(net)
     v = P.decide(net, key, "full", P.stats(net, key), P.edge_structures(net, key))
-    alive, removed = P.without(net, P.cut_mask(net, v))
+    said = P.TR.edits(P.events_from(None)[0])       # what a person has removed or restored
+    alive, removed = P.without(net, P.cut_mask(net, v, edits=said))
     cut = set(v.loc[v["made"] == "cut", "waterway"])
     within = float(config.param("precanal.join_within_m"))
     rise = float(config.param("precanal.join_rise_m"))
-    joins = P.rejoin(net, alive, removed, within, rise)
+    joins = P.joined(net, alive, removed, within, rise)
     found = P.severed(net, key, alive, removed, joins)
     connected = net.connected(alive, joins)
     sizes_km = np.array([t["km"] for t in found])
@@ -138,14 +140,19 @@ def main() -> None:
             layers["cuts"] = {"type": "MultiPoint", "coordinates": [
                 [round(float(x), DP), round(float(y), DP)] for x, y in zip(xs, ys)]}
 
-        # Open the task where it is likeliest to be answered: the cut point closest to
-        # water that still connects. A large piece's own extent is a whole river system.
+        # Open the task at its downstream end: the lowest of its nodes that has connected
+        # water within reach. A large piece is a whole river system, and its narrowest gap
+        # can be a catchwater at the top of it, far from where it was really cut.
         gap = None
-        if len(at) and len(water_idx):
-            points = shapely.points(net.xy[at])
+        nodes = np.unique(np.concatenate([net.u[in_piece], net.v[in_piece]]))
+        if len(water_idx):
+            points = shapely.points(net.xy[nodes])
             (pi, wi), dist = water_tree.query_nearest(points, return_distance=True,
                                                       all_matches=False)
-            k = int(np.argmin(dist))
+            near = np.flatnonzero(dist <= REACH_M)
+            near = near if len(near) else np.arange(len(dist))
+            height = np.nan_to_num(net.z[nodes[pi[near]]], nan=np.inf)
+            k = near[np.lexsort((dist[near], height))[0]]
             here = points[pi[k]]
             there = shapely.get_point(
                 shapely.shortest_line(here, net.lines[water_idx[wi[k]]]), -1)
