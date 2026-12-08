@@ -41,9 +41,15 @@ NODE_BASIN = artefact("node_basin")
 LINK_SCOPE = artefact("link_scope")
 
 
-def _outlets(node_basin: pd.DataFrame, g: graph.Graph) -> pd.DataFrame:
+def _outlets(
+    node_basin: pd.DataFrame,
+    g: graph.Graph,
+    coast_m: pd.Series | None = None,
+    max_coast_m: float = 0.0,
+) -> pd.DataFrame:
     """One outlet node per basin: the tidal terminus with the most water above it, or,
-    where the basin holds none, the node at which its water leaves it.
+    where the basin holds none, the node at which its water leaves it, or, where it has
+    neither, the end of its network at Mean High Water.
 
     A basin has one outlet, which is what makes "what share of this basin can reach
     its own sea?" a complete question with a number for an answer (§6). Where a basin
@@ -55,6 +61,19 @@ def _outlets(node_basin: pd.DataFrame, g: graph.Graph) -> pd.DataFrame:
     of them (`basins.place_off_the_ground`). The Nith, the Annan and the Border Esk
     then hold no terminus of their own; each leaves its basin at one node of the
     network, where it meets the Solway's water, and that node is its outlet.
+
+    **The third kind is D-122's.** D-120 left 361 in-scope basins with no outlet and
+    said their rivers stop short of the sea. Measured, they do not: the network's last
+    node in 339 of them lies within 100 m of Mean High Water, half of them within 0.12 m
+    of it, and 381 of the 383 such sinks are the survey's own `outlet` nodes. The River
+    Brit ends at West Bay, on the line. What they lack is a tidal reach, so no node is
+    `terminus = 'tidal'`. A sink that close to the line is where the sea stage already
+    says such a channel discharges (`sea.max_coast_m`, the same 100 m), so it is the
+    basin's outlet by the rule the project already uses, and nothing is invented.
+    `coast_m` holds each candidate sink's distance to Mean High Water. Only basins
+    with neither of the first two kinds are anchored this way, so no basin that had an
+    outlet before has a different one now. Those that remain unanchored are the ones
+    whose network really does end inland, and they stay a finding.
     """
     # The REPAIRED graph, not the survey's: a basin's outlet is a property of the
     # network as it now stands, and a reversal or a connector can move it.
@@ -86,14 +105,34 @@ def _outlets(node_basin: pd.DataFrame, g: graph.Graph) -> pd.DataFrame:
             "upstream_m": g.upstream_length(exit_nodes),
         }
     )
+    # The end of the network at the coast, for basins with neither of the above.
+    coastal = pd.DataFrame(columns=["node_id", "raster_id", "upstream_m"])
+    if coast_m is not None and len(coast_m):
+        anchored = set(candidates["raster_id"]) | set(exits["raster_id"])
+        at_coast = coast_m[coast_m <= max_coast_m]
+        near = node_basin[
+            node_basin["node_id"].isin(at_coast.index)
+            & (node_basin["raster_id"] > basin_logic.NO_BASIN)
+            & ~node_basin["raster_id"].isin(anchored)
+        ]
+        sink_set = set(sink_frame["node_id"])
+        near = near[near["node_id"].isin(sink_set)]
+        if len(near):
+            coastal = near[["node_id", "raster_id"]].merge(
+                sink_frame, on="node_id", how="left"
+            )
     log.detail(
         f"    {candidates['raster_id'].nunique():,} basins anchored on a tidal terminus, "
-        f"{exits['raster_id'].nunique():,} more on the node where their water leaves them"
+        f"{exits['raster_id'].nunique():,} more on the node where their water leaves "
+        f"them, {coastal['raster_id'].nunique():,} on the end of their network at Mean "
+        f"High Water (within {max_coast_m:g} m)"
     )
 
-    both = pd.concat(
-        [candidates[["raster_id", "node_id", "upstream_m"]], exits], ignore_index=True
-    )
+    parts = [
+        part[["raster_id", "node_id", "upstream_m"]]
+        for part in (candidates, exits, coastal) if len(part)
+    ]
+    both = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
     if both.empty:
         return pd.DataFrame(columns=["raster_id", "outlet_node", "outlet_upstream_km"])
     best = (
@@ -114,7 +153,9 @@ def _outlets(node_basin: pd.DataFrame, g: graph.Graph) -> pd.DataFrame:
     reads=["terrain50_basins", "raw_os_boundary_line", "link", "node", "edge",
            "repair_node", "repair_link"],
     writes=["basin", "node_basin", "link_scope"],
-    params=["basins", "scope", "crs", "terrain"],
+    # `sea.max_coast_m` alone, not the sea stage's other parameters: it is the one rule
+    # the two stages share, where a channel ending at the coast discharges (D-122).
+    params=["basins", "scope", "crs", "terrain", "sea.max_coast_m"],
     sources=["os_terrain_50", "os_boundary_line"],
 )
 def run() -> dict:
@@ -157,8 +198,12 @@ def run() -> dict:
     # ----------------------------------------------------------- the scope rule
     measured = basin_logic.decide_scope(measured)
     _check_northern_edge(band, measured)
-    outlets = _outlets(node_basin, g)
+    outlets = _outlets(
+        node_basin, g, _sinks_from_the_coast(g, node_basin),
+        float(p("sea.max_coast_m")),
+    )
     measured = measured.merge(outlets, on="raster_id", how="left")
+    labels = _labels(node_basin, g, float(p("basins.label_mouth_share")))
 
     in_scope = measured[measured["in_scope"]]
     log.table(
@@ -193,7 +238,7 @@ def run() -> dict:
     crossing = basin_logic.cross_border(measured).head(25)
     named = []
     for row in crossing.itertuples():
-        label = _label_for(row.raster_id, node_basin)
+        label = labels.get(int(row.raster_id))
         named.append(
             (
                 label or f"basin {int(row.raster_id)}",
@@ -225,9 +270,6 @@ def run() -> dict:
     polys = basin_logic.polygonise(ground, transform, keep)
     measured = measured.merge(polys, on="raster_id", how="left")
 
-    labels = {
-        int(r): _label_for(int(r), node_basin) for r in measured["raster_id"].tolist()
-    }
     measured["label"] = measured["raster_id"].map(labels)
     measured["basin_id"] = [
         basin_logic.basin_identity(int(r), o if isinstance(o, str) else None)
@@ -418,24 +460,128 @@ def run() -> dict:
     }
 
 
-def _label_for(raster_id: int, node_basin: pd.DataFrame) -> str | None:
-    """A name for reading, taken from the largest named river draining the basin.
+def _sinks_from_the_coast(g: graph.Graph, node_basin: pd.DataFrame) -> pd.Series:
+    """Distance to Mean High Water of every sink that is not a tidal terminus, by node id.
+
+    Only the candidates for `_outlets`' third kind, so a few thousand points, measured
+    against Boundary-Line's `high_water` exactly as the sea stage measures a blocked
+    mouth (D-122).
+    """
+    from .sea import _distance_to_mean_high_water
+
+    sinks = pd.DataFrame({"node_id": [str(g.nodes[i]) for i in g.sinks()]})
+    sinks = sinks.merge(
+        node_basin[["node_id", "easting", "northing", "terminus"]], on="node_id"
+    )
+    sinks = sinks[sinks["terminus"] != "tidal"]
+    if sinks.empty:
+        return pd.Series(dtype=float)
+    metres = _distance_to_mean_high_water(
+        sinks["easting"].to_numpy(), sinks["northing"].to_numpy()
+    )
+    return pd.Series(metres, index=sinks["node_id"].to_numpy())
+
+
+def _labels(
+    node_basin: pd.DataFrame,
+    g: graph.Graph,
+    mouth_share: float,
+    names: pd.Series | None = None,
+) -> dict[int, str | None]:
+    """A name for reading for every basin: its main river, as near its mouth as
+    the survey names it (D-122).
 
     Purely for legibility in a report. Nothing is decided on it.
+
+    **It was the named river with the most length in the basin**, and length favours
+    whichever tributary is longest, not the river the basin drains through. So the Tyne
+    read "River South Tyne", the Yorkshire Ouse "River Swale", the Ely Ouse "River
+    Cam", and the Parrett "River Ivel". Two things changed:
+
+    * **A link's name scores its length times the square of the network above it**
+      (`Graph.length_above`), so the reach that carries the most water wins over the
+      longest one, and a tributary's headwaters count for little.
+    * **Only the basin's own ground counts**, plus the first link off it into its own
+      tidal water. Tidal water is shared out to the largest basin reaching it
+      (`basins.place_off_the_ground`), so counting it named the Trent "River Humber",
+      and small coastal basins after the estuary beside them. A canal never names a
+      basin, here or below: the old rule called basins "Leeds and Liverpool Canal" and
+      "Lancaster Canal".
+
+    Then the name of the river leaving the basin's ground — the mouth — is preferred
+    when it scores at least `mouth_share` of the best. The Ely Ouse needs that: the
+    Cut-off Channel ties the Little Ouse into the network above Denver, and on score
+    alone "Little Ouse River" edges out "River Great Ouse" (1.7 to 1.2). The share
+    keeps the mouth's name from winning where the mouth is a brook that happens to
+    leave the ground beside the main river, as at the Mersey.
+
+    A basin whose own ground holds no named channel has no label. 63 in-scope basins
+    lost one that way, every one a name taken from a canal or a neighbouring estuary.
     """
-    members = node_basin.loc[node_basin["raster_id"] == raster_id, "node_id"]
-    if members.empty:
-        return None
-    with db.registered("_lbl_in", pd.DataFrame({"node_id": members.tolist()})):
-        row = db.query(
-            """
-            SELECT l.name, sum(l.length_m) AS m
-            FROM link l JOIN _lbl_in n ON n.node_id = l.to_node
-            WHERE l.name IS NOT NULL
-            GROUP BY 1 ORDER BY m DESC, 1 LIMIT 1
-            """
-        )
-    return row[0][0] if row else None
+    if names is None:
+        names = db.df(
+            "SELECT link_id, name FROM link WHERE name IS NOT NULL ORDER BY link_id"
+        ).set_index("link_id")["name"]
+    edge_name = pd.Series(g.link_ids).map(names).to_numpy(object)
+    named = pd.notna(edge_name)
+    natural = g.form != "canal"
+
+    placed = node_basin.set_index("node_id").reindex([str(n) for n in g.nodes])
+    rid = placed["raster_id"].fillna(basin_logic.NO_BASIN).to_numpy(np.int64)
+    ground = np.where(
+        (placed["placed_by"] == "ground").to_numpy(), rid, basin_logic.NO_BASIN
+    )
+    above = g.length_above()
+
+    # The basin a link speaks for: the one whose ground it ends on, or, for the link
+    # leaving a basin's ground into that basin's own tidal water, that basin.
+    on_ground = ground[g.v]
+    leaving_into_own = (ground[g.u] > 0) & (on_ground == 0) & (rid[g.v] == ground[g.u])
+    basin = np.where(on_ground > 0, on_ground, np.where(leaving_into_own, ground[g.u], 0))
+    use = natural & named & (basin > 0)
+    if not use.any():
+        return {}
+    scored = (
+        pd.DataFrame({
+            "raster_id": basin[use],
+            "name": edge_name[use],
+            "score": g.length[use] * (above[g.v[use]] + 1.0) ** 2,
+        })
+        .groupby(["raster_id", "name"], as_index=False)["score"].sum()
+    )
+    best = (
+        scored.sort_values(["raster_id", "score", "name"], ascending=[True, False, True])
+        .groupby("raster_id").first()
+    )
+
+    # The mouth: of the natural links leaving a basin's ground, the one with the most
+    # network above it.
+    is_sink = np.zeros(g.n_nodes, dtype=bool)
+    is_sink[g.sinks()] = True
+    leaves = natural & (ground[g.u] > 0) & ((ground[g.v] != ground[g.u]) | is_sink[g.v])
+    out = np.flatnonzero(leaves)
+    mouths = (
+        pd.DataFrame({
+            "edge": out,
+            "raster_id": ground[g.u[out]],
+            "above": above[g.u[out]] + g.length[out],
+            "edge_id": g.edge_ids[out],
+        })
+        .sort_values(["raster_id", "above", "edge_id"], ascending=[True, False, True])
+        .groupby("raster_id").first()
+    )
+    mouths["name"] = edge_name[mouths["edge"].to_numpy()]
+    mouths = mouths[pd.notna(mouths["name"])]
+    score_of = scored.set_index(["raster_id", "name"])["score"]
+
+    labels = {int(r): str(n) for r, n in best["name"].items()}
+    for r, row in mouths.iterrows():
+        if r not in best.index:
+            continue
+        mine = float(score_of.get((r, row["name"]), 0.0))
+        if mine >= mouth_share * float(best.at[r, "score"]):
+            labels[int(r)] = str(row["name"])
+    return labels
 
 
 def _check_northern_edge(band, measured) -> None:

@@ -26,6 +26,7 @@ it. Where a test exists for a recorded reason, the docstring says which.
 | `test_repository_is_publishable.py` | **This repository is intended to become public.** No credential in a tracked file, no build artefact tracked, the curated judgements tracked. |
 | `test_team.py` | The role board: a claim is recorded with who and when, a held role is refused, and exactly one process wins a contested one. |
 | `test_tracer.py` | The tracer mints no identifier in the browser, composes none outside its own module, and draws and names every vertex origin it emits. |
+| `test_precanal.py` | **Traced courses count, and only when they reach the network** (D-121): on a fixture network, a trace becomes a link, one that stops short does nothing, "passes under" joins the cut points, "the canal was the channel" changes no verdict, the skip wording is the tracer's own; the open mode never reads restricted evidence and the public task list is made in it. |
 
 ## Failures that are expected, and what clears them
 

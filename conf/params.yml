@@ -228,8 +228,21 @@ basins:
   # to (D-120). A mouth is a pour point if at least this many cells drain to it, so
   # this decides how many basins come out; it is a reporting granularity, not a
   # hydrological claim.
+  #
+  # NOT RAISED, though half the in-scope basins are under 5 km2 (D-122). They are short
+  # coastal streams, each with a mapped watercourse and its own mouth. At 2,000 cells
+  # (5 km2) the 983 in-scope basins under 5 km2 go, and their 2,463 km2 and 2,423 km
+  # of network then lie on no basin and in no per-basin figure (no link leaves scope:
+  # all of it is in England or Wales). Fewer basins, less of the country reported per
+  # basin.
   flow_accumulation_cells: 400        # 400 * 50 m * 50 m = 1 km^2
   min_basin_area_km2: 1.0
+  # A basin's label is the river at its mouth when that river scores at least this
+  # share of the best-scoring name on its ground (rewt/stages/basins.py `_labels`,
+  # D-122). A label only: nothing is decided on it. 0.5 names every one of 27 major
+  # basins checked as its main river; 0.3 does too, and renames 17 smaller ones
+  # after the creek or pill they leave by (River Glaven as Cley Channel).
+  label_mouth_share: 0.5
   # PLAN.md §4.1 calibration for the provisional scope: 122,104 links kept,
   # 72,367 excluded, over a Great Britain network.
   calibration:
@@ -463,3 +476,20 @@ sea:
 precanal:
   join_within_m: 200
   join_rise_m: 0.5
+  # D-121. Each end of a course traced in the tracer becomes a link only if it lies this
+  # close to a node of the water left in the network; otherwise the trace is named and
+  # not used.
+  trace_snap_m: 50
+  # D-121. "The stream passes under the canal": where the canal cut the water is joined
+  # to the nearest place, this close, where the same canal met water that connects.
+  under_within_m: 100
+  # D-121, the restricted set's waterways (full mode only). A canal-set edge is on a the restricted set line
+  # when half its 20 m samples are within `restricted_set_within_m` of one. A the restricted set river
+  # line commented as bypassed by a canal of the edge's own name, with more than
+  # `lost_share` of it more than `restricted_set_within_m` from today's network, is a river
+  # course that canal replaced, and canal edges within `replaced_within_m` of it are
+  # `replaced` (kept). At 0.5 and 500 m the run cut the one large such canal between
+  # two of its own kept stretches, a meander belt being wider than 500 m.
+  restricted_set_within_m: 50
+  lost_share: 0.25
+  replaced_within_m: 1000

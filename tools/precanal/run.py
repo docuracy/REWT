@@ -1,21 +1,37 @@
 #!/usr/bin/env python3
-"""A first run at the network before the canals (D-114). Reads the database, builds nothing.
+"""The network before the canals (D-114, D-121). Reads the database, builds nothing.
 
-    .venv/bin/python tools/precanal/run.py
+    .venv/bin/python tools/precanal/run.py              # both modes, if the restricted set is here
+    .venv/bin/python tools/precanal/run.py --open       # open evidence only
+    .venv/bin/python tools/precanal/run.py --traces DIR # a directory of tracer logs
+    .venv/bin/python tools/precanal/run.py --fetch      # git fetch origin traces first
 
-Marks each canal-form or canal-named waterway by rule, takes out those marked `cut`,
-rejoins severed water over short level gaps, and measures what then has no connection to
-an outlet. **Direction is ignored throughout**: it is to be derived afterwards, so the
-question here is only whether a connection exists.
+Marks each edge of every canal-form or canal-named waterway `cut`, `adapted`,
+`replaced`, `river`, `undetermined` or `undetermined-drainage`, from the evidence and
+recording for every verdict the evidence that decided it. Where the evidence differs
+along a waterway the verdict does too, so a waterway that is part river and part cut is
+reported as stretches. Then takes out what is `cut`, rejoins severed water over short
+level gaps, adds the courses people have traced in the tracer, and measures what has no
+connection to an outlet. **Direction is ignored throughout.**
 
-Writes to data/interim/precanal/. These are rule verdicts and never a person's: a
-waterway a person has judged goes in `data/curated/waterways.csv` (columns name, made,
-reason, evidence, author, dated), which overrides the rule.
+**Two modes.** `open` decides from open evidence only: OS names and form, the Canal &
+River Trust's structures, the topology, OpenHistoricalMap's CC0 and CC BY (NLS) ways
+and the public-domain gazetteers. `full` adds the restricted set's waterways (D-117), whose
+derivatives may not leave `data/`. Anything public (`docs/trace/tasks/severed.json`) is
+made from `open`. Every output goes to `data/interim/precanal/<mode>/`.
+
+These are rule verdicts and never a person's. A waterway a person has judged goes in
+`data/curated/waterways.csv` (columns name, made, reason, evidence, author, dated),
+which overrides the rule. A tracer skip saying a canal was a stream's channel is
+reported as a suggestion, not applied.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
+import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -27,11 +43,16 @@ from scipy.sparse.csgraph import connected_components
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rewt import config, db  # noqa: E402
 
+import evidence as EV  # noqa: E402
+import traces as TR  # noqa: E402
+
 OUT = ROOT / "data" / "interim" / "precanal"
 JUDGED = ROOT / "data" / "curated" / "waterways.csv"
+MODES = ("open", "full")
 
 # The basins the yardstick leaves out (INLAND.md), read rather than copied: this held
 # the two estuary amalgams by id, and D-120 emptied the list in conf/params.yml.
@@ -63,17 +84,31 @@ _ALONE = "removing it cuts off under 1 km of other water"
 
 NATURAL = r"(?:Brook|Beck|Burn|Water|Gill|Stream|brook)$|^(?:River|Afon|Nant) "
 
+# Which deciding evidence each verdict may rest on, and whether it may leave data/.
+RESTRICTED = {"restricted_set"}
+
 
 class Network:
-    def __init__(self) -> None:
-        with db.session(read_only=True) as con:
-            self.e = con.execute(_EDGES).df()
-            nodes = con.execute(_NODES).df().drop_duplicates("node_id")
-            seeds = [r[0] for r in con.execute("SELECT node_id FROM seed").fetchall()]
-            self.structure = con.execute(
-                "SELECT kind, easting, northing FROM structure "
-                "WHERE kind IN ('aqueducts', 'tunnel_portals')").df()
+    def __init__(self, frames: dict | None = None) -> None:
+        """From the database, read-only and briefly; or, for tests, from frames: `edges`
+        (the _EDGES columns, with `wkb` or `geometry`), `nodes`, `seeds`, `structure`."""
+        if frames is None:
+            with db.session(read_only=True) as con:
+                self.e = con.execute(_EDGES).df()
+                nodes = con.execute(_NODES).df().drop_duplicates("node_id")
+                seeds = [r[0] for r in con.execute("SELECT node_id FROM seed").fetchall()]
+                self.structure = con.execute(
+                    "SELECT kind, easting, northing FROM structure "
+                    "WHERE kind IN ('aqueducts', 'tunnel_portals')").df()
+            self.lines = shapely.from_wkb([bytes(w) for w in self.e["wkb"]])
+        else:
+            self.e = frames["edges"].reset_index(drop=True)
+            nodes, seeds = frames["nodes"], frames["seeds"]
+            self.structure = frames.get("structure", pd.DataFrame(
+                {"kind": [], "easting": [], "northing": []}))
+            self.lines = np.asarray(self.e["geometry"], dtype=object)
         ids = pd.Index(nodes["node_id"])
+        self.node_id = ids
         self.xy = nodes[["easting", "northing"]].to_numpy(float)
         self.z = nodes["elevation_m"].to_numpy(float)
         self.u = ids.get_indexer(self.e["from_node"])
@@ -82,7 +117,6 @@ class Network:
         self.n = len(ids)
         self.length = self.e["length_m"].to_numpy(float)
         self.counted = (self.e["in_scope"] & ~self.e["basin_id"].isin(_NOT_COUNTED)).to_numpy()
-        self.lines = shapely.from_wkb([bytes(w) for w in self.e["wkb"]])
 
         # Outlets: tidal seeds, and the ends of water that reaches only the sea layer.
         leaving = np.zeros(self.n, bool)
@@ -108,8 +142,12 @@ class Network:
     def km(self, mask: np.ndarray) -> float:
         return float(self.length[mask & self.counted].sum()) / 1000.0
 
+    def other(self, key: pd.Series) -> np.ndarray:
+        """Water outside the canal set, less the build's connectors."""
+        return (key == "").to_numpy() & (self.e["origin"] != "connector").to_numpy()
 
-def waterways(net: Network) -> pd.DataFrame:
+
+def waterways(net: Network) -> pd.Series:
     """The canal set as named waterways; unnamed lengths by connected run."""
     e = net.e
     in_set = (((e["form"] == "canal") | e["name"].str.contains("Canal"))
@@ -123,16 +161,33 @@ def waterways(net: Network) -> pd.DataFrame:
     return pd.Series(key, index=e.index, name="waterway")
 
 
-def classify(net: Network, key: pd.Series) -> pd.DataFrame:
+def name_rule(plain: str) -> tuple[str, str, str] | None:
+    """What a waterway's name alone says. `name` binds above every other source.
+
+    A navigation's name does not settle anything: a navigation is river and cut, and on
+    canal form OS draws the cuts. Where the restricted set speaks on canal-form edges named as a
+    navigation, it calls 96% of their length canal (D-121). So `name-navigation` leaves
+    the edge undetermined, and any finer evidence decides first."""
+    if plain.startswith(("River ", "Afon ")):
+        return "adapted", "name", "named as a river"
+    if "Navigation" in plain:
+        return ("undetermined", "name-navigation",
+                "named as a navigation, which holds both river and cut")
+    if "Canal" not in plain and plain and re.search(NATURAL, plain):
+        return "river", "name", "a natural name on canal form"
+    if "Aqueduct" in plain or plain == "New River":
+        return "cut", "name", "named as an aqueduct"
+    if plain and "Canal" not in plain:
+        return "undetermined-drainage", "name", "a drain or channel; not judged in this pass"
+    return None
+
+
+def stats(net: Network, key: pd.Series) -> pd.DataFrame:
+    """Per waterway, whatever the mode: what removing it alone cuts off, the structures
+    on it, and a place. Per edge: whether a structure is on that edge."""
     structures = shapely.STRtree(shapely.points(
         net.structure["easting"].to_numpy(float), net.structure["northing"].to_numpy(float)))
-    everything = np.ones(len(net.e), bool)
-    before = net.connected(everything)
-    judged = {}
-    if JUDGED.exists():
-        with JUDGED.open(encoding="utf-8") as fh:
-            judged = {r["name"]: r for r in csv.DictReader(fh)}
-
+    before = net.connected(np.ones(len(net.e), bool))
     rows = []
     for name, mask in key.groupby(key).groups.items():
         if not name:
@@ -140,55 +195,187 @@ def classify(net: Network, key: pd.Series) -> pd.DataFrame:
         m = np.zeros(len(net.e), bool)
         m[mask] = True
         cut_off = net.km(before & ~m & (key == "").to_numpy() & ~net.connected(~m))
-        on_line = structures.query(net.lines[m], predicate="dwithin", distance=20)[1]
-        built = len(np.unique(on_line))
-        plain = "" if name.startswith("unnamed ") else name
-        series = pd.Series([plain])
-
-        if name in judged:
-            made, why = judged[name]["made"], "judged: " + judged[name]["author"]
-        elif plain.startswith(("River ", "Afon ")) or "Navigation" in plain:
-            made, why = "adapted", "named as a river or a navigation"
-        elif "Canal" not in plain and plain and series.str.contains(NATURAL)[0]:
-            made, why = "river", "a natural name on canal form"
-        elif "Aqueduct" in plain or plain == "New River":
-            made, why = "cut", "named as an aqueduct"
-        elif plain and "Canal" not in plain:
-            made, why = "undetermined-drainage", "a drain or channel; not judged in this pass"
-        elif built:
-            made, why = "cut", f"{built} recorded aqueduct(s) or tunnel mouth(s) on it"
-        elif cut_off < 1.0:
-            made, why = "cut", _ALONE
-        else:
-            made, why = "undetermined", "other water depends on it"
-        rows.append((name, made, why, round(net.length[m].sum() / 1000, 1),
-                     round(cut_off, 1), built,
+        built = len(np.unique(structures.query(net.lines[m], predicate="dwithin",
+                                               distance=20)[1]))
+        rows.append((name, round(net.length[m].sum() / 1000, 1), round(cut_off, 1), built,
                      int(net.xy[net.u[mask[0]]][0]), int(net.xy[net.u[mask[0]]][1])))
-    return pd.DataFrame(rows, columns=["waterway", "made", "why", "km", "cuts_off_km",
-                                       "structures", "easting", "northing"]
-                        ).sort_values(["cuts_off_km", "km"], ascending=False)
+    return pd.DataFrame(rows, columns=["waterway", "km", "cuts_off_km", "structures",
+                                       "easting", "northing"]).set_index("waterway")
+
+
+def edge_structures(net: Network, key: pd.Series) -> np.ndarray:
+    tree = shapely.STRtree(shapely.points(
+        net.structure["easting"].to_numpy(float), net.structure["northing"].to_numpy(float)))
+    cs = np.flatnonzero((key != "").to_numpy())
+    on = np.zeros(len(net.e), bool)
+    on[cs[np.unique(tree.query(net.lines[cs], predicate="dwithin", distance=20)[0])]] = True
+    return on
+
+
+def gather(net: Network, key: pd.Series, mode: str) -> pd.DataFrame:
+    """The evidence per canal-set edge for this mode, indexed by edge."""
+    cs = np.flatnonzero((key != "").to_numpy())
+    if mode == "full":
+        ev = EV.restricted_set_evidence(
+            net.lines[cs], list(key.iloc[cs]), net.lines,
+            within=float(config.param("precanal.restricted_set_within_m")),
+            lost_share=float(config.param("precanal.lost_share")),
+            lost_within=float(config.param("precanal.replaced_within_m")))
+    else:
+        ev = pd.DataFrame({"sat_verdict": "", "sat_opened": np.nan}, index=range(len(cs)))
+    ev = ev.join(EV.ohm_dates(net.lines[cs], open_only=(mode == "open")))
+    ev.index = cs
+    return ev
+
+
+_RESTRICTED_SET = {
+    "canal": ("cut", "on a line the restricted set records as a canal"),
+    "river": ("adapted", "on a line the restricted set records as a river navigation"),
+    "converted": ("adapted", "a river course the restricted set records as converted to a canal"),
+    "replaced": ("replaced", "a canal the restricted set records as bypassing a river course, now lost, "
+                             "beside it"),
+    "conflict": ("undetermined", "the restricted set records both a river navigation and a canal here"),
+}
+
+
+def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
+           on_edge: np.ndarray, ev: pd.DataFrame | None = None) -> pd.DataFrame:
+    """A verdict per canal-set edge, the evidence that decided it, and a date where one
+    is known (D-116). Indexed by edge."""
+    assert mode in MODES
+    ev = gather(net, key, mode) if ev is None else ev
+    judged = {}
+    if JUDGED.exists():
+        with JUDGED.open(encoding="utf-8") as fh:
+            judged = {r["name"]: r for r in csv.DictReader(fh)}
+    gaz = EV.gazetteer_dates().set_index("waterway")
+
+    rows = []
+    for i in ev.index:
+        w = key.iat[i]
+        plain = "" if w.startswith("unnamed ") else w
+        nm = name_rule(plain)
+        sat = ev.at[i, "sat_verdict"] if mode == "full" else ""
+        if w in judged:
+            made, by, why = judged[w]["made"], "judged", "judged: " + judged[w]["author"]
+        elif nm and nm[1] == "name":
+            made, by, why = nm
+        elif on_edge[i]:
+            made, by, why = ("cut", "structure",
+                             "a recorded aqueduct or tunnel mouth on this stretch")
+        elif sat:
+            made, why = _RESTRICTED_SET[sat]
+            by = "restricted_set"
+        elif nm:
+            made, by, why = nm
+        elif st.at[w, "structures"]:
+            made, by, why = ("cut", "structure-waterway",
+                             f"{st.at[w, 'structures']} recorded aqueduct(s) or tunnel mouth(s) "
+                             f"on this waterway, none on this stretch")
+        elif st.at[w, "cuts_off_km"] < 1.0:
+            made, by, why = "cut", "topology", _ALONE
+        else:
+            made, by, why = ("undetermined", "none",
+                             "other water depends on it, and no evidence here settles it")
+        rows.append((i, w, made, by, why))
+    v = pd.DataFrame(rows, columns=["edge", "waterway", "made", "decided_by", "why"]
+                     ).set_index("edge")
+    together(net, key, v)
+
+    # Dates, for what was made (D-116): the restricted set, then OHM, then the gazetteers.
+    v["opened"], v["opened_source"] = np.nan, ""
+    built = v["made"].isin(["cut", "replaced"])
+    for col, src in (("sat_opened", "the restricted set (restricted, D-117)"), ("ohm_opened", None)):
+        if col not in ev:
+            continue
+        fill = built & v["opened"].isna() & ev[col].notna()
+        v.loc[fill, "opened"] = ev.loc[fill[fill].index, col]
+        v.loc[fill, "opened_source"] = src or ("OpenHistoricalMap, " + ev.loc[fill[fill].index,
+                                                                            "ohm_licence"])
+    g = v["waterway"].map(gaz["gaz_opened"]) if len(gaz) else pd.Series(np.nan, index=v.index)
+    fill = built & v["opened"].isna() & g.notna()
+    v.loc[fill, "opened"] = g[fill]
+    v.loc[fill, "opened_source"] = v.loc[fill, "waterway"].map(gaz["gaz_opened_source"])
+    v["act"] = v["waterway"].map(gaz["act"]) if len(gaz) else np.nan
+    v["act_source"] = v["waterway"].map(gaz["act_source"]).fillna("") if len(gaz) else ""
+    v.loc[~built, ["act"]] = np.nan
+    v.loc[~built, "act_source"] = ""
+    v["restricted"] = v["decided_by"].isin(RESTRICTED) | v["opened_source"].str.startswith(
+        ("the restricted set", "OpenHistoricalMap, CC BY-SA"))
+    if mode == "open":
+        assert not v["restricted"].any(), "open mode used restricted evidence"
+    return v
+
+
+def together(net: Network, key: pd.Series, v: pd.DataFrame) -> None:
+    """The one-at-a-time test misses two channels that stand in for each other. So take
+    every cut out at once, and put back singly each waterway's edges marked only by that
+    test: where that reconnects 1 km or more, a person must judge it."""
+    cuts = np.zeros(len(net.e), bool)
+    cuts[v.index[v["made"] == "cut"]] = True
+    other = net.other(key)
+    without_ = net.km(other & net.connected(~cuts))
+    alone = v[v["decided_by"] == "topology"]
+    for w, idx in alone.groupby("waterway").groups.items():
+        back = np.zeros(len(net.e), bool)
+        back[idx] = True
+        gain = net.km(other & net.connected(~cuts | back)) - without_
+        if gain >= 1.0:
+            v.loc[idx, ["made", "decided_by", "why"]] = [
+                "undetermined", "together", f"needed once other cuts are out ({gain:.1f} km)"]
+
+
+def stretches(net: Network, key: pd.Series, v: pd.DataFrame) -> pd.DataFrame:
+    """Runs of connected edges of one waterway sharing a verdict and its evidence. Named
+    for the lowest link id in the run, which survives a rebuild."""
+    grp = pd.factorize(v["waterway"] + "\x00" + v["made"] + "\x00" + v["decided_by"]
+                       + "\x00" + v["why"])[0]
+    a = pd.factorize(pd.MultiIndex.from_arrays([
+        np.concatenate([grp, grp]), np.concatenate([net.u[v.index], net.v[v.index]])]))[0]
+    m = len(v)
+    graph = coo_matrix((np.ones(m), (a[:m], a[m:])), shape=(a.max() + 1, a.max() + 1))
+    run = connected_components(graph, directed=False)[1][a[:m]]
+    v = v.assign(run=run, link_id=net.e["link_id"].iloc[v.index].to_numpy(),
+                 km=net.length[v.index] / 1000)
+    rows = []
+    for _, g in v.groupby("run"):
+        first = g.index[np.argmin(g["link_id"].to_numpy())]
+        mid = net.lines[first].interpolate(0.5, normalized=True)
+        rows.append({
+            "waterway": g["waterway"].iat[0], "stretch": g["link_id"].min(),
+            "made": g["made"].iat[0], "decided_by": g["decided_by"].iat[0],
+            "why": g["why"].iat[0], "km": round(g["km"].sum(), 2), "edges": len(g),
+            "opened": g["opened"].min(), "opened_source": "; ".join(sorted(
+                set(g["opened_source"]) - {""})),
+            "act": g["act"].min(), "act_source": "; ".join(sorted(set(g["act_source"]) - {""})),
+            "restricted": bool(g["restricted"].any()),
+            "easting": int(mid.x), "northing": int(mid.y),
+            "link_ids": ";".join(sorted(g["link_id"])),
+        })
+    return pd.DataFrame(rows).sort_values(["waterway", "km"], ascending=[True, False])
 
 
 def rejoin(net: Network, alive: np.ndarray, removed: np.ndarray, within: float,
-           rise: float | None) -> list[tuple]:
+           rise: float | None, joins: list | None = None) -> list[tuple]:
     """Join severed water to connected water close by. From a node where a removed
     channel was, to the nearest connected node within `within` metres that is not more
     than `rise` metres higher (None: heights not consulted). Repeats, since a join can
-    bring the next piece within reach."""
+    bring the next piece within reach. `joins` already made are kept and built on."""
     was_cut = np.zeros(net.n, bool)
     was_cut[net.u[removed]] = was_cut[net.v[removed]] = True
     live_node = np.zeros(net.n, bool)
     live_node[net.u[alive]] = live_node[net.v[alive]] = True
     points = shapely.points(net.xy)
-    joins: list[tuple] = []
+    joins = list(joins or [])
+    made: list[tuple] = []
     while True:
-        piece = net.pieces(alive, joins)
+        piece = net.pieces(alive, joins + made)
         good = np.zeros(piece.max() + 1, bool)
         good[piece[net.outlets]] = True
         targets = np.flatnonzero(live_node & good[piece])
         sources = np.flatnonzero(live_node & ~good[piece] & was_cut)
-        if not len(sources):
-            return joins
+        if not len(sources) or not len(targets):
+            return made
         tree = shapely.STRtree(points[targets])
         si, ti = tree.query(points[sources], predicate="dwithin", distance=within)
         best: dict[int, tuple] = {}
@@ -200,50 +387,115 @@ def rejoin(net: Network, alive: np.ndarray, removed: np.ndarray, within: float,
             if p not in best or d < best[p][0]:
                 best[p] = (d, int(s), int(t))
         if not best:
-            return joins
-        joins += [(s, t, d) for d, s, t in sorted(best.values())]
+            return made
+        made += [(s, t, d) for d, s, t in sorted(best.values())]
 
 
-def together(net: Network, key: pd.Series, table: pd.DataFrame) -> None:
-    """The one-at-a-time test misses two channels that stand in for each other. So take
-    every cut out at once, and put back singly each one marked only by that test: where
-    that reconnects 1 km or more, a person must judge it."""
-    cuts = key.isin(table.loc[table["made"] == "cut", "waterway"]).to_numpy()
-    other = (key == "").to_numpy() & (net.e["origin"] != "connector").to_numpy()
-    without = net.km(other & net.connected(~cuts))
-    for i in table.index[table["why"] == _ALONE]:
-        back = (key == table.at[i, "waterway"]).to_numpy()
-        gain = net.km(other & net.connected(~cuts | back)) - without
-        if gain >= 1.0:
-            table.loc[i, ["made", "why", "cuts_off_km"]] = [
-                "undetermined", "needed once other cuts are out", round(gain, 1)]
-
-
-def if_cut(net: Network, key: pd.Series, table: pd.DataFrame, within: float,
-           rise: float) -> pd.Series:
-    """For each waterway awaiting a person: how much more water stays unconnected if the
-    answer is `cut`, on top of the rule cuts and after the same joins."""
-    other = (key == "").to_numpy() & (net.e["origin"] != "connector").to_numpy()
-    rules = set(table.loc[table["made"] == "cut", "waterway"])
-
-    def unconnected(names: set) -> float:
-        alive, removed = without(net, key, names)
-        joins = rejoin(net, alive, removed, within, rise)
-        return net.km(other & alive & ~net.connected(alive, joins))
-
-    base = unconnected(rules)
-    return pd.Series({w: round(unconnected(rules | {w}) - base, 1)
-                      for w in table.loc[table["made"] == "undetermined", "waterway"]})
-
-
-def without(net: Network, key: pd.Series, names: set) -> tuple[np.ndarray, np.ndarray]:
-    """(alive, removed) with these waterways out. A connector the build made onto a
-    removed channel goes with it."""
-    removed = key.isin(names).to_numpy()
+def without(net: Network, removed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(alive, removed) with these edges out. A connector the build made onto a removed
+    channel goes with it."""
     on_cut = np.zeros(net.n, bool)
     on_cut[net.u[removed]] = on_cut[net.v[removed]] = True
     connector = (net.e["origin"] == "connector").to_numpy()
     return ~(removed | (connector & (on_cut[net.u] | on_cut[net.v]))), removed
+
+
+def cut_mask(net: Network, v: pd.DataFrame, classes=("cut",)) -> np.ndarray:
+    m = np.zeros(len(net.e), bool)
+    m[v.index[v["made"].isin(classes)]] = True
+    return m
+
+
+def severed(net: Network, key: pd.Series, alive: np.ndarray, removed: np.ndarray,
+            joins: list, min_km: float = 0.0) -> list[dict]:
+    """Water left with no way to an outlet that had one before, as connected pieces,
+    largest first: each the tracer's canal task (`cn-` id, stable across runs: the
+    lowest link id among the piece's edges touching the removed channel, else the lowest
+    in the piece). Shared with tools/tracer/gen_severed.py."""
+    everything = np.ones(len(net.e), bool)
+    other = net.other(key)
+    connected = net.connected(alive, joins)
+    lost = other & alive & ~connected & net.connected(everything) & net.counted
+    piece = net.pieces(alive, joins)
+    edge_piece = piece[net.u]
+    was_cut = np.zeros(net.n, bool)
+    was_cut[net.u[removed]] = was_cut[net.v[removed]] = True
+    live_node = np.zeros(net.n, bool)
+    live_node[net.u[alive]] = live_node[net.v[alive]] = True
+    severs = was_cut & live_node
+    link_ids = net.e["link_id"].astype(str).to_numpy()
+    rem = np.flatnonzero(removed)
+
+    sizes = np.bincount(edge_piece[lost], weights=net.length[lost], minlength=piece.max() + 1)
+    pieces = np.flatnonzero(sizes > 0)
+    out = []
+    for p in pieces[np.argsort(-sizes[pieces], kind="stable")]:
+        km = sizes[p] / 1000
+        if km < min_km:
+            continue
+        in_piece = np.flatnonzero(alive & (edge_piece == p))
+        at = np.flatnonzero(severs & (piece == p))
+        touching = in_piece[np.isin(net.u[in_piece], at) | np.isin(net.v[in_piece], at)]
+        anchor = min(link_ids[touching]) if len(touching) else min(link_ids[in_piece])
+        met_edges = rem[np.isin(net.u[rem], at) | np.isin(net.v[rem], at)]
+        out.append({"id": "cn-" + hashlib.sha1(anchor.encode()).hexdigest()[:10],
+                    "piece": int(p), "km": km, "edges": in_piece, "at": at,
+                    "met": sorted(set(key.iloc[met_edges]) - {""}), "met_edges": met_edges})
+    return out
+
+
+def traced_joins(net: Network, key: pd.Series, alive: np.ndarray, removed: np.ndarray,
+                 joins: list, read: TR.Read, tasks: list[dict], within: float
+                 ) -> tuple[list[tuple], pd.DataFrame]:
+    """Links of origin `traced`: each snapped trace, and for each "passes under" skip the
+    joins from where the canal cut the water to where the same canal met connected
+    water. Returns (joins, a row per link and per thing not applied)."""
+    out, rows = [], []
+    for t in read.links:
+        out.append((t["from_node"], t["to_node"], t["length_m"]))
+        rows.append({**t, "kind": "trace", "applied": True})
+    by_id = {t["id"]: t for t in tasks}
+    piece = net.pieces(alive, joins + out)
+    good = np.zeros(piece.max() + 1, bool)
+    good[piece[net.outlets]] = True
+    live_node = np.zeros(net.n, bool)
+    live_node[net.u[alive]] = live_node[net.v[alive]] = True
+    for s in read.under:
+        task = by_id.get(s["task_id"])
+        if task is None:
+            rows.append({**s, "kind": "passes under", "applied": False,
+                         "why": "no such task in this run"})
+            continue
+        canal = task["met_edges"]
+        bank = np.zeros(net.n, bool)
+        bank[net.u[canal]] = bank[net.v[canal]] = True
+        cand = np.flatnonzero(bank & live_node & good[piece])
+        for a in task["at"]:
+            c = cand[piece[cand] != piece[a]]
+            d = np.hypot(*(net.xy[c] - net.xy[a]).T) if len(c) else np.array([])
+            if not len(c) or d.min() > within:
+                rows.append({**s, "kind": "passes under", "applied": False, "from_node": int(a),
+                             "why": f"no connected water where this canal was within {within:g} m"})
+                continue
+            b = int(c[np.argmin(d)])
+            out.append((int(a), b, float(d.min())))
+            rows.append({**s, "kind": "passes under", "applied": True, "from_node": int(a),
+                         "to_node": b, "length_m": round(float(d.min()), 1)})
+    for u in read.unused:
+        rows.append({**u, "kind": "unused", "applied": False})
+    for g in read.suggest:
+        task = by_id.get(g["task_id"])
+        rows.append({**g, "kind": "suggests adapted", "applied": False,
+                     "waterways": "; ".join(task["met"]) if task else "",
+                     "why": "a contributor's reading, reported and not applied"
+                            + ("" if task else "; no such task in this run")})
+    df = pd.DataFrame(rows)
+    for end in ("from", "to"):
+        if f"{end}_node" in df:
+            ok = df[f"{end}_node"].notna()
+            xy = net.xy[df.loc[ok, f"{end}_node"].astype(int)]
+            df.loc[ok, f"{end}_e"], df.loc[ok, f"{end}_n"] = xy[:, 0].round(), xy[:, 1].round()
+    return out, df
 
 
 def left_behind(net: Network, key: pd.Series, alive: np.ndarray, joins: list,
@@ -263,64 +515,168 @@ def left_behind(net: Network, key: pd.Series, alive: np.ndarray, joins: list,
     return touched.groupby("waterway")["km"].sum()
 
 
-def main() -> None:
-    net = Network()
-    key = waterways(net)
-    table = classify(net, key)
-    together(net, key, table)
-    table = table.sort_values(["cuts_off_km", "km"], ascending=False)
+def if_cut(net: Network, key: pd.Series, v: pd.DataFrame, within: float,
+           rise: float) -> pd.Series:
+    """For each waterway with undetermined edges: how much more water stays unconnected
+    if those edges are `cut`, on top of the cuts and after the same joins."""
+    other = net.other(key)
+    rules = cut_mask(net, v)
+
+    def unconnected(extra: np.ndarray) -> float:
+        alive, removed = without(net, rules | extra)
+        joins = rejoin(net, alive, removed, within, rise)
+        return net.km(other & alive & ~net.connected(alive, joins))
+
+    base = unconnected(np.zeros(len(net.e), bool))
+    out = {}
+    und = v[v["made"] == "undetermined"]
+    for w, idx in und.groupby("waterway").groups.items():
+        m = np.zeros(len(net.e), bool)
+        m[idx] = True
+        out[w] = round(unconnected(m) - base, 1)
+    return pd.Series(out, dtype=float)
+
+
+def waterway_table(net: Network, v: pd.DataFrame, st: pd.DataFrame) -> pd.DataFrame:
+    """Per waterway: km under each verdict, what decided them, and its place."""
+    v = v.assign(km=net.length[v.index] / 1000)
+    km = v.pivot_table(index="waterway", columns="made", values="km", aggfunc="sum",
+                       fill_value=0.0).round(2)
+    km.columns = [f"km_{c}" for c in km.columns]
+    main = v.groupby(["waterway", "made"])["km"].sum().reset_index().sort_values(
+        ["waterway", "km"], ascending=[True, False])
+    n = main.groupby("waterway").size()
+    made = main.drop_duplicates("waterway").set_index("waterway")["made"]
+    made = made.where(n.reindex(made.index) == 1, "mixed: " + made + " most")
+    by = v.groupby("waterway")["decided_by"].agg(lambda s: "; ".join(sorted(set(s))))
+    t = st.join(pd.DataFrame({"made": made, "decided_by": by})).join(km)
+    t["restricted"] = v.groupby("waterway")["restricted"].any()
+    return t.reset_index().sort_values(["cuts_off_km", "km"], ascending=False)
+
+
+def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge: np.ndarray,
+             read: TR.Read | None, tasks: list[dict], quiet: bool = False) -> dict:
+    """One mode, end to end. Writes data/interim/precanal/<mode>/ and returns figures."""
+    say = (lambda *a: None) if quiet else print
     within = float(config.param("precanal.join_within_m"))
     rise = float(config.param("precanal.join_rise_m"))
-
-    other = (key == "").to_numpy() & (net.e["origin"] != "connector").to_numpy()
-    connector = (net.e["origin"] == "connector").to_numpy()
+    under_m = float(config.param("precanal.under_within_m"))
+    other = net.other(key)
     everything = np.ones(len(net.e), bool)
-    print(f"today: {net.km(other & ~net.connected(everything)):,.0f} km of other water "
-          f"has no connection to an outlet, direction ignored")
-    summary = table.groupby("made").agg(waterways=("km", "size"), km=("km", "sum"))
-    print("\n" + summary.round(0).to_string())
 
-    for label, out_classes in (("rule and judged cuts out", {"cut"}),
-                               ("undetermined canals out too", {"cut", "undetermined"})):
-        alive, removed = without(
-            net, key, set(table.loc[table["made"].isin(out_classes), "waterway"]))
-        print(f"\n{label}: {net.km(removed):,.0f} km removed")
-        print(f"  not rejoined: {net.km(other & alive & ~net.connected(alive)):,.0f} km "
-              f"unconnected")
-        for w, r in ((within / 2, rise), (within, rise), (within, None), (within * 3, rise)):
-            joins = rejoin(net, alive, removed, w, r)
-            print(f"  joins to {w:,.0f} m, {'any height' if r is None else f'rise <= {r} m'}: "
-                  f"{net.km(other & alive & ~net.connected(alive, joins)):,.0f} km "
-                  f"unconnected, {len(joins)} joins")
+    v = decide(net, key, mode, st, on_edge)
+    s = stretches(net, key, v)
+    t = waterway_table(net, v, st)
+    f = {"mode": mode, "today_km": net.km(other & ~net.connected(everything))}
 
-    # The chosen run, written out to be looked at.
-    alive, removed = without(net, key, set(table.loc[table["made"] == "cut", "waterway"]))
+    say(f"\n=== {mode} evidence ===")
+    v_km = v.assign(km=net.length[v.index] / 1000)
+    by = v_km.groupby(["made", "decided_by"]).agg(edges=("km", "size"), km=("km", "sum"))
+    by["stretches"] = s.groupby(["made", "decided_by"]).size()
+    by["waterways"] = v_km.groupby(["made", "decided_by"])["waterway"].nunique()
+    say(by.round(1).to_string())
+    f["by_evidence"] = by
+
+    for label, classes in (("cuts out", ("cut",)), ("undetermined out too", ("cut", "undetermined"))):
+        alive, removed = without(net, cut_mask(net, v, classes))
+        joins = rejoin(net, alive, removed, within, rise)
+        f[label] = (net.km(removed), net.km(other & alive & ~net.connected(alive)),
+                    net.km(other & alive & ~net.connected(alive, joins)), len(joins))
+        say(f"{label}: {f[label][0]:,.0f} km removed; unconnected {f[label][1]:,.0f} km, "
+            f"{f[label][2]:,.0f} km after {len(joins)} joins within {within:g} m "
+            f"rising <= {rise:g} m")
+
+    alive, removed = without(net, cut_mask(net, v))
     joins = rejoin(net, alive, removed, within, rise)
+    traced, tr_rows = ([], pd.DataFrame())
+    if read is not None:
+        traced, tr_rows = traced_joins(net, key, alive, removed, joins, read, tasks, under_m)
+    f["after_traces_km"] = net.km(other & alive & ~net.connected(alive, joins + traced))
+    f["traced"] = len(traced)
+    say(f"with {len(traced)} traced link(s) as well: {f['after_traces_km']:,.0f} km unconnected")
 
-    table["left_unconnected_km"] = table["waterway"].map(
-        left_behind(net, key, alive, joins, other)).round(1)
-    print("\nremoved waterways with the most water still unconnected beside them:")
-    print(table[table["made"] == "cut"].nlargest(15, "left_unconnected_km")[
-        ["waterway", "why", "left_unconnected_km", "easting", "northing"]].to_string(index=False))
+    t["left_unconnected_km"] = t["waterway"].map(
+        left_behind(net, key, alive, joins + traced, other)).round(1)
+    t["unconnected_if_cut_km"] = t["waterway"].map(if_cut(net, key, v, within, rise))
+    if read is not None and len(read.suggest):
+        sugg = tr_rows[tr_rows["kind"] == "suggests adapted"]
+        names = {w for ws in sugg["waterways"] for w in ws.split("; ") if w}
+        t["traced_suggests"] = np.where(t["waterway"].isin(names), "adapted", "")
 
-    table["unconnected_if_cut_km"] = table["waterway"].map(
-        if_cut(net, key, table, within, rise))
-
-    OUT.mkdir(parents=True, exist_ok=True)
-    table.to_csv(OUT / "waterways.csv", index=False)
+    d = OUT / mode
+    d.mkdir(parents=True, exist_ok=True)
+    t.to_csv(d / "waterways.csv", index=False)
+    s.to_csv(d / "stretches.csv", index=False)
+    v.assign(link_id=net.e["link_id"].iloc[v.index].to_numpy()).to_csv(d / "edges.csv")
     pd.DataFrame(
-        [(int(net.xy[s][0]), int(net.xy[s][1]), int(net.xy[t][0]), int(net.xy[t][1]),
-          round(d), round(float(net.z[s] - net.z[t]), 2)) for s, t, d in joins],
+        [(int(net.xy[a][0]), int(net.xy[a][1]), int(net.xy[b][0]), int(net.xy[b][1]),
+          round(dd), round(float(net.z[a] - net.z[b]), 2)) for a, b, dd in joins],
         columns=["from_e", "from_n", "to_e", "to_n", "metres", "fall_m"],
-    ).to_csv(OUT / "joins.csv", index=False)
+    ).to_csv(d / "joins.csv", index=False)
+    tr_rows.to_csv(d / "traced.csv", index=False)
 
-    ask = table[table["made"] == "undetermined"]
-    print(f"\nfor a person: {len(ask)} waterways, {(ask['cuts_off_km'] >= 5).sum()} of "
-          f"them with 5 km or more of other water depending on them")
-    ask = table[table["made"] == "undetermined"]
-    print(ask.head(28)[["waterway", "km", "cuts_off_km", "unconnected_if_cut_km",
-                        "easting", "northing"]]
-          .to_string(index=False))
+    und = t[t["km_undetermined"] > 0] if "km_undetermined" in t else t.iloc[:0]
+    f["undetermined"] = und
+    f["v"], f["stretches"], f["table"] = v, s, t
+    say(f"waterways with undetermined stretches: {len(und)}, "
+        f"{(und['cuts_off_km'] >= 5).sum()} with 5 km or more of other water depending on them")
+    if not quiet:
+        say(und.head(30)[["waterway", "made", "km", "km_undetermined", "cuts_off_km",
+                          "unconnected_if_cut_km", "easting", "northing"]].to_string(index=False))
+    return f
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--open", action="store_true", help="open evidence only")
+    ap.add_argument("--traces", default="origin/traces",
+                    help="a git ref or a directory of tracer logs (default origin/traces)")
+    ap.add_argument("--no-traces", action="store_true")
+    ap.add_argument("--fetch", action="store_true", help="git fetch origin traces first")
+    a = ap.parse_args(argv)
+
+    net = Network()
+    key = waterways(net)
+    st = stats(net, key)
+    on_edge = edge_structures(net, key)
+
+    # The canal tasks are the ones the public list was made from: open evidence, rule
+    # joins only. Their ids resolve a skip to the places where the canal cut the water.
+    v_open = decide(net, key, "open", st, on_edge)
+    alive, removed = without(net, cut_mask(net, v_open))
+    within = float(config.param("precanal.join_within_m"))
+    rise = float(config.param("precanal.join_rise_m"))
+    tasks = severed(net, key, alive, removed, rejoin(net, alive, removed, within, rise))
+
+    read = None
+    if not a.no_traces:
+        events, where = TR.load(a.traces, fetch=a.fetch)
+        live_node = np.zeros(net.n, bool)
+        live_node[net.u[alive]] = live_node[net.v[alive]] = True
+        read = TR.read(events, net.xy, live_node, float(config.param("precanal.trace_snap_m")))
+        print(f"traces: {len(events)} event(s) from {where}; {len(read.links)} trace(s) "
+              f"snapped, {len(read.under)} passes-under, {len(read.suggest)} suggestion(s), "
+              f"{len(read.unused)} not used" + "".join("\n  " + n for n in read.notes))
+
+    modes = ["open"]
+    if not a.open:
+        ok, why = EV.restricted_set_available()
+        if ok:
+            modes.append("full")
+        else:
+            print(f"full mode skipped: {why}")
+    res = {m: run_mode(net, key, m, st, on_edge, read, tasks) for m in modes}
+
+    if "full" in res:
+        import check as CK
+        o, f = res["open"]["v"], res["full"]["v"]
+        km = net.length[o.index] / 1000
+        diff = o["made"] != f["made"]
+        print(f"\nopen against full: {diff.sum()} of {len(o)} edges differ in verdict, "
+              f"{km[diff.to_numpy()].sum():,.0f} of {km.sum():,.0f} km")
+        x = pd.crosstab(o["made"], f["made"], values=km, aggfunc="sum").fillna(0).round(0)
+        print("km, open verdict (rows) by full verdict (columns):\n" + x.to_string())
+        CK.report(net, key, res, OUT)
 
 
 if __name__ == "__main__":

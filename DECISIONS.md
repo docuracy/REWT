@@ -4843,13 +4843,178 @@ names the Eden and `rewt:basin/54261d5c6c` the Tay. R-02's evidence notes say so
 - 361 in-scope basins hold no tidal terminus and no exit, such as the River Brit,
   whose network stops short of the sea. They were inside amalgams before. Under
   D-013 they are recorded as unanchored, not given an invented outlet.
+  *D-122: 339 of them end on the high water line and are now anchored there.*
 - The Great Ouse splits at tidal water into a basin labelled River Great Ouse
   (3,036 km²) and one labelled River Cam (3,522 km²).
-- The Tyne is labelled "River South Tyne".
-- 188 ground cells have no flow after breaching.
+- The Tyne is labelled "River South Tyne". *Both relabelled by D-122.*
+- 188 ground cells have no flow after breaching. *All on the clipped northern edge (D-122).*
 - `data/interim/terrain50_burned_filled.tif` and `network_streams.*` are leftovers of
   the old burn. Nothing reads them, and they are not deleted.
 
 Tests: `test_the_burn_reaches_the_conditioned_surface` and
 `test_rivers_that_share_an_estuary_are_separate_basins`. Each fails on the D-119 build;
 the enclosed-sea pin falls from 201.6 to 0.0.
+
+---
+
+## D-121 — The pre-canal run decides from the evidence, per stretch, and reads traced courses
+
+*2026-12-08.* Stephen: "Make further improvements in any way you see fit." Two were
+chosen: apply the canal evidence gathered on 7 December, and make traced courses count.
+
+**Per edge, with the evidence that decided it.** `tools/precanal/run.py` now marks each
+edge of the canal set, not each waterway, and records `decided_by` and `why` on every
+verdict. In order: a person's judgement (`data/curated/waterways.csv`); a name that is a
+river's, a natural stream's, an aqueduct's or a drain's; an aqueduct or tunnel portal
+(Canal & River Trust, OGL) within 20 m of the edge itself; the restricted set's waterways; an
+aqueduct or portal elsewhere on the waterway; nothing else depending on it (the old
+topological test, with the "needed once other cuts are out" check kept); otherwise
+`undetermined`. A waterway whose edges differ is reported as stretches, each named for
+its lowest link id. A fifth verdict, `replaced`, is kept in the network: a canal that took
+a river's course, shown by a the restricted set river line commented as bypassed by a canal of that
+name and now largely off the network.
+
+**A navigation's name no longer makes it `adapted`.** On canal form OS draws a
+navigation's cuts; where the restricted set speaks on such edges it calls 96% of their length canal.
+The name now leaves them `undetermined`.
+
+**Two modes.** `open` reads only open evidence: OS names and form, the Trust's
+structures, the topology, OpenHistoricalMap ways under CC0 or CC BY (NLS), and the
+public-domain or OGL gazetteer rows of `data/interim/canal-dates-draft.csv`. `full` adds
+the restricted set (D-117) and OHM's CC BY-SA ways. Every verdict and date carries a `restricted`
+flag; `open` asserts it is never set. Outputs are in `data/interim/precanal/<mode>/`
+(`edges.csv`, `stretches.csv`, `waterways.csv`, `joins.csv`, `traced.csv`, `checks.csv`).
+`docs/trace/tasks/severed.json` is made in `open` mode by `tools/tracer/gen_severed.py`,
+which asserts it: the same 44 tasks, ids and geometry as before; only the captions'
+reasons changed, now those of the edges that met the water.
+
+**Dates (D-116)** for `cut` and `replaced` stretches: an opening year from the restricted set, else
+OHM, else Priestley (1831), and an Act year from Priestley or the Local Acts table, each
+with its source. Nothing removes a cut by its date: whether to keep a cut older than the
+canal age is for Stephen.
+
+**Traced courses.** The run folds the tracer's events from `origin/traces` (read only;
+`--fetch` runs `git fetch origin traces`; `--traces DIR` reads a directory), in the
+tracer's own order and deduplicated by uuid. A trace on a `cn-` or `rv-` task whose ends
+lie within `precanal.trace_snap_m` (50 m) of nodes of the remaining water becomes a link
+of origin `traced`; one that does not is named and not used. "The stream passes under the
+canal" joins each point where the canal cut that water to the nearest point, within
+`precanal.under_within_m` (100 m), where the same canal met connected water. "The canal was
+this stream's channel" is reported as a suggestion that the waterway is adapted, and never
+applied. A `withdraw` is honoured only where its payload names the event (`target`), since
+the tracer defines no target yet. Canal tasks resolve against the `open` run, which the
+public list is made from. Traced courses are never applied to `severed.json` (D-118). The
+eight events on the branch today are none of these kinds; `tests/test_precanal.py` proves
+the fold on fixtures, including a trace that stops 300 m short and must do nothing.
+
+**Effect.** Stranded means other water with no connection to an outlet, direction
+ignored, after the rule's joins within 200 m rising no more than 0.5 m; 678 km today.
+
+| | before | open | full |
+|---|---:|---:|---:|
+| removed as `cut` | 1,987 km | 1,985 km | 2,431 km |
+| stranded after removal and joins | 868 km | 868 km | 3,792 km |
+| waterways with undetermined stretches | 57 (478 km) | 63 (572 km) | 47 (80 km) |
+| of them, with 5 km or more depending | 26 | 28 | 19 |
+
+Open and full differ on 440 of 2,074 edges, 523 of 2,888 km: 468 km open leaves
+undetermined is `cut` in full. In full mode two severed pieces hold 1,403 km and 838 km;
+neither has connected water within the rule's reach, so each needs a traced course, and
+neither is on the public list, which is made in open mode.
+
+**Checks against evidence that decided nothing** (stretches of 0.5 km or more):
+
+- Parish boundaries (Boundary-Line) weaving along a stretch, the mark of an older
+  watercourse, flag 1.8% of cuts decided by a structure on the stretch, which is the
+  check's own noise, and 3.6% of the restricted set's cuts (17 of 468), 6.8% of topology cuts,
+  19% of rivers kept by name and 20% of the restricted set's adapted. Of 42 stretches where the
+  check speaks in full mode, 28 disagree, all of them on cuts.
+- BGS 50k (check only; its licence is unsettled) puts 5% of the restricted set's adapted stretches
+  and 11% of name-adapted ones mostly off the floodplain; it puts 64% of structure cuts
+  and 42% of the restricted set cuts there. Two of the three `replaced` stretches are off it, which
+  fits a dug channel on made ground and is not counted against them.
+- Where the restricted set speaks, the open rules agree with it on 98% of structure-on-the-waterway
+  cuts and 89% of topology cuts.
+
+**Not registered.** the restricted set is not in `conf/sources.yml`: that file feeds the public
+citations page. The OHM extract, the BGS samples and the GB1900 "old course" hits are in
+`data/interim/precanal/evidence/`, copied from a scratch area of 7 December, and are not
+registered either.
+
+---
+
+## D-122 — Basins anchored where their river meets the high water line, and named for their main river
+
+*2026-12-08.* Stephen asked for the basins to be polished further after D-120. Five known
+imperfections were measured; two are changed, three are left alone with the reason.
+
+**Changed: an outlet at the high water line.** D-120 left 361 in-scope basins
+(3,156.5 km²) with no outlet and said their rivers stop short of the sea. Measured, they
+do not. The network's last node lies within 100 m of Boundary-Line's `high_water` in 339
+of them, within 0.12 m in half, and 381 of the 383 such sinks are survey `outlet` nodes:
+the River Brit ends at West Bay, on the line. They lack a tidal reach, so no node is
+`terminus = 'tidal'`. `_outlets` now anchors a basin with neither a tidal terminus nor an
+exit on such a sink, by the rule the sea stage already uses for a blocked mouth
+(`sea.max_coast_m`, 100 m). No basin that had an outlet has a different one. In scope:
+**361 unanchored (3,156.5 km²) to 22 (135.6 km²)**; 339 basin ids change from
+`rewt:basin-unanchored/…` to `rewt:basin/…`. The 22 end inland and stay a finding. Note
+that these rivers still do not reach tidal water in the crawl (seeds are tidal termini),
+so their links remain unreached in the audit; that is the audit's question, not this one.
+
+**Changed: labels.** A label was the named river with the most length in the basin, which
+is the longest tributary. Now a name scores length × (network above)², counted on the
+basin's own ground and its first link into its own tidal water, never on a canal; the
+name of the river leaving the ground is preferred when it scores at least
+`basins.label_mouth_share` (0.5) of the best. The Yorkshire Ouse was "River Swale", the
+Ely Ouse "River Cam", the Tyne "River South Tyne", the Parrett "River Ivel"; all four now
+read as their river, and 27 major basins checked all carry their main river's name. 295
+in-scope labels change; 63 small basins lose a label that came from a canal or a
+neighbouring estuary (unlabelled 686 to 748). Two attempts failed and are recorded in
+`_labels`: walking up from the mouth named the Mersey "River Beal" (the Mersey runs
+through the Ship Canal, which carries its network), and counting tidal water named the
+Trent "River Humber". The Ely Ouse and the Bedford Ouse are both "River Great Ouse",
+which is what they are.
+
+**Left alone: the burn (583 km split; 471.6 km on this measure).** Measured here as
+inlandRiver links whose two survey nodes stand in different basins, neither within
+200 m of the sea: 471.6 km on the D-120 build (D-120's 583 km was on its experimental
+surface). Of that, 265.5 km lies below 5 m OD, and the longest cases are the Cut-off
+Channel, the Old Bedford River, New Cut Drain, the South Forty Foot Drain, Car Dyke,
+Vitifer Mine Leat and catchwater drains: channels that cross a divide by design. Each
+variant was run through the real terrain code in a scratch directory (the 5 m run
+reproduced the build's raster bit for bit):
+
+| burn | split km | ground moved to another mouth | what moved |
+|---|---:|---:|---|
+| 5 m (kept) | 471.6 | | |
+| 5 m below 20 m relief in 1 km, 20 m above | 383.1 | 1,175 km² | Ely Ouse −466 km² (into the Relief Channel), Dart −38, Mawddach −42 |
+| ramp 5 → 20 m over 10–60 m relief | 450.6 | | |
+| 10 m | 322.7 | 1,270 km² | Nene +650 km² (+38%), Welland −601 km² (−32%) |
+| 20 m | 229.9 | 1,302 km² | Nene +38%, Welland −18%, Don −97, Severn −95 |
+
+Every gain is bought by carrying water along an artificial channel across a divide,
+which is the fault D-120 removed FillBurn for. Burning less of the network would help
+honestly, by leaving leats, cuts and catchwaters out of the burn as canals are; telling
+those from rivers is D-114's work, not done here. Reconciling basins along the network
+after delineation would be merging catchments on the network's word (D-080).
+
+**Left alone: small basins.** 983 of 2,100 in-scope basins are under 5 km², each a
+coastal stream with its own mapped mouth. Raising `basins.flow_accumulation_cells` to
+5 km² removes them and leaves their 2,463 km² and 2,423 km of network on no basin. No
+link would leave scope, but less of the country would be reported per basin.
+
+**Left alone, and harmless: 188 no-flow cells and 5,242 termini.** All 188 cells are on
+row 0 of the grid, the clip at 780,000 N in Scotland; nothing in scope drains to them.
+The tidal termini on no basin rose from 4,067 (September build) to 5,242, but 3,919 are
+off Scotland, and the measure that matters fell: in-scope network ending on a node in no
+basin was 8,688 km of 105,463 (8.2%) in September and is 398.6 km of 100,893.6 (0.40%).
+`test_in_scope_network_falls_in_some_basin` now holds that below 1%.
+
+Catchment areas were checked against NRFA figures quoted from memory and not verified
+(D-120's list); neither change moves any boundary, and the burn variants were judged on
+the table above.
+
+Tests: `tests/test_basin_outlets_and_labels.py` (the rules on hand-built graphs),
+`test_a_basin_is_labelled_for_the_river_it_drains_by` and
+`test_a_river_that_reaches_the_high_water_line_anchors_its_basin`. The last two fail on
+the D-120 build.

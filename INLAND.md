@@ -8,7 +8,14 @@
 > <https://docuracy.github.io/REWT/trace/#cls=reservoir>.
 >
 > **Also under way (D-114):** tracing past the gaps the canals' removal leaves, at
-> <https://docuracy.github.io/REWT/trace/#cls=canal>. Nothing reads either kind of trace yet.
+> <https://docuracy.github.io/REWT/trace/#cls=canal>. `tools/precanal/run.py` now reads
+> both (D-121): a canal or reservoir trace whose ends reach the network becomes a link of
+> origin `traced` in the pre-canal run, and a canal skip is applied or reported. The build
+> reads neither.
+>
+> **The pre-canal run (D-121)** marks canals per stretch, from the evidence, saying which
+> evidence decided each verdict, in an `open` mode (what the public task list is made
+> from) and a `full` mode that adds the restricted set's data, whose results stay in `data/`.
 
 Agreed 7 December 2026. **WP0, WP1 and WP2 are done. WP3 is under way.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.

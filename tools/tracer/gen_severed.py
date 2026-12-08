@@ -3,8 +3,10 @@
 
     .venv/bin/python tools/tracer/gen_severed.py
 
-Runs the first half of `tools/precanal/run.py` (imported, not copied): the rule marks each
-canal, those marked `cut` come out, short level gaps are rejoined. What is then left with
+Runs the first half of `tools/precanal/run.py` (imported, not copied) in its OPEN mode
+(D-121): each canal edge is marked from open evidence only, those marked `cut` come out,
+short level gaps are rejoined. the restricted set's data (D-117) and traced courses (D-118) are
+never read here, because this file is public. What is then left with
 no way to an outlet, AND HAD ONE BEFORE, is water the canal severed. Each such connected
 piece is one task: on the first edition, trace the course the watercourse takes from where
 the canal cut it to water that still connects, or say why that cannot be done.
@@ -25,7 +27,6 @@ Reads the database once, read-only, inside `Network()`; everything after is in m
 
 from __future__ import annotations
 
-import hashlib
 import importlib.util
 import json
 import sys
@@ -56,30 +57,21 @@ DP = 5               # decimal places of a degree: about a metre
 def main() -> None:
     net = P.Network()                      # the only database access: read-only, brief
     key = P.waterways(net)
-    table = P.classify(net, key)
-    P.together(net, key, table)
-    verdict = table.set_index("waterway")[["made", "why"]].to_dict("index")
-    cut = set(table.loc[table["made"] == "cut", "waterway"])
-    alive, removed = P.without(net, key, cut)
+    # OPEN EVIDENCE ONLY. This file is under docs/, which is public: no verdict, caption
+    # or piece may rest on the restricted set's data (D-117), so the run is asked for its `open`
+    # mode, which refuses restricted evidence by assertion. Traced courses are not
+    # applied either: they are historical work, read from a private branch (D-118).
+    v = P.decide(net, key, "open", P.stats(net, key), P.edge_structures(net, key))
+    assert not v["restricted"].any(), "severed.json must be made from open evidence only"
+    alive, removed = P.without(net, P.cut_mask(net, v))
+    cut = set(v.loc[v["made"] == "cut", "waterway"])
     within = float(config.param("precanal.join_within_m"))
     rise = float(config.param("precanal.join_rise_m"))
     joins = P.rejoin(net, alive, removed, within, rise)
-
-    everything = np.ones(len(net.e), bool)
-    other = (key == "").to_numpy() & (net.e["origin"] != "connector").to_numpy()
+    found = P.severed(net, key, alive, removed, joins)
     connected = net.connected(alive, joins)
-    # In scope only: the survey, and so the run, covers all of Great Britain.
-    lost = other & alive & ~connected & net.connected(everything) & net.counted
-    piece = net.pieces(alive, joins)
-    edge_piece = piece[net.u]
+    sizes_km = np.array([t["km"] for t in found])
 
-    was_cut = np.zeros(net.n, bool)
-    was_cut[net.u[removed]] = was_cut[net.v[removed]] = True
-    live_node = np.zeros(net.n, bool)
-    live_node[net.u[alive]] = live_node[net.v[alive]] = True
-    severs = was_cut & live_node                       # where a removed channel met live water
-
-    link_ids = net.e["link_id"].astype(str).to_numpy()
     canal_tree = shapely.STRtree(net.lines[removed])
     canal_idx = np.flatnonzero(removed)
     water_idx = np.flatnonzero(alive & connected)
@@ -105,19 +97,13 @@ def main() -> None:
                 lines.append(line)
         return {"type": "MultiLineString", "coordinates": lines} if lines else None
 
-    sizes = np.bincount(edge_piece[lost], weights=net.length[lost], minlength=piece.max() + 1)
-    pieces = np.flatnonzero(sizes > 0)
-    small = pieces[sizes[pieces] / 1000 < MIN_KM]
+    small = sizes_km < MIN_KM
     tasks = []
-    for p in pieces[np.argsort(-sizes[pieces], kind="stable")]:
-        km = sizes[p] / 1000
+    for t in found:
+        km = t["km"]
         if km < MIN_KM:
             continue
-        in_piece = np.flatnonzero(alive & (edge_piece == p))
-        at = np.flatnonzero(severs & (piece == p))
-        touching = in_piece[np.isin(net.u[in_piece], at) | np.isin(net.v[in_piece], at)]
-        anchor = min(link_ids[touching]) if len(touching) else min(link_ids[in_piece])
-        tid = "cn-" + hashlib.sha1(anchor.encode()).hexdigest()[:10]
+        in_piece, at, tid = t["edges"], t["at"], t["id"]
 
         body = shapely.union_all(net.lines[in_piece])
         x0, y0, x1, y1 = body.bounds
@@ -128,11 +114,13 @@ def main() -> None:
 
         near_canal = canal_idx[canal_tree.query(around, predicate="intersects")]
         # The canals that actually met this water, for the caption and the verdict.
-        at_set = set(at.tolist())
-        met = sorted({key.iat[i] for i in near_canal
-                      if net.u[i] in at_set or net.v[i] in at_set} - {""})
-        names = [m if not m.startswith("unnamed ") else "an unnamed canal" for m in met]
-        why = "; ".join(sorted({verdict[m]["why"] for m in met if m in verdict}))
+        names = [m if not m.startswith("unnamed ") else "an unnamed canal" for m in t["met"]]
+        # Why the edges that met this water were cut, not the whole waterway's reasons;
+        # where one of them carries a structure itself, that is the reason given.
+        met = v.loc[v.index.intersection(t["met_edges"])]
+        met = met[met["decided_by"] == "structure"] if (met["decided_by"] == "structure").any() \
+            else met
+        why = "; ".join(sorted(set(met["why"])))
         water = water_idx[water_tree.query(around, predicate="intersects")]
         near_joins = join_tree.query(around, predicate="intersects") if join_tree else []
 
@@ -168,7 +156,8 @@ def main() -> None:
     head = json.dumps({
         "_what": "Water the canals' removal leaves with no way to an outlet, which had one "
                  "before (D-114). One connected piece to a task, largest first.",
-        "_made": f"tools/tracer/gen_severed.py over tools/precanal/run.py: rule cuts out, "
+        "_made": f"tools/tracer/gen_severed.py over tools/precanal/run.py, open evidence "
+                 f"only: cuts out, "
                  f"joins within {within:g} m rising no more than {rise:g} m, pieces of "
                  f"{MIN_KM:g} km or more.",
         "_source": "OS Open Rivers, contains OS data © Crown copyright and database "
@@ -183,9 +172,9 @@ def main() -> None:
                       for t in tasks)
     OUT.write_text(head.replace('"tasks": []', '"tasks": [\n' + body + "\n ]") + "\n",
                    encoding="utf-8")
-    print(f"{len(tasks)} tasks, {sum(sizes[pieces]) / 1000:,.0f} km severed in "
-          f"{len(pieces)} pieces; {len(small)} pieces under {MIN_KM:g} km left out "
-          f"({sizes[small].sum() / 1000:,.0f} km); {len(cut)} waterways cut, {len(joins)} joins; "
+    print(f"{len(tasks)} tasks, {sizes_km.sum():,.0f} km severed in "
+          f"{len(found)} pieces; {small.sum()} pieces under {MIN_KM:g} km left out "
+          f"({sizes_km[small].sum():,.0f} km); {len(cut)} waterways cut, {len(joins)} joins; "
           f"{OUT.stat().st_size / 1000:,.0f} kB")
 
 

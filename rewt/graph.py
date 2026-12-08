@@ -218,6 +218,40 @@ class Graph:
             out[i] = total
         return out
 
+    def length_above(self) -> np.ndarray:
+        """Network length above every node at once, for RANKING and not for reporting.
+
+        `upstream_length` answers the question exactly for a few nodes, one traversal
+        each, which is minutes for every node in the country. This sums in topological
+        order over the strongly connected components instead, so it is one pass — and
+        where a channel splits and rejoins (a braid, a mill leat, a relief channel) the
+        reach above the split is counted once for each branch. So it overstates
+        wherever the network braids, which is fine for asking which of two channels
+        carries more of the network and wrong for quoting a length.
+        """
+        comp = self.strong_components()
+        n_comp = int(comp.max()) + 1 if len(comp) else 0
+        cu, cv = comp[self.u], comp[self.v]
+        acc = np.zeros(n_comp)
+        inner = cu == cv
+        np.add.at(acc, cu[inner], self.length[inner])
+        su, sv, sl = cu[~inner], cv[~inner], self.length[~inner]
+        order = np.argsort(su, kind="stable")
+        su, sv, sl = su[order], sv[order], sl[order]
+        start = np.searchsorted(su, np.arange(n_comp + 1))
+        waiting = np.bincount(sv, minlength=n_comp)
+        frontier = np.flatnonzero(waiting == 0)
+        while len(frontier):
+            ready = []
+            for c in frontier:
+                for k in range(start[c], start[c + 1]):
+                    acc[sv[k]] += acc[c] + sl[k]
+                    waiting[sv[k]] -= 1
+                    if waiting[sv[k]] == 0:
+                        ready.append(sv[k])
+            frontier = np.asarray(ready, dtype=np.int64)
+        return acc[comp]
+
 
 class _Index:
     """A CSR-style index from key to the rows carrying it. Built once, sliced often."""

@@ -141,6 +141,78 @@ def test_a_basin_without_an_outlet_is_the_coastal_case_and_not_the_rule(con):
     )
 
 
+# D-122: measured on the D-120 delineation, 22 in-scope basins (135.6 km², 0.09% of
+# the in-scope area) remain unanchored once a network ending on the high water line
+# anchors its basin; before that, 361 (3,156.5 km², 2.1%). The bound sits between.
+MAX_UNANCHORED_AREA_SHARE = 0.01
+
+
+def test_a_river_that_reaches_the_high_water_line_anchors_its_basin(con):
+    """The bound above is half the basins; this one is the measured state (D-122).
+
+    D-120 left 361 in-scope basins unanchored and said their rivers stop short of the
+    sea. Nearly all of them end ON the high water line, at a survey `outlet` node with
+    no tidal reach beyond it. `_outlets` now anchors those, by the 100 m rule the sea
+    stage already uses for a blocked mouth. If that tier stops working, the area comes
+    back at about 2%.
+    """
+    require_tables(con, "basin")
+    total_km2, unanchored_km2, unanchored = con.execute(
+        "SELECT sum(area_km2), "
+        "coalesce(sum(area_km2) FILTER (WHERE outlet_node IS NULL), 0), "
+        "count(*) FILTER (WHERE outlet_node IS NULL) "
+        "FROM basin WHERE in_scope"
+    ).fetchone()
+    if not total_km2:
+        pytest.skip("no basin is in scope; the scope rule has not run")
+    share = unanchored_km2 / total_km2
+    assert share < MAX_UNANCHORED_AREA_SHARE, (
+        f"{unanchored:,} in-scope basins ({unanchored_km2:,.0f} km², {share:.2%} of "
+        "the in-scope area) have no outlet node. D-122 measured 0.09%. Rivers ending "
+        "on the high water line are no longer anchoring their basins."
+    )
+
+
+# D-122: 1,300 in-scope links, 398.6 km of 100,893.6, end on a node in no basin on the
+# D-120 delineation (0.40%); on the September 2026 build it was 8,688 km of 105,463
+# (8.2%), when tidal water sat on no basin.
+MAX_IN_SCOPE_SHARE_ON_NO_BASIN = 0.01
+
+
+def test_in_scope_network_falls_in_some_basin(con):
+    """*Report per basin as well as nationally* (AGENTS.md) — which reports nothing
+    about network that is in no basin at all.
+
+    A link is in scope by its basin or by its country (§4.1), and one in scope only by
+    country appears in the national figure and in no basin's. The audit counts tidal
+    termini outside any basin (5,242 of 13,030 on D-120, more than the 4,067 of
+    September), but 3,919 of those are off Scotland, and the measure that matters is
+    the in-scope network: this one, which fell twenty-fold.
+    """
+    require_tables(con, "link_scope", "link", "repair_link", "retirement")
+    total, orphaned = con.execute(
+        """
+        SELECT sum(coalesce(l.length_m, r.length_m)),
+               coalesce(sum(coalesce(l.length_m, r.length_m))
+                        FILTER (WHERE s.basin_id IS NULL), 0)
+        FROM link_scope s
+        LEFT JOIN link l USING (link_id)
+        LEFT JOIN repair_link r USING (link_id)
+        WHERE s.in_scope
+          AND NOT EXISTS (SELECT 1 FROM retirement t WHERE t.link_id = s.link_id)
+        """
+    ).fetchone()
+    if not total:
+        pytest.skip("no link is in scope; the scope rule has not run")
+    share = orphaned / total
+    assert share < MAX_IN_SCOPE_SHARE_ON_NO_BASIN, (
+        f"{orphaned / 1000:,.1f} km of {total / 1000:,.1f} km in scope ({share:.2%}) "
+        "ends on a node in no basin, so no per-basin figure counts it. D-122 measured "
+        "0.40%; nodes on tidal water are no longer being placed by the network "
+        "(`basins.place_off_the_ground`)."
+    )
+
+
 def test_scope_is_a_decision_with_a_reason(con):
     """*scope_reason* is why, in words: this is a decision, not a flag (§4.1).
 

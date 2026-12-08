@@ -265,3 +265,63 @@ def test_rivers_that_share_an_estuary_are_separate_basins():
         "delineation is treating tidal water as ground (D-080, D-120):\n      "
         + "\n      ".join(shared)
     )
+
+
+# A main river, a box on its freshwater course in EPSG:27700, and the label the basin
+# holding most of it there must carry. Before D-122 the first four read "River Swale",
+# "River Cam", "River South Tyne" and "River Ivel": the label was the named river with
+# the most length in the basin, and that is whichever tributary is longest. The last
+# four were right before and are here so that a fix for the first four cannot quietly
+# rename them (the first attempt called the Mersey "River Beal" and the Trent "River
+# Humber").
+MAIN_RIVERS = {
+    "River Ouse": (440_000, 470_000, 440_000, 465_000),        # York
+    "River Great Ouse": (540_000, 565_000, 275_000, 300_000),  # the Ely Ouse
+    "River Tyne": (385_000, 420_000, 558_000, 568_000),        # Hexham to Wylam
+    "River Parrett": (330_000, 350_000, 115_000, 135_000),     # Langport
+    "River Mersey": (375_000, 395_000, 385_000, 395_000),      # Stockport
+    "River Trent": (440_000, 480_000, 330_000, 350_000),       # Nottingham
+    "Afon Gwy": (340_000, 360_000, 230_000, 245_000),          # Hereford
+    "River Thames": (440_000, 520_000, 165_000, 185_000),      # Reading to Kingston
+}
+
+
+def test_a_basin_is_labelled_for_the_river_it_drains_by():
+    """A label is for reading, and nothing is decided on it, but a reader decides on it:
+    a basin called "River Cam" is not where anyone looks for the Great Ouse (D-122)."""
+    pyogrio = pytest.importorskip("pyogrio", reason="pyogrio reads the GeoPackage")
+    if not NETWORK.exists():
+        pytest.skip(f"{paths.rel(NETWORK)} does not exist; the export stage has not run")
+    links = pyogrio.read_dataframe(
+        NETWORK, layer="link", read_geometry=False,
+        columns=["name", "form", "to_node", "length_m", "basin_id"],
+        where="form = 'inlandRiver' AND name IN ("
+        + ", ".join(f"'{n}'" for n in MAIN_RIVERS) + ")",
+    )
+    nodes = pyogrio.read_dataframe(
+        NETWORK, layer="node", read_geometry=False,
+        columns=["node_id", "easting", "northing"],
+    ).set_index("node_id")
+    links = links.join(nodes, on="to_node")
+    label = pyogrio.read_dataframe(
+        NETWORK, layer="basin", read_geometry=False, columns=["basin_id", "label"],
+    ).set_index("basin_id")["label"]
+
+    wrong = []
+    for name, (e0, e1, n0, n1) in MAIN_RIVERS.items():
+        here = links[
+            (links["name"] == name)
+            & links["easting"].between(e0, e1)
+            & links["northing"].between(n0, n1)
+        ]
+        assert here["length_m"].sum() > 10_000, (
+            f"{name} has only {here['length_m'].sum() / 1000:,.1f} km of inlandRiver in "
+            "its box; the survey or the box has changed"
+        )
+        basin = here.groupby("basin_id")["length_m"].sum().idxmax()
+        if label.get(basin) != name:
+            wrong.append(f"{name}: its basin {basin} is labelled {label.get(basin)!r}")
+    assert not wrong, (
+        "basins labelled for something other than the river they drain by "
+        "(rewt/stages/basins.py `_labels`):\n      " + "\n      ".join(wrong)
+    )
