@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The tracer, served from this machine only. The public site is off (D-123).
+cd "$(dirname "$0")/.." || exit 1
+port="${1:-8765}"
+echo "Tracer:  http://localhost:$port/trace/#cls=canal"
+echo "         http://localhost:$port/trace/#cls=reservoir"
+echo "Ctrl-C stops it."
+exec python3 -m http.server "$port" --bind 127.0.0.1 --directory docs

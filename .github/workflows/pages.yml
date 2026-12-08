@@ -58,6 +58,15 @@ jobs:
           # workflow's attribution check was rewritten to avoid.
           ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.sha }}
 
+      - name: Refuse to publish restricted files
+        run: |
+          # The site was switched off on 8 December 2026 and this workflow disabled
+          # (D-123). If it is ever turned back on, this folder must be gone first.
+          if [ -e docs/trace/tasks/restricted ]; then
+            echo "::error::docs/trace/tasks/restricted rests on restricted data (D-123)."
+            exit 1
+          fi
+
       - name: Refuse to publish a credential
         run: |
           # GitHub Pages serves docs/ publicly. This repository's own gates run in the

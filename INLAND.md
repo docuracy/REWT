@@ -4,18 +4,18 @@
 > canals. A plan for that is being drawn up; the work packages below are on hold, and
 > places need not be judged by hand meanwhile.
 >
-> **Separate and under way (D-115):** tracing the valleys since drowned by reservoirs, at
-> <https://docuracy.github.io/REWT/trace/#cls=reservoir>.
+> **Target (D-123):** the network before the Exeter Canal (1564). Later works are removed
+> and can be switched back in by date; Fen and Levels drains are deferred.
 >
-> **Also under way (D-114):** tracing past the gaps the canals' removal leaves, at
-> <https://docuracy.github.io/REWT/trace/#cls=canal>. `tools/precanal/run.py` now reads
-> both (D-121): a canal or reservoir trace whose ends reach the network becomes a link of
-> origin `traced` in the pre-canal run, and a canal skip is applied or reported. The build
-> reads neither.
+> **Tracing** (`bin/trace`, on this machine; the site is off): valleys since drowned by
+> reservoirs (D-115), and the gaps the canals' removal leaves (D-114).
+> `tools/precanal/run.py` reads both (D-121): a trace whose ends reach the network becomes
+> a link of origin `traced`, and a canal skip is applied or reported. The build reads
+> neither.
 >
 > **The pre-canal run (D-121)** marks canals per stretch, from the evidence, saying which
-> evidence decided each verdict, in an `open` mode (what the public task list is made
-> from) and a `full` mode that adds the restricted set's data, whose results stay in `data/`.
+> evidence decided each verdict, in an `open` mode and a `full` mode that adds the restricted set's
+> data. The tracer's list is made from `full` (D-123).
 
 Agreed 7 December 2026. **WP0, WP1 and WP2 are done. WP3 is under way.** `PLAN.md` remains the specification;
 this file says what is being worked on now and what is not. Coastal connections follow later.

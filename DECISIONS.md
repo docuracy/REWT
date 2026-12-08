@@ -5018,3 +5018,38 @@ Tests: `tests/test_basin_outlets_and_labels.py` (the rules on hand-built graphs)
 `test_a_basin_is_labelled_for_the_river_it_drains_by` and
 `test_a_river_that_reaches_the_high_water_line_anchors_its_basin`. The last two fail on
 the D-120 build.
+
+## D-123 — Site off; the tracer runs locally with the restricted set; the target is before Exeter
+
+**8 December 2026.** Stephen: "Let's switch off the public web site, it's making life
+difficult. the restricted set's data can then go up there." And: "Let's aim for pre-Exeter as our
+target date, as the model will then cover most of the pre-modern era. The early channeling
+of the Fens and Levels is a complication we can defer. We'll be able to switch Exeter and
+the later works after we have our base framework."
+
+**The site.** GitHub Pages is deleted for this repository and `pages.yml` and
+`site-after-release.yml` are disabled. `bin/trace` serves the tracer from this machine.
+The links to the site in the documents no longer resolve.
+
+**the restricted set.** The tracer's canal list is now made from the full evidence (96 tasks, from
+44), and is committed. "Up there" is read as the private repository, there being no site.
+Only the derived list goes up: the restricted set's files stay in `data/raw/`. This reverses the
+"nothing restricted-set-derived is committed" of D-117 and D-118 for one folder,
+`docs/trace/tasks/restricted/`. **Before the repository or any site is made public, that
+folder must be removed from the history** (`git filter-repo --invert-paths --path
+docs/trace/tasks/restricted`), including from any branch. It is `export-ignore`d, and
+`pages.yml` refuses to deploy while it exists.
+
+Each task now opens at its narrowest gap to connected water, a large piece's own extent
+being a whole river system. The narrowest gap is a place to start, not a claim that the
+old course ran there.
+
+**The target date.** `precanal.built_before: 1564`, the year work on the Exeter Canal
+began. A channel dated earlier gets the verdict `earlier` and is kept; opening years are
+still recorded, so later works can be switched in by date. The Fossdyke is Roman but the
+sources date its restorations, so it is a row in `tools/precanal/waterways.csv`, entered by
+Claude from general knowledge and **not confirmed by a person**. Drains in the Fens and
+Levels are left as they are (they were already `undetermined-drainage` and never removed).
+
+Full mode after the change: 2,416 km removed (from 2,431), 3,669 km of water cut off
+(from 3,792).

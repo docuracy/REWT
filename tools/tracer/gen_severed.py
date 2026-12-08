@@ -3,10 +3,11 @@
 
     .venv/bin/python tools/tracer/gen_severed.py
 
-Runs the first half of `tools/precanal/run.py` (imported, not copied) in its OPEN mode
-(D-121): each canal edge is marked from open evidence only, those marked `cut` come out,
-short level gaps are rejoined. the restricted set's data (D-117) and traced courses (D-118) are
-never read here, because this file is public. What is then left with
+Runs the first half of `tools/precanal/run.py` (imported, not copied) in its FULL mode:
+each canal edge is marked, the restricted set's waterways included (D-117), those marked `cut` come
+out, short level gaps are rejoined. **The file rests on restricted data.** It goes in
+`tasks/restricted/`, which is committed only because the repository is private and the
+site is off (D-123), and which must come out of the history before either changes. What is then left with
 no way to an outlet, AND HAD ONE BEFORE, is water the canal severed. Each such connected
 piece is one task: on the first edition, trace the course the watercourse takes from where
 the canal cut it to water that still connects, or say why that cannot be done.
@@ -45,11 +46,12 @@ _spec = importlib.util.spec_from_file_location("precanal_run", ROOT / "tools/pre
 P = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(P)
 
-OUT = ROOT / "docs" / "trace" / "tasks" / "severed.json"
+OUT = ROOT / "docs" / "trace" / "tasks" / "restricted" / "severed.json"
 # Below this much severed water a piece is not a task: a few hundred metres of ditch cut
 # off by a towpath is not worth a person's ten minutes, and the list is largest first.
 MIN_KM = 1.0
 AROUND_M = 1000      # how far round the severed piece the canal, water and joins are shown
+FOCUS_M = 600        # the view a task opens on, round its narrowest gap
 SIMPLIFY_M = {"severed": 5, "canal": 10, "water": 10, "joins": 0}
 DP = 5               # decimal places of a degree: about a metre
 
@@ -57,12 +59,7 @@ DP = 5               # decimal places of a degree: about a metre
 def main() -> None:
     net = P.Network()                      # the only database access: read-only, brief
     key = P.waterways(net)
-    # OPEN EVIDENCE ONLY. This file is under docs/, which is public: no verdict, caption
-    # or piece may rest on the restricted set's data (D-117), so the run is asked for its `open`
-    # mode, which refuses restricted evidence by assertion. Traced courses are not
-    # applied either: they are historical work, read from a private branch (D-118).
-    v = P.decide(net, key, "open", P.stats(net, key), P.edge_structures(net, key))
-    assert not v["restricted"].any(), "severed.json must be made from open evidence only"
+    v = P.decide(net, key, "full", P.stats(net, key), P.edge_structures(net, key))
     alive, removed = P.without(net, P.cut_mask(net, v))
     cut = set(v.loc[v["made"] == "cut", "waterway"])
     within = float(config.param("precanal.join_within_m"))
@@ -114,7 +111,11 @@ def main() -> None:
 
         near_canal = canal_idx[canal_tree.query(around, predicate="intersects")]
         # The canals that actually met this water, for the caption and the verdict.
-        names = [m if not m.startswith("unnamed ") else "an unnamed canal" for m in t["met"]]
+        names = list(dict.fromkeys(
+            m if not m.startswith("unnamed ") else "an unnamed canal" for m in t["met"]))
+        # A big system meets many; the panel has room for a few.
+        if len(names) > 2:
+            names = names[:2] + [f"{len(names) - 2} more"]
         # Why the edges that met this water were cut, not the whole waterway's reasons;
         # where one of them carries a structure itself, that is the reason given.
         met = v.loc[v.index.intersection(t["met_edges"])]
@@ -137,14 +138,34 @@ def main() -> None:
             layers["cuts"] = {"type": "MultiPoint", "coordinates": [
                 [round(float(x), DP), round(float(y), DP)] for x, y in zip(xs, ys)]}
 
+        # Open the task where it is likeliest to be answered: the cut point closest to
+        # water that still connects. A large piece's own extent is a whole river system.
+        gap = None
+        if len(at) and len(water_idx):
+            points = shapely.points(net.xy[at])
+            (pi, wi), dist = water_tree.query_nearest(points, return_distance=True,
+                                                      all_matches=False)
+            k = int(np.argmin(dist))
+            here = points[pi[k]]
+            there = shapely.get_point(
+                shapely.shortest_line(here, net.lines[water_idx[wi[k]]]), -1)
+            gap = float(dist[k])
+            x0, x1 = sorted((here.x, there.x))
+            y0, y1 = sorted((here.y, there.y))
+            x0, y0, x1, y1 = x0 - FOCUS_M, y0 - FOCUS_M, x1 + FOCUS_M, y1 + FOCUS_M
         (lon0, lat0), (lon1, lat1) = (to_wgs.transform(x0, y0), to_wgs.transform(x1, y1))
-        cx, cy = to_wgs.transform(*np.asarray(body.interpolate(0.5, normalized=True).coords[0]))
+        if gap is None:
+            mid = body.interpolate(0.5, normalized=True)
+            cx, cy = to_wgs.transform(mid.x, mid.y)
+        else:
+            cx, cy = to_wgs.transform(here.x, here.y)
         tasks.append({
             "id": tid, "cls": "canal", "kind": "trace",
             "captions": [
-                "Cut off by " + (" / ".join(dict.fromkeys(names)) or "a removed channel"),
-                f"{km:,.1f} km with no way out",
-                *([f"the rule marked it cut: {why}"] if why else []),
+                "Cut off by " + (" / ".join(names) or "a removed channel"),
+                f"{km:,.1f} km cut off"
+                + (f"; gap {gap:,.0f} m" if gap is not None else ""),
+                *([f"cut: {why}"] if why else []),
             ],
             "lon": round(cx, 6), "lat": round(cy, 6), "zoom": 15,
             "bbox": [round(lon0, DP), round(lat0, DP), round(lon1, DP), round(lat1, DP)],
@@ -156,8 +177,11 @@ def main() -> None:
     head = json.dumps({
         "_what": "Water the canals' removal leaves with no way to an outlet, which had one "
                  "before (D-114). One connected piece to a task, largest first.",
-        "_made": f"tools/tracer/gen_severed.py over tools/precanal/run.py, open evidence "
-                 f"only: cuts out, "
+        "_restricted": "Which channels are taken out rests on the restricted set's waterways data "
+                       "(D-117). Not for publication; remove this folder from the history "
+                       "before the repository or any site is made public (D-123).",
+        "_made": f"tools/tracer/gen_severed.py over tools/precanal/run.py, full evidence: "
+                 f"cuts out, "
                  f"joins within {within:g} m rising no more than {rise:g} m, pieces of "
                  f"{MIN_KM:g} km or more.",
         "_source": "OS Open Rivers, contains OS data © Crown copyright and database "
@@ -170,6 +194,7 @@ def main() -> None:
     }, indent=1, ensure_ascii=False)
     body = ",\n".join("  " + json.dumps(t, separators=(",", ":"), ensure_ascii=False)
                       for t in tasks)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(head.replace('"tasks": []', '"tasks": [\n' + body + "\n ]") + "\n",
                    encoding="utf-8")
     print(f"{len(tasks)} tasks, {sizes_km.sum():,.0f} km severed in "

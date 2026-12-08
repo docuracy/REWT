@@ -48,7 +48,7 @@ const CLASSES = {
     }),
   },
   canal: {
-    file: './tasks/severed.json',
+    file: './tasks/restricted/severed.json',
     label: 'Cut off by the canals',
     blurb: 'Water that has no way out once the canals are taken out (D-114). On the first '
          + 'edition, trace the course this water takes from where the canal cut it (the '

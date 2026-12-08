@@ -16,7 +16,7 @@ What it does with the folded log:
 - A canal task skipped as "the canal was this stream's channel" is a SUGGESTION that the
   waterway is adapted. It is reported and never applied: it is one contributor's reading
   of one sheet, and a verdict is a judgement only when a person writes it in
-  `data/curated/waterways.csv`.
+  `tools/precanal/waterways.csv`.
 
 The fold follows the tracer's own order (`docs/trace/js/log.js`, `compareEvents`):
 created, author, seq, uuid; events are idempotent by uuid. A `withdraw` has no defined

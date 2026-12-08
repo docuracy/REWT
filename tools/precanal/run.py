@@ -6,8 +6,9 @@
     .venv/bin/python tools/precanal/run.py --traces DIR # a directory of tracer logs
     .venv/bin/python tools/precanal/run.py --fetch      # git fetch origin traces first
 
-Marks each edge of every canal-form or canal-named waterway `cut`, `adapted`,
-`replaced`, `river`, `undetermined` or `undetermined-drainage`, from the evidence and
+Marks each edge of every canal-form or canal-named waterway `cut`, `earlier` (made
+before `precanal.built_before`, so kept, D-123), `adapted`, `replaced`, `river`,
+`undetermined` or `undetermined-drainage`, from the evidence and
 recording for every verdict the evidence that decided it. Where the evidence differs
 along a waterway the verdict does too, so a waterway that is part river and part cut is
 reported as stretches. Then takes out what is `cut`, rejoins severed water over short
@@ -17,11 +18,11 @@ connection to an outlet. **Direction is ignored throughout.**
 **Two modes.** `open` decides from open evidence only: OS names and form, the Canal &
 River Trust's structures, the topology, OpenHistoricalMap's CC0 and CC BY (NLS) ways
 and the public-domain gazetteers. `full` adds the restricted set's waterways (D-117), whose
-derivatives may not leave `data/`. Anything public (`docs/trace/tasks/severed.json`) is
-made from `open`. Every output goes to `data/interim/precanal/<mode>/`.
+derivatives may not be published. The tracer's canal list is made from `full` and lives
+in `docs/trace/tasks/restricted/` (D-123). Every output goes to `data/interim/precanal/<mode>/`.
 
 These are rule verdicts and never a person's. A waterway a person has judged goes in
-`data/curated/waterways.csv` (columns name, made, reason, evidence, author, dated),
+`tools/precanal/waterways.csv` (columns name, made, reason, evidence, author, dated),
 which overrides the rule. A tracer skip saying a canal was a stream's channel is
 reported as a suggestion, not applied.
 """
@@ -51,7 +52,7 @@ import evidence as EV  # noqa: E402
 import traces as TR  # noqa: E402
 
 OUT = ROOT / "data" / "interim" / "precanal"
-JUDGED = ROOT / "data" / "curated" / "waterways.csv"
+JUDGED = ROOT / "tools" / "precanal" / "waterways.csv"
 MODES = ("open", "full")
 
 # The basins the yardstick leaves out (INLAND.md), read rather than copied: this held
@@ -300,6 +301,12 @@ def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
     v["act_source"] = v["waterway"].map(gaz["act_source"]).fillna("") if len(gaz) else ""
     v.loc[~built, ["act"]] = np.nan
     v.loc[~built, "act_source"] = ""
+    # What was made before the target date stays in the network (D-123). The year is kept,
+    # so that later works can be switched in by date.
+    before = int(config.param("precanal.built_before"))
+    early = built & (v["opened"] < before)
+    v.loc[early, "why"] = [f"opened {int(y)}, before {before}" for y in v.loc[early, "opened"]]
+    v.loc[early, ["made", "decided_by"]] = ["earlier", "date"]
     v["restricted"] = v["decided_by"].isin(RESTRICTED) | v["opened_source"].str.startswith(
         ("the restricted set", "OpenHistoricalMap, CC BY-SA"))
     if mode == "open":
@@ -640,10 +647,18 @@ def main(argv: list[str] | None = None) -> None:
     st = stats(net, key)
     on_edge = edge_structures(net, key)
 
-    # The canal tasks are the ones the public list was made from: open evidence, rule
-    # joins only. Their ids resolve a skip to the places where the canal cut the water.
-    v_open = decide(net, key, "open", st, on_edge)
-    alive, removed = without(net, cut_mask(net, v_open))
+    modes = ["open"]
+    if not a.open:
+        ok, why = EV.restricted_set_available()
+        if ok:
+            modes.append("full")
+        else:
+            print(f"full mode skipped: {why}")
+
+    # The canal tasks are the ones the tracer's list was made from: the fullest evidence,
+    # rule joins only. Their ids resolve a skip to the places where the canal cut the water.
+    v_tasks = decide(net, key, modes[-1], st, on_edge)
+    alive, removed = without(net, cut_mask(net, v_tasks))
     within = float(config.param("precanal.join_within_m"))
     rise = float(config.param("precanal.join_rise_m"))
     tasks = severed(net, key, alive, removed, rejoin(net, alive, removed, within, rise))
@@ -658,13 +673,6 @@ def main(argv: list[str] | None = None) -> None:
               f"snapped, {len(read.under)} passes-under, {len(read.suggest)} suggestion(s), "
               f"{len(read.unused)} not used" + "".join("\n  " + n for n in read.notes))
 
-    modes = ["open"]
-    if not a.open:
-        ok, why = EV.restricted_set_available()
-        if ok:
-            modes.append("full")
-        else:
-            print(f"full mode skipped: {why}")
     res = {m: run_mode(net, key, m, st, on_edge, read, tasks) for m in modes}
 
     if "full" in res:

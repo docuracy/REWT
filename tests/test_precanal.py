@@ -245,7 +245,20 @@ def test_open_mode_never_reads_restricted_evidence_and_full_splits_a_waterway(ne
     assert sorted(s.loc[s["waterway"] == "Test Canal", "made"]) == ["adapted", "cut"]
 
 
-def test_the_public_task_list_is_made_in_open_mode():
+def test_the_restricted_task_list_stays_where_it_can_be_removed():
+    """It rests on the restricted set (D-117), so it lives in one folder that archives leave out and
+    that must come out of the history before anything is made public (D-123)."""
     src = (paths.ROOT / "tools" / "tracer" / "gen_severed.py").read_text(encoding="utf-8")
-    assert 'P.decide(net, key, "open"' in src
-    assert "restricted_set" not in src.lower().replace("restricted_set's data (d-117)", "")
+    assert '"tasks" / "restricted" / "severed.json"' in src
+    assert not (paths.ROOT / "docs" / "trace" / "tasks" / "severed.json").exists()
+    assert "docs/trace/tasks/restricted export-ignore" in (
+        paths.ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("year, made", [(1500.0, "earlier"), (1564.0, "cut"), (1790.0, "cut")])
+def test_a_channel_older_than_the_target_date_is_kept(net, year, made):
+    key = P.waterways(net)
+    cs = np.flatnonzero((key != "").to_numpy())
+    ev = pd.DataFrame({"sat_verdict": "canal", "sat_opened": year}, index=cs)
+    _, v = _decide(net, "full", ev)
+    assert set(v.loc[v["waterway"] == "Test Canal", "made"]) == {made}

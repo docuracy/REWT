@@ -35,7 +35,7 @@ BGS = EVID / "bgs_50k_points.jsonl"
 GB1900_T, GB1900_L = EVID / "gb1900_hits_trans.csv", EVID / "gb1900_hits_loc.csv"
 
 MIN_KM = 0.5
-KEPT = {"adapted", "replaced", "river"}
+KEPT = {"earlier", "adapted", "replaced", "river"}
 _FLOOD = re.compile(r"^(Alluvium|Alluvial fan|Warp|Hemington Gravel|Tufa)|Tidal|Intertidal|"
                     r"Saltmarsh|Marine and estuarine", re.I)
 
@@ -142,7 +142,7 @@ def report(net, key, res: dict, out: Path) -> None:
             print(f"  {c}: speaks on {n} ({s.loc[col != '', 'km'].sum():,.0f} km); disagrees "
                   f"{dis} ({s.loc[col == 'disagrees', 'km'].sum():,.0f} km)"
                   + (f", {dis / n:.0%} of stretches it speaks on" if n else ""))
-            for made in ("cut", "adapted", "replaced", "river"):
+            for made in ("cut", "earlier", "adapted", "replaced", "river"):
                 m = s["made"] == made
                 if m.any():
                     print(f"    {made}: {m.sum()} stretches, {(col[m] == 'disagrees').sum()} "

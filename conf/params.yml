@@ -474,6 +474,9 @@ sea:
 # tools/precanal/run.py (D-114). A severed watercourse is rejoined to connected water
 # this close, if the receiving end is no more than this much higher on 1 m LiDAR.
 precanal:
+  # D-123. The target is the network before the Exeter Canal (work began 1564). A channel
+  # dated earlier than this is kept; the Exeter Canal and everything later comes out.
+  built_before: 1564
   join_within_m: 200
   join_rise_m: 0.5
   # D-121. Each end of a course traced in the tracer becomes a link only if it lies this

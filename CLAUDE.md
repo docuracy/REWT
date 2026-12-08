@@ -15,4 +15,5 @@ Three things that override any default behaviour:
    One exception, the network before the canals (D-114).
 2. **Run from the repository root.** Paths in code are relative.
 3. **This repository is intended to become public.** Nothing licence-encumbered may be
-   committed or exported.
+   committed or exported. One exception while it is private and the site is off (D-123):
+   `docs/trace/tasks/restricted/`, which must leave the history before either changes.

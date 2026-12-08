@@ -87,16 +87,10 @@ there is a better way, and record the reason.
 
 ## Licensing, which is not a formality
 
-**This repository is public.** It has been since 31 August 2026 — `gh repo view` returns
-`visibility: PUBLIC` — and the GitHub Pages site at docuracy.github.io/REWT is built from
-`docs/**` on every push to `main`. Everything in it must stay open and redistributable.
-
-**There is no window before exposure, and this sentence used to say there was.** It read
-"private and is intended to become public" for the repository's whole life, which is a
-description of a state that never existed. Anything committed is published at that moment,
-by two routes — the repository itself and the Pages build — so a licence question is
-settled *before* the commit or it is settled in public. Every licence judgement recorded
-here before 3 September 2026 was reasoned under the wrong sentence.
+**This repository is private, and its site is off** (December 2026, D-118, D-123). It was
+public from 31 August 2026 and is meant to be again, so everything in it must stay open and
+redistributable, with one exception: `docs/trace/tasks/restricted/` rests on data that may
+not be published, and must be removed from the history before anything is made public.
 
 - Every source carries `access` and `redistribution` in `conf/sources.yml`. The exporter
   refuses to write a feature whose source is not openly licensed. Keep that check; do not

@@ -1,0 +1,2 @@
+# Rests on restricted data (D-123): left out of any source archive.
+docs/trace/tasks/restricted export-ignore

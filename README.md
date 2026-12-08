@@ -55,12 +55,10 @@ modern network made traversable, and it makes no historical claim at all; the da
 cross-sections are reconstructed backwards from it, and 1900 is the earliest date the
 *map* record reaches, not the latest date the dataset covers.
 
-### → **[Read the introduction](https://docuracy.github.io/REWT/)**
-
-That site covers the [aims](https://docuracy.github.io/REWT/aims),
-the [methodology](https://docuracy.github.io/REWT/methodology),
-the [evidence and its licensing](https://docuracy.github.io/REWT/evidence),
-and the [proof-of-concept work this follows](https://docuracy.github.io/REWT/background).
+The website is switched off for now (D-123); its pages are in [`docs/`](docs/index.md).
+Read the [aims](docs/aims.md), [methodology](docs/methodology.md),
+[evidence and its licensing](docs/evidence.md)
+and the [proof-of-concept work this follows](docs/background.md).
 
 ---
 
