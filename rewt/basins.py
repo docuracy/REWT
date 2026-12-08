@@ -19,7 +19,8 @@ Two things this must not do, both of which look right and are not:
 falls in an in-scope basin, **or** if it falls in England or Wales. The second is needed
 because tidal water is masked out of a DEM and so sits on no basin at all; without it
 the scope silently drops the tidal Thames, the Humber, and the navigable head of every
-major estuary in the country.
+major estuary in the country. "In England or Wales" includes the sea off them, beyond
+the low-water limit where the country polygons stop (D-120).
 
 **Nothing is deleted.** Out-of-scope links are flagged, not dropped.
 """
@@ -71,13 +72,50 @@ def england_and_wales() -> shapely.Geometry:
     return country_polygon(config.param("scope.countries_in_scope"))
 
 
+def in_or_off_england_and_wales(easting: np.ndarray, northing: np.ndarray) -> np.ndarray:
+    """The second scope rule's test: a point in England or Wales, or in the sea off them.
+
+    Boundary-Line's country polygons run to the low-water limit, so nearly all tidal
+    water is inside one. What lies beyond it -- 919 of the survey's nodes, out in the
+    Solway, the Wash, the outer Thames and the firths -- belongs to whichever country's
+    polygon is nearer (D-120). Before D-120 such a node was placed by the delineation,
+    which ran over the sea; it no longer does.
+    """
+    from scipy.spatial import cKDTree
+
+    ew = england_and_wales()
+    scotland = country_polygon(["Scotland"])
+    points = shapely.points(easting, northing)
+    tree = shapely.STRtree(points)
+    inside = np.zeros(len(points), dtype=bool)
+    inside[tree.query(ew, predicate="intersects")] = True
+    in_scotland = np.zeros(len(points), dtype=bool)
+    in_scotland[tree.query(scotland, predicate="intersects")] = True
+    off = ~inside & ~in_scotland
+    if off.any():
+        # Nearest boundary vertex rather than a true distance to the polygon: each
+        # polygon has over two million vertices and a GEOS distance per point would take
+        # minutes, and at their density the difference is metres.
+        xy = np.column_stack([easting[off], northing[off]])
+        to_ew, _ = cKDTree(shapely.get_coordinates(shapely.boundary(ew))).query(xy)
+        to_scot, _ = cKDTree(shapely.get_coordinates(shapely.boundary(scotland))).query(xy)
+        nearer = np.flatnonzero(off)[to_ew < to_scot]
+        inside[nearer] = True
+    return inside
+
+
 def on_land(basin_band: np.ndarray, transform) -> np.ndarray:
-    """The basins with everything below Mean High Water taken out (D-119).
+    """The basins with everything outside Boundary-Line's country polygons taken out
+    (D-119).
 
     For measuring and drawing a basin, and not for saying which basin a node is in.
     Terrain 50 gives the sea heights as well as the land, about 31,000 km2 of it, so
-    "has a height" is not "is ground" and the watershed runs offshore. Boundary-Line's
-    country polygons stop at Mean High Water.
+    "has a height" is not "is ground" and the watershed ran offshore.
+
+    **Since D-120 this removes nothing, and is kept as a guard.** The delineation itself
+    stops at the high water line, which lies inside these polygons everywhere: they run
+    on to the low-water limit, 3,531 km2 further on this grid, and not to Mean High
+    Water as D-119 said.
     """
     land = rasterize(
         [(country_polygon(["England", "Wales", "Scotland"]), 1)],
@@ -108,8 +146,9 @@ def measure(basin_band: np.ndarray, transform, cell_m: float) -> pd.DataFrame:
 
     ew_mask = mask_for(england_and_wales())
     # Scotland is measured, not inferred as "everything that is not England or Wales".
-    # Boundary-Line's country polygons stop at Mean High Water, so a coastal basin's
-    # estuary and foreshore lie outside *every* country — and taking the complement as
+    # Ground can lie outside *every* country polygon (D-119 measured basins running
+    # offshore; since D-120 basins stop at high water, which the polygons, running to
+    # low water, contain, so the column now reads zero) — and taking the complement as
     # Scottish reported the Nedd, the Hull, the Great Ouse and the Ystwyth as
     # cross-border cases, which is nonsense. Ground in no country polygon is a real
     # third category and is reported as one.
@@ -246,6 +285,63 @@ def sample_basin_at_nodes(basin_band: np.ndarray, dataset) -> pd.DataFrame:
     value = np.zeros(len(nodes), dtype=np.int64)
     value[inside] = basin_band[rows[inside], cols[inside]]
     nodes["raster_id"] = value
+    return nodes
+
+
+def place_off_the_ground(
+    nodes: pd.DataFrame, edges: pd.DataFrame, area_km2: pd.Series
+) -> pd.DataFrame:
+    """A node standing on no basin takes the largest basin whose water reaches it (D-120).
+
+    The delineation stops at the coast, so a node on tidal water or open sea stands on
+    no basin, and neither does a node on ground no river mouth drains. Such a node is
+    placed by the network instead: of the basins whose water arrives at it, the one with
+    the most ground. A river's own estuary is therefore its own, and where several
+    rivers share one -- the Solway, the Humber -- the water below their meeting goes
+    with the largest of them. **The rivers themselves stay separate**, because only
+    nodes the raster leaves unplaced are placed here.
+
+    `nodes` carries `node_id` and `raster_id`; `edges` carries `from_node`, `to_node`
+    and `mode` from the routing graph; `area_km2` is indexed by raster id. Returns
+    `nodes` with `raster_id` filled where the network can fill it, and `placed_by`
+    saying how ("ground", "network", or None).
+    """
+    nodes = nodes.reset_index(drop=True).copy()
+    index = pd.Series(np.arange(len(nodes)), index=nodes["node_id"].to_numpy())
+    u = edges["from_node"].map(index)
+    v = edges["to_node"].map(index)
+    keep = u.notna() & v.notna()
+    two_way = (edges["mode"] == "both").to_numpy() & keep.to_numpy()
+    u_all = np.concatenate([u[keep].to_numpy(np.int64), v[two_way].to_numpy(np.int64)])
+    v_all = np.concatenate([v[keep].to_numpy(np.int64), u[two_way].to_numpy(np.int64)])
+
+    rid = nodes["raster_id"].to_numpy(np.int64)
+    fixed = rid > NO_BASIN
+    # Rank the basins so that a maximum picks the one with the most ground, and a tie
+    # the lower raster id: deterministic, whatever order the edges come in.
+    ranked = sorted(
+        (int(r) for r in area_km2.index if int(r) > NO_BASIN),
+        key=lambda r: (float(area_km2[r]), -r),
+    )
+    rank_of = {r: i + 1 for i, r in enumerate(ranked)}
+    by_rank = np.zeros(len(ranked) + 1, dtype=np.int64)
+    by_rank[1:] = ranked
+    key = np.array([rank_of.get(int(r), 0) for r in rid], dtype=np.int64)
+
+    # Relaxation to a fixed point: each round carries a basin one edge further
+    # downstream. A maximum is monotone, so cycles in tidal water converge.
+    for _ in range(len(nodes) + 1):
+        new = key.copy()
+        np.maximum.at(new, v_all, key[u_all])
+        new[fixed] = key[fixed]
+        if np.array_equal(new, key):
+            break
+        key = new
+    else:  # pragma: no cover - a monotone maximum over a finite set cannot cycle
+        raise RuntimeError("placing nodes by the network did not converge")
+
+    nodes["raster_id"] = np.where(fixed, rid, by_rank[key])
+    nodes["placed_by"] = np.where(fixed, "ground", np.where(key > 0, "network", None))
     return nodes
 
 

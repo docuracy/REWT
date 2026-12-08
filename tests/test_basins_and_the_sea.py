@@ -1,9 +1,13 @@
-"""A catchment may not contain the sea.
+"""A catchment may not contain the sea, and rivers that share an estuary are not one.
 
-**The outlines are trimmed to Mean High Water since D-119 (7 December 2026), and the
-catchments behind them are not repaired.** What follows is the fault as found: separate
-rivers still accumulate to one sink across a firth (River Nith, River Earn and others),
-which these tests no longer see.
+**Repaired by D-120 (8 December 2026).** The delineation now stops at Boundary-Line's
+high water line, so tidal water is never ground, and each river is delineated to where
+its own water meets the sea. D-119 had only trimmed the drawn outlines, to the country
+polygons, which run on to low water; the catchments behind them were still amalgams,
+and the two sea-network tests below could no longer see that.
+`test_rivers_that_share_an_estuary_are_separate_basins` can: it names the rivers.
+
+What follows is the fault as found.
 
 **The basin delineation swallowed the estuaries.** Reported by rewt-46 on 3 September
 2026 and re-derived twice since: the tidal surface was not removed before delineation,
@@ -20,6 +24,9 @@ entire finding*) and its denominators are wrong wherever a polygon includes sea.
 
 These read `published/` only — the network GeoPackage and the audit's own per-basin
 table — so they hold no database lock and any session can re-run them.
+
+The two sea-network tests and their history below were written before D-120; the
+numbers in them are dated where they are given.
 
 **There is no threshold here, and that is deliberate.** The obvious test is "no basin
 may enclose more than N km of sea", and the data does not support any N. Clipped to the
@@ -51,9 +58,10 @@ NETWORK = paths.PUBLISHED / "rewt_stage1_network.gpkg"
 BASIN_REACH = paths.PUBLISHED / "audit" / "basin_reach.json"
 
 # The sea network enclosed by all in-scope basin polygons, clipped to them. 2,896.9 km on
-# v0.2.0-alpha; 201.6 km once the outlines stopped at Mean High Water (D-119). A
-# measurement, not a target — see the test that uses it.
-ENCLOSED_SEA_KM = 201.6
+# v0.2.0-alpha; 201.6 km once the outlines were clipped to the country polygons (D-119);
+# 0.0 once the delineation stopped at high water (D-120). A measurement, not a target —
+# see the test that uses it.
+ENCLOSED_SEA_KM = 0.0
 
 
 @pytest.fixture(scope="module")
@@ -149,9 +157,9 @@ def test_no_in_scope_basin_holds_more_sea_than_river(sea_inside_basins):
 def test_the_sea_enclosed_by_the_basins_is_not_growing(sea_inside_basins):
     """The whole quantity, pinned to what was measured rather than to a limit.
 
-    201.6 km of the sea network lies inside an in-scope basin polygon, where routes
-    cross ground above Mean High Water. The right answer is nearly zero, so this fails when
-    it GROWS and not when it falls. A fall is the repair working, and the number here
+    No sea network lies inside an in-scope basin polygon since D-120 (201.6 km after
+    D-119, where routes crossed ground between the high and low water lines). The right
+    answer is nearly zero, so this fails when it GROWS and not when it falls. A fall is the repair working, and the number here
     should then be lowered to whatever was achieved, so the next regression is caught
     against the improved figure and not against the old damage.
 
@@ -166,4 +174,94 @@ def test_the_sea_enclosed_by_the_basins_is_not_growing(sea_inside_basins):
         f"the delineation makes this legitimate, re-derive the figure and say in this "
         f"docstring what moved it — R-01 (OS Mean High Water as the coast) is the "
         f"change most likely to."
+    )
+
+
+# Rivers that share an estuary, each found by its name in the survey and a box around
+# its own freshwater course, (E min, E max, N min, N max) in EPSG:27700. The boxes keep
+# a name to the river meant: there are several Esks, Dons and Derwents.
+SHARED_ESTUARIES = {
+    "the Solway": {
+        "River Nith": (250_000, 310_000, 560_000, 620_000),
+        "River Annan": (300_000, 325_000, 560_000, 620_000),
+        "River Esk": (325_000, 345_000, 565_000, 600_000),
+        "River Eden": (330_000, 390_000, 490_000, 570_000),
+    },
+    "the Humber": {
+        "River Trent": (380_000, 490_000, 300_000, 420_000),
+        "River Aire": (380_000, 470_000, 410_000, 470_000),
+        "River Don": (410_000, 470_000, 390_000, 420_000),
+    },
+    "the Tay": {
+        "River Tay": (260_000, 320_000, 720_000, 780_000),
+        "River Earn": (260_000, 320_000, 700_000, 730_000),
+    },
+    "the Severn": {
+        "Afon Hafren": (370_000, 395_000, 205_000, 240_000),
+        "Afon Gwy": (320_000, 360_000, 195_000, 250_000),
+    },
+    "the Thames": {
+        "River Thames": (400_000, 530_000, 160_000, 200_000),
+        "River Lea": (500_000, 540_000, 180_000, 230_000),
+        "River Medway": (540_000, 580_000, 130_000, 175_000),
+    },
+}
+
+
+def test_rivers_that_share_an_estuary_are_separate_basins():
+    """**A shared estuary is not a shared catchment** (PLAN.md §4.1, D-080, D-120).
+
+    The fault the sea-network tests above stopped seeing once D-119 trimmed the
+    outlines: Terrain 50 gives the sea heights, the delineation took them for ground,
+    and every river entering a firth drained to one sink. On the build before D-120 the
+    Nith and the Annan were one basin, the Aire and the Don were one ("River Aire",
+    11,873.5 km², unanchored), and the Lea and the Medway were one.
+
+    Each river is found by name inside a box around its own course, and given the
+    basin holding most of its length there. Within an estuary no two may share one. No
+    threshold, and nothing that a change of granularity can pass by accident: an
+    amalgam puts two named rivers in one basin, and that is all this asks.
+    """
+    pyogrio = pytest.importorskip("pyogrio", reason="pyogrio reads the GeoPackage")
+    if not NETWORK.exists():
+        pytest.skip(f"{paths.rel(NETWORK)} does not exist; the export stage has not run")
+    names = sorted({n for rivers in SHARED_ESTUARIES.values() for n in rivers})
+    links = pyogrio.read_dataframe(
+        NETWORK, layer="link", read_geometry=False,
+        columns=["name", "form", "to_node", "length_m", "basin_id"],
+        where="form = 'inlandRiver' AND name IN ("
+        + ", ".join(f"'{n}'" for n in names) + ")",
+    )
+    nodes = pyogrio.read_dataframe(
+        NETWORK, layer="node", read_geometry=False,
+        columns=["node_id", "easting", "northing"],
+    ).set_index("node_id")
+    links = links.join(nodes, on="to_node")
+
+    shared = []
+    for estuary, rivers in SHARED_ESTUARIES.items():
+        basin_of = {}
+        for name, (e0, e1, n0, n1) in rivers.items():
+            here = links[
+                (links["name"] == name)
+                & links["easting"].between(e0, e1)
+                & links["northing"].between(n0, n1)
+            ]
+            # The presence half: a river that cannot be found here is not "separate".
+            assert here["length_m"].sum() > 10_000, (
+                f"{name} has only {here['length_m'].sum() / 1000:,.1f} km of "
+                f"inlandRiver in its box; the survey or the box has changed"
+            )
+            by_basin = here.groupby("basin_id")["length_m"].sum()
+            assert len(by_basin), f"no link of {name} in its box has a basin"
+            basin_of[name] = by_basin.idxmax()
+        seen = {}
+        for name, basin in basin_of.items():
+            if basin in seen:
+                shared.append(f"{estuary}: {seen[basin]} and {name} are both {basin}")
+            seen.setdefault(basin, name)
+    assert not shared, (
+        "rivers that share an estuary have been delineated as one catchment. The "
+        "delineation is treating tidal water as ground (D-080, D-120):\n      "
+        + "\n      ".join(shared)
     )

@@ -24,6 +24,7 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import rasterio
 from rasterio.transform import from_origin  # noqa: F401  (grid arithmetic below)
 
@@ -160,8 +161,9 @@ def _mosaic() -> dict:
         dst.write(grid, 1)
 
     covered = int((grid != nodata).sum())
-    # The sea is masked out of Terrain 50. That is not a gap: a node standing on
-    # nodata is confirmation that it is at tidal water (§6).
+    # Most of the sea is masked out of Terrain 50; a node standing on nodata is at tidal
+    # water (§6). Not all of it is: about 31,000 km2 of sea carries heights, and
+    # `_ground` takes that out for the delineation (D-120).
     log.detail(
         f"    {covered / grid.size:.1%} of the national grid carries an elevation; "
         "the rest is sea, which the product masks out"
@@ -178,179 +180,271 @@ def _mosaic() -> dict:
     }
 
 
-def _write_stream_vector() -> Path:
-    """The network as a vector file, for WhiteboxTools to burn.
+def _ground() -> np.ndarray:
+    """Where the delineation runs: cells that carry a height AND lie above high water.
 
-    Shapefile because that is what WhiteboxTools reads; it is an interim artefact and
-    never published, so its limitations do not reach anything a consumer sees.
+    **"Has a height" is not "is ground" (D-119, D-120).** Terrain 50 masks most of the
+    sea, but not all of it: about 31,000 km2 of sea carries heights, 99.7% of them at or
+    below 0 m, through the Solway, the Firths, Morecambe Bay, the Wash and every large
+    estuary. Treated as land, that water joined every river entering a firth into one
+    sink, and the Nith, the Annan, the Clyde and the Isle of Bute came out as one basin.
 
-    **Clipped to the raster's own extent, and this is not tidiness.** Handed stream
-    geometry that lies outside the DEM, WhiteboxTools' `FillBurn` returns success and
-    writes a raster of NaN and 3.3e38 — 185 million cells of it, with not one valid
-    value, and nothing in the return code or the log to say so. It cost two builds to
-    find, and the give-away was that the same call over a bbox-read subset of the same
-    streams was exact. Links outside the extent are counted and named here rather than
-    dropped quietly, because a link with no terrain under it is itself a finding.
+    The line is Boundary-Line's `high_water`, polygonised exactly as the `high_water`
+    stage does it, and NOT the `country_region` polygons. Those run past high water to
+    the low-water limit (3,531 km2 more on this grid), so the Humber, the Severn below
+    Gloucester and the inner Solway are inside them, and with that mask the Trent and
+    the Ouse came out as one 22,100 km2 basin, the Severn and the Wye as one of
+    15,611 km2, and the Eden, the Border Esk and the Annan as one. **A shared estuary is
+    not a shared catchment**, and the high water line is where the estuary begins.
     """
-    import geopandas as gpd
-    import shapely
+    from rasterio.features import rasterize
+
+    from .high_water import land_above_high_water
 
     with rasterio.open(raster.UNCONDITIONED) as ds:
-        b = ds.bounds
-    box = shapely.box(b.left, b.bottom, b.right, b.top)
+        heights = ds.read(1)
+        nodata = ds.nodata
+        transform = ds.transform
+    has_height = ~np.isclose(heights, nodata)
+    above = rasterize(
+        [(land_above_high_water(), 1)],
+        out_shape=heights.shape,
+        transform=transform,
+        fill=0,
+        dtype="uint8",
+    ).astype(bool)
+    ground = has_height & above
+    sea_with_heights = has_height & ~above
+    km2 = (abs(transform.a) ** 2) / 1e6
+    log.detail(
+        f"    {int(sea_with_heights.sum()) * km2:,.0f} km2 of Terrain 50 heights lie "
+        f"below the high water line ({np.mean(heights[sea_with_heights] <= 0):.1%} of "
+        f"them at or below 0 m) and are taken as sea; "
+        f"{int(ground.sum()) * km2:,.0f} km2 of ground is delineated"
+    )
+    return ground
+
+
+def _stream_cells(shape: tuple[int, int], transform) -> np.ndarray:
+    """The cells the survey's channels run through, for the burn.
+
+    Only `terrain.burn_forms` (conf/params.yml says why tidal water and canals are
+    left out). A link outside the grid simply rasterises to nothing; it is counted, not
+    dropped quietly, because a link with no terrain under it is itself a finding.
+    """
+    import shapely
+    from rasterio.features import rasterize
 
     forms = config.param("terrain.burn_forms")
     placeholders = ", ".join(f"'{f}'" for f in forms)
     frame = db.df(
-        f"SELECT link_id, form, ST_AsWKB(geom) AS wkb FROM link "
+        f"SELECT link_id, ST_AsWKB(geom) AS wkb FROM link "
         f"WHERE form IN ({placeholders}) ORDER BY link_id"
     )
     excluded = db.scalar(
         f"SELECT count(*) FROM link WHERE form NOT IN ({placeholders})"
     )
     geoms = [shapely.from_wkb(bytes(w)) for w in frame["wkb"]]
-    inside = shapely.intersects(box, geoms)
-    dropped = int((~inside).sum())
-
-    kept = [g for g, keep in zip(geoms, inside) if keep]
-    # A link that straddles the edge is cut at it, so nothing outside reaches the tool.
-    clipped = [
-        g if shapely.contains(box, g) else shapely.intersection(box, g) for g in kept
-    ]
-    gdf = gpd.GeoDataFrame(
-        {"link_id": frame.loc[inside, "link_id"].to_numpy()},
-        geometry=clipped,
-        crs=config.param("crs.working"),
-    )
-    gdf = gdf[~gdf.geometry.is_empty]
-
-    out = paths.INTERIM / "network_streams.shp"
-    for suffix in (".shp", ".shx", ".dbf", ".prj", ".cpg"):
-        out.with_suffix(suffix).unlink(missing_ok=True)
-    gdf.to_file(out)
+    height, width = shape
+    left, top = transform.c, transform.f
+    box = shapely.box(left, top + height * transform.e, left + width * transform.a, top)
+    outside = int((~shapely.intersects(box, geoms)).sum())
+    cells = rasterize(
+        ((g, 1) for g in geoms),
+        out_shape=shape,
+        transform=transform,
+        fill=0,
+        dtype="uint8",
+    ).astype(bool)
     log.detail(
-        f"    {len(gdf):,} links written for burning ({', '.join(forms)}); "
-        f"{excluded:,} excluded by form and {dropped:,} more lie wholly outside the "
-        "terrain extent"
+        f"    {len(geoms):,} links burned ({', '.join(forms)}) through "
+        f"{int(cells.sum()):,} cells; {excluded:,} excluded by form and {outside:,} more "
+        "lie wholly outside the terrain extent"
     )
-    return out
+    return cells
 
 
-def _burn(streams: Path) -> None:
-    """Burn the network into the surface, for delineation only.
+def _burn() -> int:
+    """Burn the network into the surface, for delineation only, by a bounded depth.
 
     A 50 m surface gives no gradient at all across embanked or levelled ground, so
-    without this the delineation wanders. **The tool matters here.** Subtracting a
-    fixed depth along the rasterised lines — the obvious thing, and what this stage
-    did first — cuts a *flat* trench, and flow direction along a flat trench is
-    arbitrary: the delineation then wanders along the channel instead of across it.
-    WhiteboxTools' `FillBurn` implements Saunders (1999), which incises the stream so
-    that it descends monotonically to its outlet, and that is the property the
-    delineation actually needs.
+    without this the delineation wanders. Each cell a channel runs through is lowered
+    by `terrain.burn_depth_m`, and the breaching that follows carves the rest.
 
-    The result is named `burned` and `filled` so that `rewt.raster` will refuse to
-    sample it for a direction check (D-007).
-    """
-    wbt = _whitebox()
-    rc = wbt.fill_burn(
-        dem=raster.UNCONDITIONED.name,
-        streams=streams.name,
-        output=raster.BURNED.name,
-    )
-    if rc != 0:
-        raise StageError(f"WhiteboxTools fill_burn returned {rc}")
-    # A burned surface is the terrain minus a burn depth, so the plausible range is
-    # the terrain's own, slack at the bottom. Britain's highest ground is 1,345 m.
-    raster.assert_usable(raster.BURNED, "WhiteboxTools fill_burn", (-500.0, 1400.0))
+    **Bounded, and not WhiteboxTools' `FillBurn`, which this stage used to call (D-120).**
+    `FillBurn` lowers the channels by about 10,000 m and then fills. A trench that deep
+    is lower than any watershed, so wherever the survey's channels join across a divide
+    -- a feeder, a drain, a bifurcation -- the water follows the trench across it, and
+    a river whose trench ends in a pit at its tidal limit drains through its neighbours'.
+    Measured with the sea masked at high water: one basin of 24,197 km2 holding the
+    Severn, the Trent, the Don and the Mersey, the Tweed with the Clyde, the Tay with
+    the Forth. Its output was written and never read, which is why that was not seen.
+    A burn no deeper than a few metres cannot carry water over a divide that the
+    terrain can resolve, and Terrain 50's RMSE is about 4 m.
 
-
-def _sea_as_outlet() -> None:
-    """Give the sea an elevation, so that water can leave the land.
-
-    Terrain 50 masks the sea out, and a masked cell is a **wall**: WhiteboxTools will
-    not route flow into nodata. Left that way, water cannot leave England and Wales at
-    all, and the conditioning pools the entire country into whatever its lowest land
-    cell happens to be. Measured: 72 million cells — 88% of the land — draining to one
-    node at -3.2 m in the Somerset Levels behind Bridgwater Bay, which is genuinely the
-    lowest ground in the country and therefore a completely plausible-looking answer.
-
-    So the sea is written in below every land cell. It is not terrain and is never
-    sampled as terrain: this raster exists only to delineate, it is named for what it
-    is, and `rewt.raster` refuses it for any question about elevation.
+    The result is named `burned` so that `rewt.raster` will refuse to sample it for a
+    direction check (D-007).
     """
     with rasterio.open(raster.UNCONDITIONED) as src:
+        profile = src.profile
+        dem = src.read(1)
+        nodata = src.nodata
+        transform = src.transform
+    streams = _stream_cells(dem.shape, transform) & ~np.isclose(dem, nodata)
+    depth = float(config.param("terrain.burn_depth_m"))
+    dem[streams] -= depth
+    profile.update(BIGTIFF="YES")
+    with rasterio.open(raster.BURNED, "w", **profile) as dst:
+        dst.write(dem, 1)
+    # A burned surface is the terrain minus the burn depth. Britain's highest ground is
+    # 1,345 m.
+    raster.assert_usable(raster.BURNED, "the burn", (-500.0, 1400.0))
+    log.detail(f"    {int(streams.sum()):,} cells lowered by {depth:g} m")
+    return int(streams.sum())
+
+
+def _sea_as_outlet(ground: np.ndarray) -> None:
+    """Give the sea an elevation, so that water can leave the land.
+
+    **The burned surface, and this is not a detail (D-120).** This read the
+    unconditioned raster, so the burn written just before it reached nothing.
+
+    A masked cell is a **wall**: WhiteboxTools will not route flow into nodata. Left
+    that way, water cannot leave England and Wales at all, and the conditioning pools
+    the entire country into whatever its lowest land cell happens to be. Measured: 72
+    million cells — 88% of the land — draining to one node at -3.2 m in the Somerset
+    Levels behind Bridgwater Bay, which is genuinely the lowest ground in the country
+    and therefore a completely plausible-looking answer.
+
+    So the sea — everything that is not `ground`, which includes the sea Terrain 50
+    gives heights to — is written in below every land cell. It is not terrain and is
+    never sampled as terrain: this raster exists only to delineate, it is named for what
+    it is, and `rewt.raster` refuses it for any question about elevation.
+    """
+    with rasterio.open(raster.BURNED) as src:
         profile = src.profile
         dem = src.read(1)
         nodata = src.nodata
 
     from scipy import ndimage
 
-    sea = np.isclose(dem, nodata)
-    land_min = float(dem[~sea].min())
+    sea = ~ground
+    land_min = float(dem[ground].min())
     sea_level = land_min - float(config.param("terrain.sea_depth_below_land_m"))
 
     # Only a MARGIN of sea is written in, not the whole of it. The sea has to be an
-    # outlet at the coast and nowhere else, and giving all 102 million of its cells a
-    # value more than doubles the conditioning's work for no gain -- breaching went
-    # from seven minutes to over thirty. Beyond the margin the raster stays nodata, so
-    # the margin's outer rim is the edge of the data, which is what an outlet is.
+    # outlet at the coast and nowhere else, and giving all of it a value more than
+    # doubles the conditioning's work for no gain. Beyond the margin the raster is
+    # nodata, so the margin's outer rim is the edge of the data, which is what an
+    # outlet is.
     margin_cells = int(config.param("terrain.sea_margin_cells"))
-    near_land = ndimage.binary_dilation(~sea, iterations=margin_cells)
+    near_land = ndimage.binary_dilation(ground, iterations=margin_cells)
     margin = sea & near_land
+    dem[sea] = nodata
     dem[margin] = sea_level
     profile.update(BIGTIFF="YES")
     with rasterio.open(raster.HYDRO, "w", **profile) as dst:
         dst.write(dem, 1)
     log.detail(
         f"    a {margin_cells * 50:,.0f} m sea margin -- {int(margin.sum()):,} cells "
-        f"of {int(sea.sum()):,} -- set to {sea_level:,.1f} m, below the lowest land at "
-        f"{land_min:,.1f} m, so that coastal water has somewhere to go"
+        f"-- set to {sea_level:,.1f} m, below the lowest ground at {land_min:,.1f} m, "
+        "so that coastal water has somewhere to go"
     )
 
 
-def _pour_points() -> Path:
-    """River mouths, taken from the survey's own tidal termini.
+# WhiteboxTools' D8 pointer: 64 128 1 / 32 . 2 / 16 8 4, and 0 for no flow.
+_D8_STEP = {1: (-1, 1), 2: (0, 1), 4: (1, 1), 8: (1, 0), 16: (1, -1), 32: (0, -1),
+            64: (-1, -1), 128: (-1, 0)}
+
+
+def _pour_points(ground: np.ndarray, transform) -> tuple[Path, int]:
+    """River mouths: the last cell of ground on the way to the sea, for every node.
 
     A basin has one outlet, which is what makes "what share of this basin can reach its
     own sea?" a complete question (PLAN.md §6). Delineating to the edge of the data
     cannot give that, because a connected sea is one edge and would return one basin
-    for the country. Delineating to *these* points gives a catchment per river mouth,
-    anchored to a node the network actually contains.
+    for the country.
 
-    They come from `form = tidalRiver`, never from a coastline (§5), and they are taken
-    from anywhere — including Scotland, because the Border Esk's mouth is in
-    Dumfriesshire and a basin seeded only inside England and Wales would strand it.
+    **Traced, not snapped (D-120).** These were the survey's tidal termini snapped to
+    the largest flow accumulation within 500 m. With the sea masked at high water most
+    termini stand in it, and a snap on a flat sea finds nothing. So the flow is followed
+    instead: from every node of the survey that stands on ground, down the D8 pointer to
+    the last cell of ground before the sea. That cell is where that node's water meets
+    the sea, every node is upstream of its own mouth by construction, and a mouth
+    reached by any node is a pour point if at least `basins.flow_accumulation_cells`
+    drain to it. Smaller ones are a reporting granularity, not a catchment.
+
+    Nodes are taken from anywhere, including Scotland, because the Border Esk's mouth
+    is in Dumfriesshire and a basin seeded only inside England and Wales would strand it.
     """
     import geopandas as gpd
 
-    frame = db.df(
-        """
-        WITH outflow AS (SELECT DISTINCT from_node AS node_id FROM link),
-             inflow  AS (SELECT DISTINCT to_node   AS node_id FROM link)
-        SELECT n.node_id, n.easting, n.northing
-        FROM node n
-        JOIN inflow i ON i.node_id = n.node_id
-        LEFT JOIN outflow o ON o.node_id = n.node_id
-        WHERE o.node_id IS NULL AND n.terminus = 'tidal'
-        ORDER BY n.node_id
-        """
-    )
-    if frame.empty:
-        raise StageError(
-            "no tidal termini to delineate from. A basin is the catchment of an outlet; "
-            "without outlets there is nothing to delineate to."
+    nodes = db.df("SELECT node_id, easting, northing FROM node ORDER BY node_id")
+    if nodes.empty:
+        raise StageError("node is empty; there is nothing to delineate to")
+    height, width = ground.shape
+    with rasterio.open(raster.D8_POINTER) as ds:
+        pointer = ds.read(1)
+        rows, cols = raster.grid_indices(
+            ds, nodes["easting"].to_numpy(), nodes["northing"].to_numpy()
         )
+    inside = (rows >= 0) & (rows < height) & (cols >= 0) & (cols < width)
+    start = np.flatnonzero(inside)
+    start = start[ground[rows[start], cols[start]]]
+    r, c = rows[start].copy(), cols[start].copy()
+
+    dr = np.zeros(256, dtype=np.int64)
+    dc = np.zeros(256, dtype=np.int64)
+    for code, (y, x) in _D8_STEP.items():
+        dr[code], dc[code] = y, x
+    active = np.ones(len(r), dtype=bool)
+    pit = np.zeros(len(r), dtype=bool)
+    for _ in range(height * width):
+        idx = np.flatnonzero(active)
+        if not len(idx):
+            break
+        code = pointer[r[idx], c[idx]].astype(np.int64)
+        valid = np.isin(code, list(_D8_STEP))
+        pit[idx[~valid]] = True
+        nr = r[idx] + dr[np.where(valid, code, 0)]
+        nc = c[idx] + dc[np.where(valid, code, 0)]
+        off = (nr < 0) | (nr >= height) | (nc < 0) | (nc >= width)
+        to_sea = off | ~ground[np.clip(nr, 0, height - 1), np.clip(nc, 0, width - 1)]
+        stop = ~valid | to_sea
+        active[idx[stop]] = False
+        go = idx[~stop]
+        r[go], c[go] = nr[~stop], nc[~stop]
+    if active.any():  # pragma: no cover - a D8 pointer from a breached surface has no cycle
+        raise StageError(f"{int(active.sum())} flow paths never reached the sea")
+
+    del pointer
+    mouths = pd.DataFrame({"row": r[~pit], "col": c[~pit]}).drop_duplicates()
+    with rasterio.open(raster.FLOW_ACC) as ds:
+        mx = transform.c + (mouths["col"].to_numpy() + 0.5) * transform.a
+        my = transform.f + (mouths["row"].to_numpy() + 0.5) * transform.e
+        mouths["cells"] = [v[0] for v in ds.sample(zip(mx, my))]
+    minimum = float(config.param("basins.flow_accumulation_cells"))
+    kept = mouths[mouths["cells"] >= minimum].sort_values(["row", "col"])
+    if kept.empty:
+        raise StageError("no node's water reaches the sea; there is nothing to delineate to")
+    kept = kept.assign(pid=np.arange(1, len(kept) + 1))
+    x = transform.c + (kept["col"].to_numpy() + 0.5) * transform.a
+    y = transform.f + (kept["row"].to_numpy() + 0.5) * transform.e
     gdf = gpd.GeoDataFrame(
-        {"node_id": frame["node_id"]},
-        geometry=gpd.points_from_xy(frame["easting"], frame["northing"]),
+        {"pid": kept["pid"].to_numpy()},
+        geometry=gpd.points_from_xy(x, y),
         crs=config.param("crs.working"),
     )
     out = paths.INTERIM / "pour_points.shp"
     for suffix in (".shp", ".shx", ".dbf", ".prj", ".cpg"):
         out.with_suffix(suffix).unlink(missing_ok=True)
     gdf.to_file(out)
-    log.detail(f"    {len(gdf):,} river mouths to delineate to")
-    return out
+    log.detail(
+        f"    {len(start):,} of {len(nodes):,} survey nodes stand on ground; their water "
+        f"meets the sea at {len(mouths):,} mouths, {len(kept):,} of them draining at "
+        f"least {minimum:,.0f} cells; {int(pit.sum()):,} reach a cell with no outflow"
+    )
+    return out, len(kept)
 
 
 def _whitebox():
@@ -385,11 +479,13 @@ def _whitebox():
 
 
 def _inputs_digest() -> dict:
-    """What this stage actually reads: the acquired tiles, and the survey's links and
-    nodes. **Add a column or a table here when the stage starts reading one** — what
-    is missing from this digest is invisible to the cache (D-107)."""
-    acq = acquire.acquisition("os_terrain_50")
-    out = {"os_terrain_50": [acq.issue, acq.sha256] if acq else None}
+    """What this stage actually reads: the acquired tiles and Boundary-Line, and the
+    survey's links and nodes. **Add a column or a table here when the stage starts
+    reading one** — what is missing from this digest is invisible to the cache (D-107)."""
+    out = {}
+    for source in ("os_terrain_50", "os_boundary_line"):
+        acq = acquire.acquisition(source)
+        out[source] = [acq.issue, acq.sha256] if acq else None
     if not paths.DB_PATH.exists():
         return out
     con = db.current()
@@ -410,7 +506,7 @@ def _inputs_digest() -> dict:
 @PIPELINE.stage(
     "terrain",
     "Terrain 50 mosaic, and the conditioned surface basins are delineated on",
-    reads=["raw_os_terrain_50", "link"],
+    reads=["raw_os_terrain_50", "raw_os_boundary_line", "link", "node"],
     writes=[
         "terrain50_unconditioned",
         "terrain50_conditioned",
@@ -418,7 +514,7 @@ def _inputs_digest() -> dict:
         "terrain50_basins",
     ],
     params=["terrain", "crs", "basins"],
-    sources=["os_terrain_50"],
+    sources=["os_terrain_50", "os_boundary_line"],
     content=lambda: _inputs_digest(),
     plumbing=("rewt", "rewt.acquire", "rewt.config", "rewt.db", "rewt.paths",
               "rewt.pipeline", "rewt.report"),
@@ -426,11 +522,14 @@ def _inputs_digest() -> dict:
 def run() -> dict:
     detail = _mosaic()
 
-    log.info("  burning the network for delineation (never for a direction check)")
-    streams = _write_stream_vector()
-    _burn(streams)
+    log.info("  where the ground ends: Terrain 50 above the high water line (D-120)")
+    ground = _ground()
+    detail["ground_cells"] = int(ground.sum())
 
-    _sea_as_outlet()
+    log.info("  burning the network for delineation (never for a direction check)")
+    detail["burned_cells"] = _burn()
+
+    _sea_as_outlet(ground)
 
     wbt = _whitebox()
     log.info("  breaching depressions — breach, do not fill (PLAN.md §5)")
@@ -459,13 +558,10 @@ def run() -> dict:
         raise StageError(f"WhiteboxTools find_no_flow_cells returned {rc}")
     with rasterio.open(no_flow) as ds:
         flags = ds.read(1)
-    with rasterio.open(raster.UNCONDITIONED) as ds:
-        land = ds.read(1) != ds.nodata
-    stuck = int(np.count_nonzero(np.isfinite(flags) & (flags > 0) & land))
-    land_cells = detail["land_cells"]
+    stuck = int(np.count_nonzero(np.isfinite(flags) & (flags > 0) & ground))
     log.detail(
-        f"    {stuck:,} land cells have no downslope neighbour after breaching "
-        f"({stuck / land_cells:.4%} of land)"
+        f"    {stuck:,} cells of ground have no downslope neighbour after breaching "
+        f"({stuck / detail['ground_cells']:.4%} of ground)"
     )
     detail["no_flow_cells"] = stuck
 
@@ -485,26 +581,18 @@ def run() -> dict:
         if rc != 0:
             raise StageError(f"WhiteboxTools {fn.__name__} returned {rc}")
 
-    # Delineate to the network's own river mouths, not to the edge of the data.
-    # `Basins` delineates everything draining to the data edge, and with the sea
-    # written in as an outlet that edge is one connected surface — so it returns the
-    # country as a single basin. A catchment per river mouth is both what §4.1 needs
-    # and what makes `basin.outlet_node` mean something.
+    # Delineate to river mouths, not to the edge of the data. `Basins` delineates
+    # everything draining to the data edge, and with the sea written in as an outlet
+    # that edge is one connected surface — so it returns the country as a single basin.
+    # A catchment per river mouth is both what §4.1 needs and what makes
+    # `basin.outlet_node` mean something.
     log.info("  delineating a catchment for each river mouth")
-    pour = _pour_points()
-    snapped = paths.INTERIM / "pour_points_snapped.shp"
-    rc = wbt.snap_pour_points(
-        pour_pts=pour.name,
-        flow_accum=raster.FLOW_ACC.name,
-        output=snapped.name,
-        snap_dist=float(config.param("basins.pour_point_snap_m")),
-    )
-    if rc != 0:
-        raise StageError(f"WhiteboxTools snap_pour_points returned {rc}")
-
+    with rasterio.open(raster.UNCONDITIONED) as ds:
+        transform = ds.transform
+    pour, detail["pour_points"] = _pour_points(ground, transform)
     rc = wbt.watershed(
         d8_pntr=raster.D8_POINTER.name,
-        pour_pts=snapped.name,
+        pour_pts=pour.name,
         output=raster.BASINS.name,
     )
     if rc != 0:
@@ -517,7 +605,22 @@ def run() -> dict:
         band = ds.read(1)
         profile = ds.profile
         bnd = ds.nodata if ds.nodata is not None else -32768.0
-    band = np.where(land, band, bnd)
+    band = np.where(ground, band, bnd)
+    # A basin is numbered by its pour point, and nothing downstream may assume that
+    # without it being checked: each pour point must stand in the basin of its own id.
+    import geopandas as gpd
+
+    points = gpd.read_file(pour)
+    pr, pc = rasterio.transform.rowcol(
+        transform, points.geometry.x.to_numpy(), points.geometry.y.to_numpy(), op=np.floor
+    )
+    pr, pc = np.asarray(pr, dtype=np.int64), np.asarray(pc, dtype=np.int64)
+    wrong = int((band[pr, pc] != points["pid"].to_numpy()).sum())
+    if wrong:
+        raise StageError(
+            f"{wrong:,} of {len(points):,} pour points do not stand in the basin "
+            "numbered for them; WhiteboxTools' watershed has changed how it numbers"
+        )
     profile.update(BIGTIFF="YES")
     with rasterio.open(raster.BASINS, "w", **profile) as dst:
         dst.write(band, 1)

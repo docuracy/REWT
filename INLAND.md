@@ -15,10 +15,12 @@ this file says what is being worked on now and what is not. Coastal connections 
 
 ## Goal and definition of done
 
-"Stranded" means in-scope network reaching neither tidal water nor the sea layer, leaving
-out the River Nith and River Earn estuary amalgams (R-02). It is **1,501 km** now, down
-from 3,765 km: 36 judgements of places, and level canals made two-way (D-112). A
-further 2,876 km reaches the sea layer only; that is coastal, and is reported but not
+"Stranded" means in-scope network reaching neither tidal water nor the sea layer. It is **1,514 km** now,
+down from 3,765 km: 36 judgements of places, and level canals made two-way (D-112). It
+was 1,501 km leaving out the River Nith and River Earn estuary amalgams (R-02); D-120
+split them into catchments that are out of scope, and added 14 km: four dead ends,
+10 km, in network it brought into scope, and 3 km more behind existing ones. A further 2,559 km reaches the sea layer
+only; that is coastal, and is reported but not
 worked on. Every build writes these figures and the ranked queue to `published/audit/`
 (`inland.json`, `inland_basins.csv`, `inland_queue.csv`).
 
@@ -26,9 +28,9 @@ The 4 September build had 3,894 km: 62 km of that was duplicated line (D-108) an
 the two excluded groups. Neither change is a repair.
 
 - Stranded length is under 400 km.
-- Every inland dead end stranding 5 km or more (80 today) is closed, or has a
+- Every inland dead end stranding 5 km or more (81 today) is closed, or has a
   person-written reason in `data/curated/`.
-- No in-scope basin has more than 25 km stranded (10 do today).
+- No in-scope basin has more than 25 km stranded (8 do today).
 
 The thresholds are accepted, and are to be revisited after WP3.
 
@@ -41,7 +43,7 @@ The thresholds are accepted, and are to be revisited after WP3.
   (262 s measured): `basins` 130 s, `audit` 66 s, tests 33 s, the rest under 35 s. `terrain` (12½ minutes) is not rerun. If this is still too slow, the next target
   is splitting the scope decision out of `basins`.
 - `sea` is **held** (`build.hold` in `conf/params.yml`) until WP7.
-- `rewt check` fails on one test, the estuary amalgams (R-02), which is parked.
+- `rewt check` passes; the estuary amalgams (R-02) were fixed by D-120.
 
 ## Dividing by basin
 

@@ -24,9 +24,12 @@ from rasterio.windows import Window, from_bounds
 from . import config, paths
 
 UNCONDITIONED = paths.INTERIM / "terrain50_unconditioned.tif"
-BURNED = paths.INTERIM / "terrain50_burned_filled.tif"
-# The delineation surface: the burned DEM with the sea written in below every land
-# cell, so that water can leave the land. Not terrain, and never sampled as terrain.
+# The network burned in by a bounded depth (D-120). It was `terrain50_burned_filled.tif`
+# while WhiteboxTools' FillBurn wrote it, and nothing read it then.
+BURNED = paths.INTERIM / "terrain50_burned.tif"
+# The delineation surface: the burned DEM with the sea -- everything below the high
+# water line -- written in below every land cell, so that water can leave the land.
+# Not terrain, and never sampled as terrain.
 HYDRO = paths.INTERIM / "terrain50_hydro_conditioned_sea.tif"
 CONDITIONED = paths.INTERIM / "terrain50_conditioned_breached.tif"
 D8_POINTER = paths.INTERIM / "terrain50_d8_pointer.tif"

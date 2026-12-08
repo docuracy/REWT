@@ -186,10 +186,14 @@ rules:
     evidence:
       - kind: basin
         id: rewt:basin/54261d5c6c
-        note: labelled River Earn; 4,176.3 km2, 4.0% in England or Wales
+        note: >-
+          labelled River Earn; 4,176.3 km2, 4.0% in England or Wales. A basin id
+          follows its tidal terminus, and since D-120 this one names the River Tay.
       - kind: basin
         id: rewt:basin/00d61efbeb
-        note: labelled River Nith; 9,655.0 km2, 8.2% in England or Wales
+        note: >-
+          labelled River Nith; 9,655.0 km2, 8.2% in England or Wales. Since D-120
+          this id names the River Eden, which now holds the Solway's terminus.
       - kind: point
         id: "375000,742000"
         note: open sea off Arbroath, inside the River Earn polygon
@@ -200,7 +204,8 @@ rules:
         id: rewt:basin-unanchored/1523
         note: >-
           labelled River Aire; 11,873.5 km2, outlet_node NULL, 100% in England or
-          Wales. The coalescence no scope figure can see.
+          Wales. The coalescence no scope figure can see. Since D-120 the id names
+          no basin: the Aire and the Don are separate catchments.
     supersedes: []
     raised: 2026-09-03
     raised_by: rewt-46

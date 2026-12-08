@@ -170,3 +170,43 @@ def test_a_conditioned_surface_is_refused_for_a_direction_check():
         with pytest.raises(raster.ConditioningError):
             raster.assert_unconditioned(path)
     raster.assert_unconditioned(raster.UNCONDITIONED)      # must not raise
+
+
+def test_the_burn_reaches_the_conditioned_surface():
+    """**The surface basins are delineated on carries the burn** (D-120).
+
+    For months the terrain stage burned the network into one raster and conditioned
+    another: `_sea_as_outlet` read the unconditioned surface, so the burn reached no
+    basin, and every check here passed because each raster was individually fine.
+    What was missing is a check BETWEEN them.
+
+    So: on the cells the burn lowered, the conditioned surface must still be lower than
+    the unconditioned one. Breaching carves and fills a little either way, so this asks
+    for most of them, not all. Measured on the experiment that settled D-120: 94% of
+    burned cells still lowered with the burn, 0.4% with the conditioning reading the
+    unburned surface.
+    """
+    from rewt import config
+
+    for path in (raster.UNCONDITIONED, raster.BURNED, raster.CONDITIONED):
+        if not path.exists():
+            pytest.skip(f"{paths.rel(path)} has not been produced yet — run the terrain stage")
+    unconditioned, nodata, _, _, _ = _sample(raster.UNCONDITIONED)
+    burned, _, _, _, _ = _sample(raster.BURNED)
+    conditioned, conditioned_nodata, _, _, _ = _sample(raster.CONDITIONED)
+    depth = float(config.param("terrain.burn_depth_m"))
+
+    ground = ~np.isclose(unconditioned, nodata) & ~np.isclose(conditioned, conditioned_nodata)
+    lowered = ground & (unconditioned - burned > depth / 2)
+    # The presence half: an absence asserted over nothing proves nothing.
+    assert lowered.sum() > 1_000, (
+        f"only {int(lowered.sum()):,} sampled cells of {paths.rel(raster.BURNED)} are "
+        f"lowered by the {depth:g} m burn; the burn itself did not happen"
+    )
+    still = conditioned[lowered] < unconditioned[lowered] - depth / 2
+    assert still.mean() > 0.5, (
+        f"{still.mean():.1%} of the {int(lowered.sum()):,} sampled cells the burn "
+        f"lowered are still lowered in {paths.rel(raster.CONDITIONED)}. The conditioning "
+        "is not reading the burned surface, and the basins are delineated as if the "
+        "network had never been burned (D-120)."
+    )

@@ -33,8 +33,9 @@ from rewt import config, db  # noqa: E402
 OUT = ROOT / "data" / "interim" / "precanal"
 JUDGED = ROOT / "data" / "curated" / "waterways.csv"
 
-# The two estuary amalgams the yardstick leaves out (INLAND.md, R-02).
-_NOT_COUNTED = ("rewt:basin/00d61efbeb", "rewt:basin/54261d5c6c")
+# The basins the yardstick leaves out (INLAND.md), read rather than copied: this held
+# the two estuary amalgams by id, and D-120 emptied the list in conf/params.yml.
+_NOT_COUNTED = tuple(config.param("inland.excluded_basins"))
 
 _EDGES = """
 SELECT e.edge_id, e.link_id, e.from_node, e.to_node, e.length_m, e.form, e.origin,

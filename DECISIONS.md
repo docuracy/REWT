@@ -4755,8 +4755,101 @@ in-scope area 161,531 to 150,268 km²; sea network inside in-scope basins 2,896.
 lost their basin.
 
 **Not fixed:** rivers sharing a firth still come out as one basin (R-02), as River Nith
-and River Earn do, and no test now shows it.
+and River Earn do, and no test now shows it. *Fixed by D-120, which also found that the
+country polygons stop at low water, not Mean High Water.*
 
 **Found on the way, and not changed:** the `terrain` stage burns the network into the
 surface and then conditions the unburned one (`_sea_as_outlet` reads the unconditioned
 raster), so the burn has no effect on any basin. Using it would move every boundary.
+*Fixed by D-120.*
+
+---
+
+## D-120 — Basins are delineated to each river's own mouth, at high water, with the burn in
+
+*2026-12-08.* Stephen asked for both faults D-119 left to be fixed.
+
+**The burn.** `_burn` wrote one raster and the conditioning read another, so no basin
+ever saw the network. Using it as written does not work either: WhiteboxTools'
+`FillBurn` lowers channels by about 10,000 m, so wherever the survey joins two rivers
+across a divide it joins their catchments, and one basin of 24,197 km² held the Severn,
+the Trent, the Don and the Mersey. The channel cells are now lowered by
+`terrain.burn_depth_m`, 5 m, and the conditioning reads that surface. Without a burn,
+1,713 km of inlandRiver has its two ends in different basins away from the sea; with
+it, 583 km. Deeper burns gain little and join fenland across drains (the figures are
+in `conf/params.yml`). Direction checks still read the unconditioned surface (D-007).
+
+**The sea.** Ground is now Boundary-Line's high water polygon (the `high_water` stage)
+where Terrain 50 has a height. D-119 clipped to the country polygons, believing they
+stopped at Mean High Water. They run to low water, 3,531 km² more on this grid, and a
+mask on them still joins the Trent to the Ouse and the Severn to the Wye. The
+sea margin is set 50 m below the lowest ground, not 100, to stay inside the range
+`tests/test_rasters.py` allows.
+
+**The pour points.** The 500 m snap to the largest accumulation is gone. Water is traced
+down the D8 pointer from every survey node on ground to the last cell before the sea,
+and each such mouth draining 1 km² or more is a pour point. The tidal water between
+mouths goes to the largest basin its water reaches through the repaired graph. A basin
+with no tidal terminus is anchored on the node where its water leaves it, if any.
+
+**Scope.** Rule two (the downstream end lies in England or Wales) now also tests repair
+nodes and the sea off England and Wales, so a tidal creek beyond low water keeps its
+links. The Nith and Earn exclusion in `inland.excluded_basins` is now empty.
+
+| | D-119 | D-120 |
+|---|---:|---:|
+| basins recorded (in scope) | 1,004 (322) | 3,209 (2,100) |
+| in-scope area | 150,268 km² | 150,266 km² |
+| in-scope median basin | 34.9 km² | 5.7 km² |
+| in-scope links (`link_scope`) | 127,086, 105,490.6 km | 121,599, 100,893.6 km |
+| sea network inside in-scope basins | 201.6 km | 0.0 km |
+| stranded | 1,500.5 km (+67.0 excluded) | 1,514.3 km |
+| inland queue (dead ends) | 655 | 659 |
+| dead ends stranding 5 km or more | 80 | 81 |
+| basins with over 25 km stranded | 10 | 8 |
+| in-scope basins with no outlet node | 91 | 361 (3,157 km²) |
+| `terrain` stage | about 12½ min | 6½ min |
+
+Comparing the published network: 5,667 links (4,765.5 km) left scope, and the
+downstream end of every one is in Scotland. 4,072 were in the Nith amalgam and 1,480 in
+the Earn's, plus 90 on Kirtle Water and 25 on Solway and Tweed burns. 178 links
+(167.6 km) came in: 172 English and Welsh, 82 of them tidal, and 6 on Garvald Burn,
+which now reaches the Tweed. The stranded total grew by 14 km. Four new dead ends
+(10.3 km) are in network D-120 brought into scope, and 3.4 km more lies behind
+existing ones.
+
+Areas to the tidal limit, against NRFA gauged areas quoted from memory and not
+checked:
+
+- Thames 9,965 (Kingston 9,948)
+- Wye 4,059 (Redbrook 4,010)
+- Tweed 4,418 (Norham 4,390)
+- Eden 2,296 (Sheepmount 2,287)
+- Tyne 2,301 (Bywell 2,176)
+- Aire 1,987 (Beal 1,932)
+- Ribble 1,153 (Samlesbury 1,145)
+- Lune 1,007 (Caton 983)
+- Tamar 928 (Gunnislake 917)
+- Annan 937 (925)
+- Nith 1,121 (about 1,230 whole)
+- Earn 883 (Forteviot 782)
+
+**Basin ids moved.** An id follows its tidal terminus, so `rewt:basin/00d61efbeb` now
+names the Eden and `rewt:basin/54261d5c6c` the Tay. R-02's evidence notes say so.
+`tools/precanal/run.py` now reads the exclusion list rather than copying it.
+
+**Not fixed:**
+
+- 361 in-scope basins hold no tidal terminus and no exit, such as the River Brit,
+  whose network stops short of the sea. They were inside amalgams before. Under
+  D-013 they are recorded as unanchored, not given an invented outlet.
+- The Great Ouse splits at tidal water into a basin labelled River Great Ouse
+  (3,036 km²) and one labelled River Cam (3,522 km²).
+- The Tyne is labelled "River South Tyne".
+- 188 ground cells have no flow after breaching.
+- `data/interim/terrain50_burned_filled.tif` and `network_streams.*` are leftovers of
+  the old burn. Nothing reads them, and they are not deleted.
+
+Tests: `test_the_burn_reaches_the_conditioned_surface` and
+`test_rivers_that_share_an_estuary_are_separate_basins`. Each fails on the D-119 build;
+the enclosed-sea pin falls from 201.6 to 0.0.

@@ -16,6 +16,12 @@ it does not carve a path across a watershed. So a second conditioning pass would
 the same basins for ten minutes of work, and the parts that genuinely do change with
 repair — which node is a basin's outlet, and which links are in scope — are graph
 questions, computed here from the repaired graph. See D-028.
+
+(Measured when the burn was WhiteboxTools' FillBurn, whose output the conditioning
+never read. Since D-120 the burn is real and bounded, and the delineation also depends
+on the network through its pour points, which are the mouths the survey's own nodes
+drain to; a connector adds no node of the survey. The argument stands; the figures are
+from before.)
 """
 
 from __future__ import annotations
@@ -35,17 +41,23 @@ NODE_BASIN = artefact("node_basin")
 LINK_SCOPE = artefact("link_scope")
 
 
-def _outlets(node_basin: pd.DataFrame) -> pd.DataFrame:
-    """One outlet node per basin: the tidal terminus with the most water above it.
+def _outlets(node_basin: pd.DataFrame, g: graph.Graph) -> pd.DataFrame:
+    """One outlet node per basin: the tidal terminus with the most water above it, or,
+    where the basin holds none, the node at which its water leaves it.
 
     A basin has one outlet, which is what makes "what share of this basin can reach
     its own sea?" a complete question with a number for an answer (§6). Where a basin
-    holds no tidal terminus at all, that is recorded rather than invented — an
-    unanchored basin is a finding, and its identifier says so (D-013).
+    has neither, that is recorded rather than invented — an unanchored basin is a
+    finding, and its identifier says so (D-013).
+
+    **The second kind is new with D-120.** Rivers that share an estuary are separate
+    basins now, and the estuary's water — terminus included — goes with the largest
+    of them (`basins.place_off_the_ground`). The Nith, the Annan and the Border Esk
+    then hold no terminus of their own; each leaves its basin at one node of the
+    network, where it meets the Solway's water, and that node is its outlet.
     """
     # The REPAIRED graph, not the survey's: a basin's outlet is a property of the
     # network as it now stands, and a reversal or a connector can move it.
-    g = graph.load("edge")
     sinks = g.sinks()
     upstream = g.upstream_length(sinks)
     sink_frame = pd.DataFrame(
@@ -57,10 +69,35 @@ def _outlets(node_basin: pd.DataFrame) -> pd.DataFrame:
     candidates = node_basin.merge(sink_frame, on="node_id", how="inner")
     candidates = candidates[candidates["terminus"] == "tidal"]
     candidates = candidates[candidates["raster_id"] > basin_logic.NO_BASIN]
-    if candidates.empty:
+
+    # Exits: a node in basin B with an edge to a node outside B.
+    rid = (
+        node_basin.set_index("node_id")["raster_id"]
+        .reindex([str(n) for n in g.nodes]).fillna(basin_logic.NO_BASIN)
+        .to_numpy(np.int64)
+    )
+    leaves = (rid[g.u] > basin_logic.NO_BASIN) & (rid[g.u] != rid[g.v])
+    exit_nodes = np.unique(g.u[leaves])
+    exit_nodes = exit_nodes[~np.isin(rid[exit_nodes], candidates["raster_id"].to_numpy())]
+    exits = pd.DataFrame(
+        {
+            "node_id": [str(g.nodes[i]) for i in exit_nodes],
+            "raster_id": rid[exit_nodes],
+            "upstream_m": g.upstream_length(exit_nodes),
+        }
+    )
+    log.detail(
+        f"    {candidates['raster_id'].nunique():,} basins anchored on a tidal terminus, "
+        f"{exits['raster_id'].nunique():,} more on the node where their water leaves them"
+    )
+
+    both = pd.concat(
+        [candidates[["raster_id", "node_id", "upstream_m"]], exits], ignore_index=True
+    )
+    if both.empty:
         return pd.DataFrame(columns=["raster_id", "outlet_node", "outlet_upstream_km"])
     best = (
-        candidates.sort_values(
+        both.sort_values(
             ["raster_id", "upstream_m", "node_id"], ascending=[True, False, True]
         )
         .groupby("raster_id", as_index=False)
@@ -94,10 +131,24 @@ def run() -> dict:
         transform = ds.transform
         cell_m = abs(transform.a)
         node_basin = basin_logic.sample_basin_at_nodes(band, ds)
-    # Basins are measured and drawn on ground; nodes are placed on the whole raster,
-    # because a node on tidal water still belongs to the river that reaches it (D-119).
+    # Basins are measured and drawn on ground (D-119). The delineation now stops at the
+    # coast (D-120), so a node on tidal water stands on no basin, and is placed by the
+    # network instead: it still belongs to the river that reaches it.
     ground = basin_logic.on_land(band, transform)
     measured = basin_logic.measure(ground, transform, cell_m)
+    g = graph.load("edge")
+    edges = pd.DataFrame(
+        {"from_node": g.nodes[g.u], "to_node": g.nodes[g.v], "mode": g.mode}
+    )
+    node_basin = basin_logic.place_off_the_ground(
+        node_basin, edges, measured.set_index("raster_id")["area_km2"]
+    )
+    placed = node_basin["placed_by"].value_counts()
+    log.detail(
+        f"    {int(placed.get('ground', 0)):,} nodes stand on a basin; "
+        f"{int(placed.get('network', 0)):,} more are placed by the water reaching them; "
+        f"{int(node_basin['placed_by'].isna().sum()):,} are on no basin"
+    )
     # A basin holding no node of the network is not the catchment of anything in it.
     measured = measured[measured["raster_id"].isin(node_basin["raster_id"])]
 
@@ -106,7 +157,7 @@ def run() -> dict:
     # ----------------------------------------------------------- the scope rule
     measured = basin_logic.decide_scope(measured)
     _check_northern_edge(band, measured)
-    outlets = _outlets(node_basin)
+    outlets = _outlets(node_basin, g)
     measured = measured.merge(outlets, on="raster_id", how="left")
 
     in_scope = measured[measured["in_scope"]]
@@ -159,9 +210,9 @@ def run() -> dict:
         named,
     )
     log.detail(
-        "    the last column is ground in no country polygon at all — Boundary-Line "
-        "stops at Mean High Water, so a coastal basin's estuary and foreshore lie "
-        "outside every country and are not a border crossing"
+        "    the last column is ground in no country polygon at all, which is not a "
+        "border crossing; basins stop at high water and the country polygons run to "
+        "low water, so since D-120 it is zero"
     )
 
     # ------------------------------------------------------------ persist basins
@@ -221,17 +272,23 @@ def run() -> dict:
 
     # ------------------------------------------------------------- link scope
     # Rule one: the downstream end falls in an in-scope basin.
-    # Rule two: the downstream end falls in England or Wales. Needed because tidal
-    # water is masked out of a DEM and sits on no basin at all; without it the scope
-    # silently drops the tidal Thames, the Humber, and the navigable head of every
-    # major estuary in the country.
-    ew = basin_logic.england_and_wales()
-    nodes = db.df("SELECT node_id, easting, northing FROM node ORDER BY node_id")
-    points = shapely.points(nodes["easting"].to_numpy(), nodes["northing"].to_numpy())
-    tree = shapely.STRtree(points)
-    inside_idx = tree.query(ew, predicate="intersects")
-    nodes["in_country"] = False
-    nodes.loc[nodes.index[inside_idx], "in_country"] = True
+    # Rule two: the downstream end falls in England or Wales, or in the sea off them.
+    # Needed because tidal water sits on no basin; without it the scope silently drops
+    # the tidal Thames, the Humber, and the navigable head of every major estuary in
+    # the country.
+    #
+    # REPAIR NODES TOO, and the sea off England and Wales, since D-120. This tested
+    # `node` alone and only inside the country polygons, so a link ending on a node a
+    # connector created, or on a tidal creek beyond low water, was in scope by its
+    # basin or not at all. D-120's build brought 172 English and Welsh links (166 km)
+    # into scope, 82 of them tidal, and lost none.
+    nodes = db.df(
+        "SELECT node_id, easting, northing FROM node UNION ALL "
+        "SELECT node_id, easting, northing FROM repair_node ORDER BY node_id"
+    )
+    nodes["in_country"] = basin_logic.in_or_off_england_and_wales(
+        nodes["easting"].to_numpy(), nodes["northing"].to_numpy()
+    )
 
     schema.create("link_scope")
     with db.registered("_ew_in", nodes[["node_id", "in_country"]]):
