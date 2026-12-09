@@ -515,7 +515,12 @@ function paintTrace(s) {
      the same key press activate the button, so one Enter finished AND recorded — the
      second Enter this focus exists for never got the chance to be a decision. */
   if (s.finished) setTimeout(() => $('record').focus(), 0);
+  /* A finished line is adopted into the network at once (Stephen, 9 Dec 2026: he expected
+     it to be); Ctrl+Z withdraws it. */
+  if (s.finished && !RECORDING) setTimeout(() => recordTrace(), 0);
 }
+
+let RECORDING = false;
 
 /**
  * What the livewire did, said while tracing rather than only recorded.
@@ -740,6 +745,12 @@ function boot() {
  * behind. Neither can rely on the other having looked.
  */
 async function recordTrace() {
+  if (RECORDING) return;
+  RECORDING = true;
+  try { await recordTraceNow(); } finally { RECORDING = false; }
+}
+
+async function recordTraceNow() {
   const r = TRACER.result();
   if (r.coordinates.length < 2) return;
   if (!SESSION) { await paint('sign in first', true); return; }

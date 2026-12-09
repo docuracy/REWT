@@ -74,6 +74,27 @@ class View:
         self.outlets, self.from_db = outlets, from_db
 
 
+def england_wales(net: P.Network, link_ids: np.ndarray) -> np.ndarray:
+    """True for each link with any part in England or Wales (Boundary-Line); Scotland is out of
+    scope (Stephen, 9 Dec 2026). Cached beside the other evidence, keyed on the link ids.
+    Without a database (test fixtures) every link is in."""
+    if not net.from_db:
+        return np.ones(len(link_ids), bool)
+    from rewt import basins
+    cache = P.ROOT / "data" / "interim" / "precanal" / "evidence" / "ew_mask.npz"
+    stamp = hashlib.sha1("|".join(link_ids).encode()).hexdigest()
+    if cache.exists():
+        z = np.load(cache, allow_pickle=False)
+        if str(z["stamp"]) == stamp:
+            return z["mask"]
+    area = basins.country_polygon(["England", "Wales"])
+    shapely.prepare(area)
+    mask = shapely.intersects(area, net.lines)
+    if True:
+        np.savez(cache, stamp=stamp, mask=mask)
+    return mask
+
+
 class Model:
     """The network and the rule's verdicts, prepared once; every replay starts from here."""
 
@@ -105,6 +126,7 @@ class Model:
         xy, owner = shapely.get_coordinates(net.lines, return_index=True)
         ll = lonlat(xy)
         self.coords = np.split(ll, np.flatnonzero(np.diff(owner)) + 1)
+        self.ew = england_wales(net, self.link_ids)
         self.set_features(features if features is not None else default_features(net, key, v))
         self._coast: np.ndarray | None = None
 
@@ -513,10 +535,12 @@ class State:
         self._feat_km = None
         live_out = np.zeros(self.n, bool)
         live_out[U[self.alive]] = live_out[V[self.alive]] = True
-        lost = self.alive & ~self.connected & self.counted & (self.today | (self.origin != "survey"))
+        ew = np.concatenate([m.ew, np.ones(X, bool)])
+        self.ew = ew
+        lost = self.alive & ~self.connected & self.counted & ew & (self.today | (self.origin != "survey"))
         self.summary = {
             "outlets": int(live_out[net.outlets].sum()),
-            "connected_km": round(float(self.length[self.connected & self.counted].sum()) / 1000, 1),
+            "connected_km": round(float(self.length[self.connected & self.counted & ew].sum()) / 1000, 1),
             "cutoff_km": round(float(self.length[lost].sum()) / 1000, 1),
             "edits": edits, "joins": len(self.joins)}
 
@@ -562,7 +586,7 @@ class State:
             return {"tooBig": True, "features": [], "summary": self.summary}
         window = shapely.box(x0, y0, x1, y1)
         rows = [(int(i), m.coords[i]) for i in m.tree.query(window, predicate="intersects")
-                if not self.dead[i]]
+                if not self.dead[i] and m.ew[i]]
         if self.x_tree is not None:
             rows += [(self.N + int(j), self.x_ll[j])
                      for j in self.x_tree.query(window, predicate="intersects")
@@ -603,7 +627,7 @@ class State:
             return self._cutoff(limit, min_km)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
-        live = ~self.dead & (self.feat >= 0)
+        live = ~self.dead & (self.feat >= 0) & self.ew
         F = max(len(m.features), 1)
         km = np.bincount(self.feat[live], self.length[live] / 1000, minlength=F)
         cnt = np.bincount(self.feat[live], minlength=F)
@@ -625,7 +649,7 @@ class State:
 
     def _cutoff(self, limit: int, min_km: float) -> dict:
         m = self.m
-        mask = self.alive & ~self.connected & (self.today | (self.origin != "survey"))
+        mask = self.alive & ~self.connected & self.ew & (self.today | (self.origin != "survey"))
         idx = np.flatnonzero(mask)
         if not len(idx):
             return {"kind": "cutoff", "total": 0, "items": []}
