@@ -54,7 +54,7 @@ user can flip the policy). The server caches the replayed state by a stamp of th
   `decision` (`''|'proxy'|'remove'`), `why`, `edited` (the user's own op on it, or ''),
   `km`. Plus top-level `summary` {outlets, connected_km, cutoff_km, edits}. Box > 60 km: an overview (important links, simplified; cut-off and edited always drawn), not `tooBig`.
 * `/api/summary` `{}` -> the `summary` only (cheap; the page polls after each edit).
-* `/api/review` `{kind:'canal'|'reservoir'|'cutoff'}` -> ordered list (downstream/coast first) of
+* `/api/review` `{kind:'canal'|'reservoir'|'cutoff'}` -> ordered list (largest km first) of
   UNREVIEWED features: `feature_id, name, km, lon, lat, bbox, why, flag, state` (+ `n_links`).
   `cutoff` lists cut-off connected pieces so he can step to what an edit left stranded.
 * `/api/ohm` `{bbox}` -> GeoJSON of OHM channels in the box (unlinked), props `ohm_id, name,
@@ -124,7 +124,7 @@ nobody uses `pkill -f`/`pgrep -f` patterns that can match their own shell. Tests
 * Summary also has `joins` (count of rule bridges). `cutoff_km` counts only water that reached an
   outlet in today's network (plus new links), so OS streams that never drained do not count.
 * `/api/review` accepts optional `limit` (default 500) and returns `{kind, total, items}`.
-  `cutoff` items have `feature_id` `cut:<hash>`, `flag:''`; listing is coast-first (graph
+  `cutoff` items have `feature_id` `cut:<hash>`, `flag:''`; listing is largest-first (graph
   distance from the nearest outlet).
 * `/api/ohm` returns `{type, features, available}`; if `ohm.py` fails: `available:false`,
   `features:[]`, `error`. `/api/reservoir` returns `{available, found, feature_id, name,

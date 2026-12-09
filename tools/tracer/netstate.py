@@ -801,7 +801,7 @@ class State:
                           "why": f["why"], "flag": FLAG_NAME[want],
                           "state": "removed" if gone[j] * 2 >= cnt[j] else "water",
                           "n_links": int(cnt[j]), "_c": info[j]["coast"]})
-        items.sort(key=lambda d: (d["_c"], d["feature_id"]))
+        items.sort(key=lambda d: (-d["km"], d["_c"], d["feature_id"]))
         for d in items:
             del d["_c"]
         return {"kind": kind, "total": len(items), "items": items[:limit]}

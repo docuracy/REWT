@@ -532,3 +532,9 @@ def test_the_server_binds_loopback_only_and_writes_nothing():
     src = (paths.ROOT / "tools" / "tracer" / "serve.py").read_text()
     assert '("127.0.0.1", port)' in src
     assert "open(" not in src and ".write_text" not in src and "to_csv" not in src
+
+
+def test_every_review_list_is_largest_first(model):
+    for kind in ("canal", "reservoir", "cutoff"):
+        kms = [i["km"] for i in NS.replay(model, []).review(kind)["items"]]
+        assert kms == sorted(kms, reverse=True), kind

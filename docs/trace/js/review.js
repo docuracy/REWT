@@ -1,6 +1,6 @@
 /**
  * The review list (D-125): canal, reservoir and cut-off features nobody has judged yet,
- * stepped through one at a time, coast first (cut-off pieces: largest first). Each item flies the map to the feature; the
+ * stepped through one at a time, largest first. Each item flies the map to the feature; the
  * verdict buttons record an `edit` event with op `review` (Proxy keeps its links as a
  * stand-in for a lost channel, Remove takes them out, Skip only moves on).
  *
