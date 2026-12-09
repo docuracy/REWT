@@ -152,7 +152,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/summary":
             return c.state(ev, pol).summary
         if path == "/api/review":
-            return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 500)))
+            return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 100000)))
         if path == "/api/ohm":
             return c.ohm(ask["bbox"], ev, pol)
         if path == "/api/reservoir":

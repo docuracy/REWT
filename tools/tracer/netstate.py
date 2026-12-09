@@ -780,7 +780,7 @@ class State:
         return {"type": "Feature", "properties": p,
                 "geometry": {"type": "LineString", "coordinates": c}}
 
-    def review(self, kind: str, limit: int = 500, min_km: float = 0.1) -> dict:
+    def review(self, kind: str, limit: int = 100000, min_km: float = 0.1) -> dict:
         m = self.m
         if kind == "cutoff":
             return self._cutoff(limit, min_km)
