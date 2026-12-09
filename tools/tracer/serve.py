@@ -5,7 +5,9 @@
 
 Serves `docs/` and a JSON API, all `POST` (the contract is DESIGN-D125.md):
 
-    /api/channels   {bbox, events, policy}   every link in the box, with state and why
+    /api/channels   {bbox, events, policy}   every link in the box, with state and why; a box over
+                                             60 km gets the overview (`overview: true`): the larger
+                                             rivers and every cut-off piece, simplified
     /api/summary    {events, policy}         connected / cut-off km after the log
     /api/review     {kind, events, policy}   unreviewed canal / reservoir / cut-off features
     /api/ohm        {bbox, events}           OpenHistoricalMap channels, unlinked, adoptable
@@ -40,7 +42,7 @@ sys.path.insert(0, str(ROOT / "tools" / "tracer"))
 import netstate as NS  # noqa: E402
 import run as P  # noqa: E402
 
-MOST_KM = 60          # a box wider or taller than this is refused: zoom in
+MOST_KM = NS.MOST_KM  # a box wider or taller than this gets the overview (netstate.State.overview), not every link
 KEEP = 4              # replayed states held, by stamp
 ACTS = ("edit", "trace", "withdraw")
 

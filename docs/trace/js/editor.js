@@ -63,6 +63,10 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
           ? `Realign ${target.properties.name || 'the link'}: now draw where it really runs. `
             + 'Enter finishes, Enter again records; Esc to choose another link.'
           : TOOLS[mode].hint;
+      if (mode && !net.detailed) {
+        hint.textContent += ' (The whole-country view is up: zoom in to about z10 to use this tool; '
+          + 'selecting, Stand in, Remove on a canal and Put back work here.)';
+      }
     }
     $('assistnote')?.toggleAttribute('hidden', mode !== 'draw' && !(mode === 'realign' && target));
     for (const id of ['finish', 'abandon', 'record', 'undo']) {
@@ -74,6 +78,10 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
 
   function setMode(next) {
     if (next === mode) next = null;
+    if (next === 'draw' && !net.detailed) {
+      say('Zoom in to about z10 to draw: the whole-country view leaves out the small channels.');
+      return false;
+    }
     if (hasDraft()) { say('Finish or abandon the line first.'); return false; }
     switching = true;
     try {
@@ -182,6 +190,12 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
     const f = net.at(e.point, { removed: mode !== 'realign' });
     if (!f) { if (!mode) { net.select(null); selection(null); } return; }
     const p = f.properties;
+    const needsDetail = ['split', 'delete', 'realign'].includes(mode)
+      || (mode === 'remove' && !(p.flag && p.feature_id && p.decision !== 'remove'));
+    if (needsDetail && !net.detailed) {
+      say('Zoom in to about z10 to use this tool: the whole-country view is simplified.');
+      return;
+    }
     if (mode === 'split') {
       if (p.state === 'removed') { say('That link is removed; put it back first.'); return; }
       const ll = here(f, e);

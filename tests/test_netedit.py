@@ -422,12 +422,81 @@ def test_channels_and_summary_endpoints_answer_for_the_log_they_are_sent(server)
     assert {f["properties"]["state"] for f in present["features"]} == {"water"}
 
 
-def test_a_big_box_is_refused_and_review_serves_the_list(server):
+def test_a_big_box_gets_the_overview_and_review_serves_the_list(server):
     port, _ = server
     big, _ = post(port, "/api/channels", {"bbox": [-5, 50, 1, 55], "events": []})
-    assert big["tooBig"] is True
+    assert big["overview"] is True and "tooBig" not in big
+    small, _ = post(port, "/api/channels", {"bbox": BOX, "events": []})
+    assert "overview" not in small
     rv, _ = post(port, "/api/review", {"kind": "canal", "events": []})
     assert rv["items"][0]["feature_id"] == "cn:test"
+
+
+# --- the overview: the whole country at low zoom -------------------------------------------
+
+
+def wide(side_km):
+    """A box of this side, centred on the test network."""
+    h = side_km * 500
+    return [*TO_LL.transform(X0 + 1000 - h, Y0 + 1500 - h), *TO_LL.transform(X0 + 1000 + h, Y0 + 1500 + h)]
+
+
+def test_importance_is_the_km_upstream_in_the_tree_from_the_outlets(model):
+    imp = model.importance()
+    by = {model.link_ids[i]: imp[i] for i in range(model.N)}
+    assert by["r1"] == pytest.approx(5.5, abs=0.01)       # all but half of r1 hangs off its far end
+    assert by["r2"] == by["r3"] == pytest.approx(by["r1"] / 2)   # a named river is lifted to half its biggest stretch
+    assert by["b1"] < by["c1"] < by["r1"] and by["b1"] > 0
+    assert by["c1"] > by["c2"]
+
+
+def test_overview_thresholds_never_rise_as_the_box_shrinks_and_end_at_full_detail():
+    sides = [3000, 1500, 1200, 900, 600, 450, 300, 200, 150, 120, 100, 80, 61]
+    tiers = [NS.ov_tier(x) for x in sides]
+    assert tiers == sorted(tiers) and tiers[0] == 0 and tiers[-1] == len(NS.OV_TIERS) - 1
+    for lo, hi in zip(NS.OV_TIERS[1:], NS.OV_TIERS[:-1]):
+        assert lo[0] < hi[0] and lo[1] <= hi[1] and lo[2] <= hi[2]     # threshold, tolerance, piece km
+    assert NS.OV_SIDES[-1] == NS.MOST_KM
+
+
+def test_overview_always_carries_the_cutoff_piece_however_minor_and_what_the_user_touched(model):
+    s = NS.replay(model, [])
+    out = s.overview(wide(80))                       # the tier nearest detail: threshold 2 km
+    got = {f["properties"]["link_id"]: f["properties"] for f in out["features"]}
+    assert got["b1"]["state"] == "cutoff"             # importance far below the threshold; it is cut off
+    assert out["tier"] == len(NS.OV_TIERS) - 1 and out["overview"] is True
+    # the same link, in the country-wide tier: a 1 km piece is under the piece size, left out
+    assert "b1" not in {f["properties"]["link_id"] for f in s.overview(wide(2000))["features"]}
+    # what the user has touched stays, at any scale
+    t = NS.replay(model, [delete("r3")])
+    far = {f["properties"]["link_id"]: f["properties"] for f in t.overview(wide(2000))["features"]}
+    assert far["r3"]["state"] == "removed" and far["r3"]["edited"] == "remove"
+    # an edit that strands a piece shows the piece: take out r1 and the three river links go purple
+    u = NS.replay(model, [delete("r1")])
+    cut = {f["properties"]["link_id"]: f["properties"]["state"] for f in u.overview(wide(80))["features"]}
+    assert cut["r2"] == cut["r3"] == "cutoff" and cut["r1"] == "removed"
+
+
+def test_overview_carries_what_the_page_needs_to_click_and_hover(model):
+    s = NS.replay(model, [])
+    f = {x["properties"]["link_id"]: x for x in s.overview(wide(80))["features"]}["c1"]
+    p = f["properties"]
+    assert p["flag"] == "canal" and p["feature_id"] == "cn:test" and p["state"] == "removed"
+    assert p["why"] and p["km"] > 0 and f["geometry"]["type"] == "LineString"
+
+
+def test_overview_keeps_to_its_size_cap_by_dropping_the_least_important_first(model):
+    s = NS.replay(model, [])
+    full = s.overview(wide(80))
+    ids = lambda o: [f["properties"]["link_id"] for f in o["features"]]  # noqa: E731
+    assert {"r1", "r2", "r3"} <= set(ids(full))
+    import json as _json
+    one = {f["properties"]["link_id"]: f for f in full["features"]}
+    cap = len(_json.dumps([one["b1"], one["c1"], one["c2"], one["r1"]], separators=(",", ":"))) + 60
+    tight = s.overview(wide(80), budget=cap)
+    assert len(tight["features"]) < len(full["features"])
+    assert "b1" in ids(tight)                         # the cut-off piece is never what is dropped
+    assert "r1" in ids(tight) and "r3" not in ids(tight)   # the big river outlasts the small ones
 
 
 def test_ohm_and_reservoir_endpoints_degrade_when_their_data_is_absent_and_serve_when_given(server):

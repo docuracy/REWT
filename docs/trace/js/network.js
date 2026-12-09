@@ -12,7 +12,8 @@
  * one the user has acted on has an amber glow.
  */
 
-export const MIN_ZOOM = 9.5;
+export const MIN_ZOOM = 5.5;             // the whole country is in view; below this nothing is asked
+export const DETAIL_ZOOM = 10;           // about where the server draws every link (a box of 60 km)
 export const NET_FIRST = 'net-halo';      // the lowest layer: the sheet is slotted in below it
 const SOURCE = 'net';
 const QUIET_MS = 160;                     // moveend bursts collapse into one request
@@ -52,7 +53,7 @@ export function nearestOn(coords, ll) {
   return best;
 }
 
-export function initNetwork({ map, events, policy, onSummary, say }) {
+export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
   let shown = true;
   let asked = 0;
   let timer = null;
@@ -61,12 +62,13 @@ export function initNetwork({ map, events, policy, onSummary, say }) {
   const byId = new Map();
   let selected = null;          // a link_id
   let popup = null;
+  let overview = false;         // the last answer was the large-scale one: some links left out, lines simplified
   let quiet = false;            // a popup is wanted only while nothing is being drawn
 
   function layers() {
     if (map.getSource(SOURCE)) return;
     map.addSource(SOURCE, { type: 'geojson', data: fc() });
-    const width = ['interpolate', ['linear'], ['zoom'], 9, 1.2, 12, 2.4, 16, 4];
+    const width = ['interpolate', ['linear'], ['zoom'], 5.5, 0.8, 8, 1.1, 10, 1.4, 12, 2.4, 16, 4];
     const color = ['match', ['get', 'state'],
       ...Object.entries(STATES).flatMap(([k, s]) => [k, s.color]), '#000'];
     const flagged = ['!=', ['coalesce', ['get', 'flag'], ''], ''];
@@ -75,11 +77,11 @@ export function initNetwork({ map, events, policy, onSummary, say }) {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['match', ['get', 'flag'],
                 ...Object.entries(FLAGS).flatMap(([k, s]) => [k, s.color]), '#f08c00'],
-               'line-width': ['interpolate', ['linear'], ['zoom'], 9, 5, 12, 8, 16, 12],
+               'line-width': ['interpolate', ['linear'], ['zoom'], 5.5, 2.5, 9, 5, 12, 8, 16, 12],
                'line-opacity': 0.5 } });
     map.addLayer({ id: 'net-proxy', type: 'line', source: SOURCE, filter: proxy,
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': PROXY, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 12, 10, 16, 14],
+      paint: { 'line-color': PROXY, 'line-width': ['interpolate', ['linear'], ['zoom'], 5.5, 3, 9, 6, 12, 10, 16, 14],
                'line-dasharray': [1, 1.2], 'line-opacity': 0.95 } });
     map.addLayer({ id: 'net-edited', type: 'line', source: SOURCE,
       filter: ['!=', ['coalesce', ['get', 'edited'], ''], ''],
@@ -119,6 +121,7 @@ export function initNetwork({ map, events, policy, onSummary, say }) {
       list = []; byId.clear();
       map.getSource(SOURCE).setData(fc());
       say?.(`Zoom in to see the network (it is drawn from zoom ${MIN_ZOOM}).`);
+      overview = false;
       return;
     }
     const b = map.getBounds();
@@ -141,11 +144,17 @@ export function initNetwork({ map, events, policy, onSummary, say }) {
         say?.('Too much in view: zoom in a little.');
         return;
       }
+      const was = overview;
+      overview = Boolean(data.overview);
+      if (overview !== was) onDetail?.(!overview);
       list = data.features ?? [];
       byId.clear();
       for (const f of list) if (f.properties.link_id) byId.set(f.properties.link_id, f);
       map.getSource(SOURCE).setData(fc(list));
       if (data.summary) onSummary?.(data.summary);
+      say?.(overview
+        ? 'Whole-country view: the larger rivers and everything cut off, simplified. Zoom in to about z10 to see and edit every link.'
+        : '');
     } catch (err) {
       if (err?.name === 'AbortError') return;
       say?.('No answer from the network server. Start the page with bin/trace.');
@@ -224,6 +233,9 @@ export function initNetwork({ map, events, policy, onSummary, say }) {
   return {
     refresh, show, select, at, snapTargets, describe,
     get shown() { return shown; },
+    /** False while the large-scale picture is up: minor links are left out and lines are
+     *  simplified, so tools that need the real geometry wait for DETAIL_ZOOM. */
+    get detailed() { return !overview; },
     get selected() { return selected; },
     link: (id) => byId.get(id) ?? null,
     features: () => list,

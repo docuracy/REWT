@@ -52,7 +52,7 @@ user can flip the policy). The server caches the replayed state by a stamp of th
   Properties: `link_id, name, form, state` (`water` reaches an outlet | `cutoff` | `removed` |
   `join` | `new` drawn/adopted), `flag` (`''|'canal'|'reservoir'`), `feature_id` (or ''),
   `decision` (`''|'proxy'|'remove'`), `why`, `edited` (the user's own op on it, or ''),
-  `km`. Plus top-level `summary` {outlets, connected_km, cutoff_km, edits}. Box > 60 km: `tooBig`.
+  `km`. Plus top-level `summary` {outlets, connected_km, cutoff_km, edits}. Box > 60 km: an overview (important links, simplified; cut-off and edited always drawn), not `tooBig`.
 * `/api/summary` `{}` -> the `summary` only (cheap; the page polls after each edit).
 * `/api/review` `{kind:'canal'|'reservoir'|'cutoff'}` -> ordered list (downstream/coast first) of
   UNREVIEWED features: `feature_id, name, km, lon, lat, bbox, why, flag, state` (+ `n_links`).

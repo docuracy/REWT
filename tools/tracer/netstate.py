@@ -20,6 +20,7 @@ components on the alive graph with the outlets in it; `decide()` is never run ag
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -72,6 +73,25 @@ class View:
     def __init__(self, n, u, v, xy, z, outlets, from_db):
         self.n, self.u, self.v, self.xy, self.z = n, u, v, xy, z
         self.outlets, self.from_db = outlets, from_db
+
+
+MOST_KM = 60             # a box up to this is drawn link by link
+OV_WHOLE_KM = 40         # a cut-off piece up to this is drawn whole; a bigger one by importance
+OV_BUDGET = 1_400_000    # bytes: what an overview answer is kept under
+# Per tier, for a box whose longer side is at least OV_SIDES[tier] km: (importance threshold in
+# km of network upstream, simplify tolerance in m, smallest cut-off piece always drawn in km,
+# decimals of a degree kept).
+OV_SIDES = (1200, 600, 300, 150, 100, MOST_KM)
+OV_TIERS = [(1800, 1500, 5.0, 3), (900, 700, 3.0, 3), (300, 350, 1.5, 3), (80, 150, 0.8, 4),
+            (15, 60, 0.3, 4), (2, 25, 0.1, 5)]
+
+
+def ov_tier(side_km: float) -> int:
+    """The tier for a box of this size: 0 is the whole country, the last the nearest to detail."""
+    for t, floor in enumerate(OV_SIDES):
+        if side_km >= floor:
+            return t
+    return len(OV_SIDES) - 1
 
 
 def england_wales(net: P.Network, link_ids: np.ndarray) -> np.ndarray:
@@ -129,6 +149,8 @@ class Model:
         self.ew = england_wales(net, self.link_ids)
         self.set_features(features if features is not None else default_features(net, key, v))
         self._coast: np.ndarray | None = None
+        self._imp: np.ndarray | None = None
+        self.ov_cache: dict[tuple[int, int], list] = {}            # (tier, link) -> CRS84 coords
 
     # -- features: flagged canal and reservoir stretches, one id each ------------------
 
@@ -157,6 +179,50 @@ class Model:
             g = coo_matrix((net.length + 1.0, (net.u, net.v)), shape=(net.n, net.n)).tocsr()
             self._coast = dijkstra(g, directed=False, indices=net.outlets, min_only=True)
         return self._coast
+
+    def importance(self) -> np.ndarray:
+        """Per link, once and direction-free: km of the full modern network upstream of it in the
+        shortest-path tree from the outlets (the tree `coast` is the distance of), so a river's
+        mouth is big and a headwater small. A link off the tree (a braid, a loop) or unreachable
+        is 0. A named river is lifted to half the importance of its biggest stretch, so that
+        the Severn is drawn to its source at a zoom where an unnamed brook of the same size is not."""
+        if self._imp is None:
+            net, N = self.net, self.N
+            g = coo_matrix((net.length + 1.0, (net.u, net.v)), shape=(net.n, net.n)).tocsr()
+            dist, pred, _ = dijkstra(g, directed=False, indices=net.outlets, min_only=True,
+                                     return_predecessors=True)
+            reach = np.isfinite(dist)
+            half = np.zeros(net.n)                                  # km, each end takes half
+            np.add.at(half, net.u, net.length / 2000.0)
+            np.add.at(half, net.v, net.length / 2000.0)
+            sub = half.copy()
+            order = np.flatnonzero(reach)
+            order = order[np.argsort(-dist[order], kind="stable")]
+            par = np.where(pred >= 0, pred, -1)
+            for c in order.tolist():                                # leaves first
+                q = par[c]
+                if q >= 0:
+                    sub[q] += sub[c]
+            # the link a tree step used: the shortest of the links between the pair
+            a = np.concatenate([net.u, net.v]).astype(np.int64)
+            b = np.concatenate([net.v, net.u]).astype(np.int64)
+            key = a * net.n + b
+            ln = np.concatenate([net.length, net.length])
+            lid = np.concatenate([np.arange(N), np.arange(N)])
+            o = np.lexsort((ln, key))
+            key, lid = key[o], lid[o]
+            child = np.flatnonzero(par >= 0)
+            want = par[child].astype(np.int64) * net.n + child
+            at = np.minimum(np.searchsorted(key, want), len(key) - 1)
+            ok = key[at] == want
+            imp = np.zeros(N)
+            imp[lid[at[ok]]] = sub[child[ok]]
+            named = self.names != ""
+            if named.any():
+                top = pd.Series(imp[named]).groupby(self.names[named]).transform("max").to_numpy()
+                imp[named] = np.maximum(imp[named], top * 0.5)
+            self._imp = imp
+        return self._imp
 
     def info(self) -> list[dict]:
         """Per feature, once: where it is and how far from the coast."""
@@ -583,7 +649,7 @@ class State:
         w, s, e, n = (float(q) for q in bbox)
         (x0, x1), (y0, y1) = _TO_BNG.transform([w, e], [s, n])
         if max(x1 - x0, y1 - y0) > most_km * 1000:
-            return {"tooBig": True, "features": [], "summary": self.summary}
+            return self.overview(bbox)
         window = shapely.box(x0, y0, x1, y1)
         rows = [(int(i), m.coords[i]) for i in m.tree.query(window, predicate="intersects")
                 if not self.dead[i] and m.ew[i]]
@@ -620,6 +686,99 @@ class State:
                                 "geometry": {"type": "LineString",
                                              "coordinates": [ends[q].tolist(), ends[k + q].tolist()]}})
         return {"type": "FeatureCollection", "features": out, "summary": self.summary}
+
+    # -- the whole country: only what matters at this scale -----------------------------
+    def overview(self, bbox: list[float], budget: int = OV_BUDGET) -> dict:
+        """The network for a box too big to draw link by link (D-125, low zoom).
+
+        A link is drawn when the km of network upstream of it (`Model.importance`) reaches the
+        threshold for the box's size (`ov_tier`), which falls as the box shrinks towards
+        `MOST_KM`. Always drawn whatever their size: links the user has touched, drawn or
+        adopted lines, and every cut-off piece of the tier's `piece_km` or more, so that what an
+        edit stranded stays in sight. Removed links come in at a quarter of the threshold.
+        Geometry is simplified to the tier's tolerance. If the answer would pass `budget` bytes
+        the threshold is raised for the importance-ranked links only, never for the always-drawn."""
+        m, N = self.m, self.N
+        w, s, e, n = (float(q) for q in bbox)
+        (x0, x1), (y0, y1) = _TO_BNG.transform([w, e], [s, n])
+        side = max(x1 - x0, y1 - y0) / 1000
+        tier = ov_tier(side)
+        thr, tol, piece_km, dp = OV_TIERS[tier]
+        pad = side * 50                                           # 5%, in metres
+        net = m.net
+        ux, uy = net.xy[net.u, 0], net.xy[net.u, 1]
+        vx, vy = net.xy[net.v, 0], net.xy[net.v, 1]
+        inbox = (((ux >= x0 - pad) & (ux <= x1 + pad) & (uy >= y0 - pad) & (uy <= y1 + pad))
+                 | ((vx >= x0 - pad) & (vx <= x1 + pad) & (vy >= y0 - pad) & (vy <= y1 + pad)))
+        live = inbox & ~self.dead[:N] & m.ew
+        imp = m.importance()
+        purple = (self.alive & ~self.connected & self.ew
+                  & (self.today | (self.origin != "survey")))
+        pk = np.bincount(self.piece[self.u[purple]], weights=self.length[purple] / 1000,
+                         minlength=int(self.piece.max()) + 1)
+        pcs = pk[self.piece[self.u]]
+        small = purple & (pcs >= piece_km) & (pcs <= OV_WHOLE_KM)     # shown whole
+        big = purple & (pcs > OV_WHOLE_KM)                             # shown by importance, quartered
+        touched = np.zeros(N, bool)
+        for lid in self.edited:
+            i = m.idx.get(lid)
+            if i is not None:
+                touched[i] = True
+        must = live & (small[:N] | touched)
+        rank = np.where(self.removed[:N] | big[:N], imp * 4, imp)
+        rest = live & ~must & (rank >= thr)
+        idx = np.flatnonzero(must | rest)
+        coords = self._ov_coords(idx, tier, tol, dp)
+        out = [self._ov_feature(i, c, m.features) for i, c in zip(idx.tolist(), coords)]
+        sizes = np.array([len(json.dumps(f, separators=(",", ":"))) + 1 for f in out])
+        if sizes.sum() > budget:                       # keep the most important that fit
+            fixed = must[idx]
+            room = budget - int(sizes[fixed].sum())
+            cand = np.flatnonzero(~fixed)
+            cand = cand[np.argsort(-rank[idx[cand]], kind="stable")]
+            keep = cand[np.cumsum(sizes[cand]) <= room]
+            thr = float(rank[idx[keep[-1]]]) if len(keep) else float(thr)
+            mask = fixed.copy()
+            mask[keep] = True
+            out = [f for f, k in zip(out, mask) if k]
+        names = m.features
+        if self.x_tree is not None:
+            window = shapely.box(x0, y0, x1, y1)
+            for j in self.x_tree.query(window, predicate="intersects"):
+                if not self.dead[N + j]:
+                    out.append(self._ov_feature(N + int(j), self.x_ll[j].tolist(), names))
+        return {"type": "FeatureCollection", "features": out, "summary": self.summary,
+                "overview": True, "tier": tier, "threshold_km": round(float(thr), 1),
+                "tolerance_m": tol}
+
+    def _ov_coords(self, idx: np.ndarray, tier: int, tol: float, dp: int) -> list:
+        cache = self.m.ov_cache
+        miss = [i for i in idx.tolist() if (tier, i) not in cache]
+        if miss:
+            lines = self.m.net.lines[miss]
+            if tol:
+                lines = shapely.simplify(lines, tol)
+            xy, owner = shapely.get_coordinates(lines, return_index=True)
+            lon, lat = _TO_WGS.transform(xy[:, 0], xy[:, 1])
+            ll = np.round(np.column_stack([lon, lat]), dp)
+            for i, part in zip(miss, np.split(ll, np.flatnonzero(np.diff(owner)) + 1)):
+                cache[(tier, i)] = part.tolist()
+        return [cache[(tier, i)] for i in idx.tolist()]
+
+    def _ov_feature(self, i: int, c, names) -> dict:
+        lid = self.link_id(i)
+        st = self.state(i)
+        j = int(self.feat[i])
+        p = {"link_id": lid, "state": st, "km": round(float(self.length[i]) / 1000, 2)}
+        for k, val in (("name", self.name(i)), ("flag", FLAG_NAME[int(self.flag[i])]),
+                       ("feature_id", names[j]["feature_id"] if j >= 0 else ""),
+                       ("decision", {0: "", 1: "proxy", 2: "remove"}[int(self.dec[i])]),
+                       ("edited", self.edited.get(lid, "")),
+                       ("why", self.why(i) if st != "water" else "")):
+            if val:
+                p[k] = val
+        return {"type": "Feature", "properties": p,
+                "geometry": {"type": "LineString", "coordinates": c}}
 
     def review(self, kind: str, limit: int = 500, min_km: float = 0.1) -> dict:
         m = self.m

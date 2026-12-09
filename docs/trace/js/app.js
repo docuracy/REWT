@@ -423,6 +423,7 @@ async function startMap() {
     events: () => netEvents(),
     policy: () => ({ flagged: $('policy').value }),
     onSummary: paintSummary,
+    onDetail: () => EDITOR?.paint(),
     say: (text) => { $('netnote').textContent = text ?? ''; },
   });
   applyBackdrop(first);
