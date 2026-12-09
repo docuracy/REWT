@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import hashlib
 import re
 import sys
@@ -612,8 +613,13 @@ def waterway_table(net: Network, v: pd.DataFrame, st: pd.DataFrame) -> pd.DataFr
 
 def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge: np.ndarray,
              read: TR.Read | None, tasks: list[dict], quiet: bool = False,
-             said: dict[str, str] | None = None) -> dict:
-    """One mode, end to end. Writes data/interim/precanal/<mode>/ and returns figures."""
+             said: dict[str, str] | None = None, events: list[dict] | None = None,
+             model=None) -> dict:
+    """One mode, end to end. Writes data/interim/precanal/<mode>/ and returns figures.
+
+    With `events`, the figure after the traces is the editor's own: `netstate.replay` of the
+    whole log (split, realign, adopt, review, trace, delete), which the tracer's server calls
+    too, so the two give the same network for the same log (D-125)."""
     say = (lambda *a: None) if quiet else print
     within = float(config.param("precanal.join_within_m"))
     rise = float(config.param("precanal.join_rise_m"))
@@ -650,7 +656,18 @@ def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge:
         traced, tr_rows = traced_joins(net, key, alive, removed, joins, read, tasks, under_m)
     f["after_traces_km"] = net.km(other & alive & ~net.connected(alive, joins + traced))
     f["traced"] = len(traced)
-    say(f"with {len(traced)} traced link(s) as well: {f['after_traces_km']:,.0f} km unconnected")
+    if events is not None:
+        import netstate as NS                       # the editor's replay (D-125)
+        model = model or NS.Model(net, key, v)
+        under = []
+        if read is not None:                        # the "passes under" joins; links are in the replay
+            under = traced_joins(net, key, alive, removed, joins,
+                                 dataclasses.replace(read, links=[]), tasks, under_m)[0]
+        shown = NS.replay(model, events, "removed", extra_joins=under)
+        f["after_traces_km"] = NS.unconnected_km(shown)
+        f["traced"] = shown.summary["edits"]
+        f["replay"] = shown.summary
+    say(f"with {f['traced']} {'edit(s) and traced link(s)' if events is not None else 'traced link(s)'} as well: {f['after_traces_km']:,.0f} km unconnected")
 
     t["left_unconnected_km"] = t["waterway"].map(
         left_behind(net, key, alive, joins + traced, other)).round(1)
@@ -742,7 +759,8 @@ def main(argv: list[str] | None = None) -> None:
               f"snapped, {len(read.under)} passes-under, {len(read.suggest)} suggestion(s), "
               f"{len(said)} channel(s) edited, {len(read.unused)} not used" + "".join("\n  " + n for n in read.notes))
 
-    res = {m: run_mode(net, key, m, st, on_edge, read, tasks, said=said) for m in modes}
+    res = {m: run_mode(net, key, m, st, on_edge, read, tasks, said=said,
+                       events=None if a.no_traces else events) for m in modes}
 
     if "full" in res:
         import check as CK
@@ -757,4 +775,5 @@ def main(argv: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
+    sys.modules.setdefault("run", sys.modules["__main__"])     # netstate imports it by name
     main()

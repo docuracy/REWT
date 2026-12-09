@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<style>html,body,#map{margin:0;height:100%}</style></head><body><div id="map"></div>
+<script src="/vendor/maplibre-gl.js"></script>
+<script type="module">
+import { initReview } from '/trace/js/review.js';
+import { initOhm } from '/trace/js/ohm.js';
+import { initReservoir } from '/trace/js/reservoir.js';
+const map = new maplibregl.Map({ container: 'map', center: [-1.0, 52.0], zoom: 10,
+  style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eee' } }] } });
+window.LOG = []; window.BUSY = false; window.SAID = [];
+const events = async () => window.LOG;
+const record = async (op) => { window.LOG.push({ act: 'edit', uuid: crypto.randomUUID(), payload: op }); };
+const say = (t) => window.SAID.push(t);
+const canEdit = () => !window.BUSY;
+window.MAP = map;
+map.on('load', () => {
+  window.reservoir = initReservoir({ map, events, record, say, canEdit });
+  window.review = initReview({ map, events, record, say, canEdit });
+  window.ohm = initOhm({ map, events, record, say, canEdit });
+  window.READY = true;
+});
+</script></body></html>

@@ -132,16 +132,52 @@ class Read:
 _TO_BNG = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
 
 
+# The ops of an `edit` event (D-125). One without an `op` is the old form and means `to`.
+OPS = ("split", "realign", "delete", "adopt", "review")
+
+
+def payload(e: dict) -> dict:
+    p = e.get("payload")
+    return p if isinstance(p, dict) else {}
+
+
+def field(e: dict, key: str, default=None):
+    """A field of an event's payload, else of the event itself (the page may put either)."""
+    p = payload(e)
+    return p[key] if key in p else e.get(key, default)
+
+
+def op_of(e: dict) -> str:
+    return str(field(e, "op", "") or "")
+
+
+def geometry(e: dict) -> list | None:
+    """A LineString's CRS84 coordinates from an event: a `geometry` (bare, or a Feature), or
+    the annotation selector a `trace` carries. None if there is none."""
+    g = field(e, "geometry")
+    if isinstance(g, dict) and g.get("type") == "Feature":
+        g = g.get("geometry")
+    if isinstance(g, dict) and g.get("type") == "LineString" and len(g.get("coordinates", [])) >= 2:
+        return g["coordinates"]
+    return course(e)
+
+
 def edits(events: list[dict]) -> dict[str, str]:
-    """What people have said to take out (`remove`) or put back (`restore`), by link id."""
+    """What people have said to take out (`remove`) or put back (`restore`), by link id.
+    `op: delete` is `remove`. The other ops are not about one word per link; see netstate."""
     out: dict[str, str] = {}
     for e in fold(events)[0]:
         if e.get("act") != "edit":
             continue
-        p = e.get("payload") or {}
-        for lid in p.get("link_ids", []):
-            if p.get("to") in ("remove", "restore"):
-                out[str(lid)] = p["to"]
+        p = payload(e)
+        op = op_of(e)
+        if op and op != "delete":
+            continue
+        ids = p.get("link_ids") or ([p["link_id"]] if p.get("link_id") else [])
+        to = p.get("to") or ("remove" if op == "delete" else None)
+        for lid in ids:
+            if to in ("remove", "restore"):
+                out[str(lid)] = to
             else:
                 out.pop(str(lid), None)
     return out

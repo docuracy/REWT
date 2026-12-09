@@ -9,7 +9,7 @@
 /* Must match the ?v= on the script tag in index.html. Browsers go on serving a cached
    module, and the page then reports the behaviour of code that is not deployed —
    which arrives as a bug report about something nobody can reproduce. */
-export const BUILD = '0.12.0-local';
+export const BUILD = '0.13.0-local';
 
 export const REPO = {
   owner: 'docuracy',

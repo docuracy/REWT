@@ -84,9 +84,8 @@
   #advice.good { border-left-color:var(--good); }
   /* Signed in, a notice floats at the top of the map rather than pushing the panel down:
      a refusal of a skip that shoved the skip box out of view would be its own refusal. */
-  body.working #advice { position:fixed; z-index:5; margin:0; top:.6rem;
-    left:calc(var(--panel) + .6rem); width:max-content;
-    max-width:min(30rem, calc(100vw - var(--panel) - 22rem));
+  body.working #advice { position:fixed; z-index:5; margin:0; top:7.4rem;
+    right:.6rem; left:auto; width:max-content; max-width:22rem;
     box-shadow:0 1px 6px rgba(0,0,0,.25); }
 
   /* ── signed in: a full-viewport workbench, the panel beside the map ────────────
@@ -164,11 +163,23 @@
      permission and OSM's credit must never be under a toolbar. */
   #toolbar { left:.6rem; bottom:calc(var(--attrib-h, 2rem) + .5rem); max-width:calc(100% - 1.2rem); padding:.45rem .5rem; }
   #toolbar .bar { margin:0; }
+  #netsum { top:.6rem; left:50%; transform:translateX(-50%); padding:.3rem .7rem;
+            font-variant-numeric:tabular-nums; white-space:nowrap; max-width:calc(100% - 26rem);
+            overflow:hidden; text-overflow:ellipsis; }
+  #selbox { top:3rem; left:50%; transform:translateX(-50%); padding:.4rem .6rem; max-width:28rem;
+            font-size:.8rem; }
+  #selbox .bar { margin:.3rem 0 0; }
+  #selbox button { font-size:.76rem; padding:.15rem .5rem; }
+  #tools button.on { background:var(--water); color:#fff; }
   #toolbar .keys { font-size:.72rem; color:var(--muted); margin:.3rem 0 0; max-width:40rem; line-height:1.6; }
   #assistnote:empty { display:none; }
   #assistnote { margin:.4rem .1rem 0; max-width:40rem; font-size:.8rem; }
   #assistnote p { margin:.1rem 0; }
   #centrenote.moved { color:var(--water); }
+  /* The page's own button style must not reach B2's map controls: it squeezes their rows. */
+  .maplibregl-ctrl button { padding:.15rem .4rem; font-size:12px; background:#fff; color:#222;
+                            border:0; border-radius:0; }
+  .maplibregl-ctrl button[aria-pressed=true] { background:#ffe8a3; }
   .maplibregl-ctrl-attrib { font-size:11px; }
   .maplibregl-ctrl-attrib.maplibregl-compact { max-width:calc(100% - 1rem); }
 
@@ -289,28 +300,33 @@
   </details>
 </section>
 
-<!-- PHASE 4: the queue. A place, not a task list — the handing out is done with a link. -->
-<section id="queue" class="pane" hidden>
-  <h2>The place</h2>
-  <div class="bar" id="tasknav">
-    <button id="prevtask" class="ghost" title="Previous place">◀</button>
-    <span class="pill" id="taskpos">—</span>
-    <button id="nexttask" class="ghost" title="Next place">▶</button>
-    <button id="fitplace" class="ghost" hidden title="Fit the map to the whole of the water">Show all the water</button>
+<!-- THE NETWORK (D-125): one editor over the whole of it. What is drawn, and how a
+     flagged link counts for connectedness, are set here; the tools are on the map. -->
+<section id="netbox" class="pane" hidden>
+  <h2>The network</h2>
+  <label for="policy">Canal and reservoir links not accepted as stand-ins count as</label>
+  <select id="policy">
+    <option value="removed">removed (the c.1550 view)</option>
+    <option value="present">present</option>
+  </select>
+  <label class="check"><input type="checkbox" id="shownet" checked> Show the network
+    <em>(<kbd>N</kbd>)</em></label>
+  <div class="legend">
+    <span><i class="swatch" style="border-top:3px solid #1971c2"></i>reaches an outlet</span>
+    <span><i class="swatch" style="border-top:3px solid #9c36b5"></i>cut off</span>
+    <span><i class="swatch" style="border-top:3px dashed #e03131"></i>removed</span>
+    <span><i class="swatch" style="border-top:3px solid #2b8a3e"></i>drawn or adopted</span>
+    <span><i class="swatch" style="border-top:5px solid rgba(240,140,0,.55)"></i>canal (the restricted set)</span>
+    <span><i class="swatch" style="border-top:5px solid rgba(18,184,134,.55)"></i>reservoir</span>
+    <span><i class="swatch" style="border-top:5px dashed #fcc419"></i>accepted as a stand-in</span>
+    <span><i class="swatch" style="border-top:5px solid rgba(250,176,5,.45)"></i>edited by you</span>
   </div>
-  <p id="taskcaptions"></p>
-  <p id="heretraces" hidden></p>
-  <p id="taskcaveat" class="note warn" hidden></p>
-  <div class="bar" id="quickskips"></div>
-  <div class="bar" id="skipbar">
-    <input id="skipreason" placeholder="…or say why this place cannot be traced"
-           style="flex:1 1 10rem">
-    <button id="skip" class="ghost">Skip</button>
-  </div>
-  <details id="aboutlist">
-    <summary id="slicenote"></summary>
-    <p id="taskblurb" class="note"></p>
-  </details>
+  <p class="note">OpenHistoricalMap channels (<kbd>O</kbd>, off by default) are a separate layer,
+    not part of the network until you adopt one. OHM data is mostly
+    <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC&nbsp;BY-SA&nbsp;2.0</a>
+    (&copy; OpenStreetMap and OpenHistoricalMap contributors); an adopted line carries that
+    licence with it.</p>
+  <p id="netnote" class="note"></p>
 </section>
 
 <!-- PHASE 2: what goes with each trace. The drawing itself is on the map. -->
@@ -340,16 +356,11 @@
   </div>
 
   <h2 style="margin-top:.8rem">Recorded with each trace</h2>
-  <div class="row">
-    <div><label for="t_task">Task id</label><input id="t_task" placeholder="as00000"></div>
-    <div><label for="t_replaces">Replaces (publisher link id)</label>
-         <input id="t_replaces" placeholder="e.g. 1234567890"></div>
-  </div>
   <label for="t_name">Name of the course, if the sheet gives one</label>
   <input id="t_name" placeholder="New Cut">
-  <label for="t_reason">Reason, in words</label>
+  <label for="t_reason">Reason, in words (blank: &ldquo;drawn by hand&rdquo;)</label>
   <input id="t_reason" placeholder="the surveyor letters this channel New Cut">
-  <label for="t_evidence">Evidence</label>
+  <label for="t_evidence">Evidence (blank: the sheet and zoom traced on)</label>
   <input id="t_evidence" placeholder="which sheet, and what it shows">
   <label for="t_note">Note — your own words, including doubt</label>
   <input id="t_note" placeholder="optional">
@@ -403,29 +414,40 @@
       <label for="opacity" style="flex:0 0 auto">Old</label>
       <span class="pill" id="opacityval">80%</span>
     </div>
-    <p class="note">Press <kbd>O</kbd> to flick between the old sheet and today's map.</p>
-    <div id="overlaykey" hidden></div>
+    <p class="note">Press <kbd>F</kbd> to flick between the old sheet and today's map.</p>
   </div>
+
+  <div id="netsum" class="float" title="What reaches an outlet after every edit">connected - km</div>
+  <div id="selbox" class="float" hidden></div>
 
   <div id="toolbar" class="float">
-    <div class="bar">
-      <button id="starttrace">Start tracing</button>
-      <button id="finish" class="ghost" disabled>Finish</button>
-      <button id="undo" class="ghost" disabled>Undo</button>
-      <button id="abandon" class="ghost" disabled>Abandon</button>
-      <button id="record" disabled>Record this trace</button>
+    <div class="bar" id="tools">
+      <button id="tool-draw" class="ghost" aria-pressed="false">Draw <kbd>T</kbd></button>
+      <button id="tool-realign" class="ghost" aria-pressed="false">Realign <kbd>R</kbd></button>
+      <button id="tool-split" class="ghost" aria-pressed="false">Split <kbd>S</kbd></button>
+      <button id="tool-delete" class="ghost" aria-pressed="false">Delete <kbd>D</kbd></button>
+      <button id="undoedit" class="ghost" title="Withdraw the last op you recorded (Ctrl+Z)">Undo edit</button>
     </div>
-    <div id="assistnote"><p id="centrenote"></p><p id="snapnote" class="note"></p><p id="splinenote" class="note"></p></div>
-    <p class="keys"><kbd>T</kbd> trace · click a point · <kbd>Ctrl</kbd>+click sharp corner ·
-      <kbd>Shift</kbd>+click keep smooth · <kbd>Alt</kbd>+click no snap · <kbd>L</kbd> spline or straight<br>
+    <div class="bar">
+      <button id="finish" class="ghost" disabled hidden>Finish</button>
+      <button id="undo" class="ghost" disabled hidden>Drop point</button>
+      <button id="abandon" class="ghost" disabled hidden>Abandon</button>
+      <button id="record" disabled hidden>Record this trace</button>
+    </div>
+    <p id="toolhint" class="note"></p>
+    <div id="assistnote" hidden><p id="centrenote"></p><p id="snapnote" class="note"></p><p id="splinenote" class="note"></p></div>
+    <p class="keys"><kbd>T</kbd> draw · <kbd>R</kbd> realign · <kbd>S</kbd> split · <kbd>D</kbd> delete ·
+      <kbd>P</kbd> stand-in / <kbd>X</kbd> remove / <kbd>U</kbd> unreview a canal or reservoir link ·
+      <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>N</kbd> network · <kbd>F</kbd> sheet flick · <kbd>Esc</kbd> leave<br>
+      Drawing: click a point · <kbd>Ctrl</kbd>+click sharp corner ·
+      <kbd>Shift</kbd>+click keep smooth · <kbd>Alt</kbd>+click no snap · <kbd>L</kbd> spline or straight ·
       <kbd>Enter</kbd> (or click the last point) finish, <kbd>Enter</kbd> again records ·
-      <kbd>Backspace</kbd> drop a point · <kbd>Esc</kbd> discard, again to stop · drag pans ·
-      a turn over 45° is a corner by itself</p>
+      <kbd>Backspace</kbd> drop a point · <kbd>Esc</kbd> discard, again to stop</p>
   </div>
 </div>
 </div>
 
-<script type="module" src="./js/app.js?v=0.12.0-local"></script>
+<script type="module" src="./js/app.js?v=0.13.0-local"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </body>
 </html>

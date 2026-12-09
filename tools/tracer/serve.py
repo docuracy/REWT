@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""The tracer, served from this machine, with the channels it can edit (D-123, D-124).
+"""The network editor, served from this machine (D-123, D-124, D-125).
 
     bin/trace [port]
 
-Serves `docs/` and one more thing, `POST /api/channels`: every channel in a box, with its
-name, whether the pre-canal network keeps it, whether it still reaches an outlet, and why
-it was removed. The page sends its own log with the request, so removals, restorations and
-traces take effect at once. Nothing is written: the page's log remains the record.
+Serves `docs/` and a JSON API, all `POST` (the contract is DESIGN-D125.md):
+
+    /api/channels   {bbox, events, policy}   every link in the box, with state and why
+    /api/summary    {events, policy}         connected / cut-off km after the log
+    /api/review     {kind, events, policy}   unreviewed canal / reservoir / cut-off features
+    /api/ohm        {bbox, events}           OpenHistoricalMap channels, unlinked, adoptable
+    /api/reservoir  {feature_id}             a reservoir's outline
+
+The page sends its own log with each request and the server replays it
+(`netstate.replay`, the function `bin/rewt precanal` uses too). Nothing is written: the
+page's log remains the record.
 
 Bound to 127.0.0.1 only. The answers rest on the restricted set's data (D-117) and are not to be
 served to anyone else.
@@ -15,6 +22,7 @@ served to anyone else.
 from __future__ import annotations
 
 import functools
+import hashlib
 import http.server
 import json
 import sys
@@ -23,16 +31,18 @@ from pathlib import Path
 
 import numpy as np
 import shapely
-from pyproj import Transformer
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools" / "precanal")]
 
-import run as P  # noqa: E402
-from rewt import config  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools" / "tracer"))
 
-MOST_KM = 40          # a box wider or taller than this is refused: zoom in
-DP = 5
+import netstate as NS  # noqa: E402
+import run as P  # noqa: E402
+
+MOST_KM = 60          # a box wider or taller than this is refused: zoom in
+KEEP = 4              # replayed states held, by stamp
+ACTS = ("edit", "trace", "withdraw")
 
 
 class Channels:
@@ -44,69 +54,81 @@ class Channels:
         mode = "full" if P.EV.restricted_set_available()[0] else "open"
         self.v = P.decide(net, self.key, mode, P.stats(net, self.key),
                           P.edge_structures(net, self.key))
-        self.tree = shapely.STRtree(net.lines)
-        to_wgs = Transformer.from_crs(27700, 4326, always_xy=True)
-        self.to_bng = Transformer.from_crs(4326, 27700, always_xy=True)
-        xy, owner = shapely.get_coordinates(net.lines, return_index=True)
-        lon, lat = to_wgs.transform(xy[:, 0], xy[:, 1])
-        ll = np.round(np.column_stack([lon, lat]), DP)
-        self.coords = np.split(ll, np.flatnonzero(np.diff(owner)) + 1)
-        node_lon, node_lat = to_wgs.transform(net.xy[:, 0], net.xy[:, 1])
-        self.node_ll = np.round(np.column_stack([node_lon, node_lat]), DP)
-        self.names = net.e["name"].to_numpy()
-        self.link_ids = net.e["link_id"].astype(str).to_numpy()
-        self.why = dict(zip(self.v.index, self.v["why"]))
+        self.model = NS.Model(net, self.key, self.v)
         self.base = P.events_from(None)[0]
         self.lock = threading.Lock()
-        self.cache: tuple[str, tuple] = ("", ())
+        self.cache: dict[str, NS.State] = {}
+        self._ohm = self._rv = None
 
-    def state(self, events: list[dict]) -> tuple:
-        mine = [e for e in events if e.get("act") in ("edit", "trace", "withdraw")]
-        stamp = ",".join(sorted(str(e.get("uuid")) for e in mine))
+    def state(self, events: list[dict], policy: dict | None = None) -> NS.State:
+        flagged = (policy or {}).get("flagged", "removed")
+        if flagged not in ("removed", "present"):
+            raise ValueError("policy.flagged is 'removed' or 'present'")
+        mine = [e for e in events if isinstance(e, dict) and e.get("act") in ACTS]
+        stamp = flagged + ":" + hashlib.sha1(",".join(sorted(
+            str(e.get("uuid")) for e in mine)).encode()).hexdigest()
         with self.lock:
-            if self.cache[0] != stamp or not self.cache[1]:
-                net = self.net
-                every = self.base + mine
-                said = P.TR.edits(every)
-                alive, removed = P.without(net, P.cut_mask(net, self.v, edits=said))
-                joins = P.joined(net, alive, removed,
-                                 float(config.param("precanal.join_within_m")),
-                                 float(config.param("precanal.join_rise_m")))
-                read = P.read_events(net, alive, every)
-                joins += [(t["from_node"], t["to_node"], t["length_m"]) for t in read.links]
-                self.cache = (stamp, (alive, net.connected(alive, joins), joins, said,
-                                      len(read.links)))
-            return self.cache[1]
+            hit = self.cache.pop(stamp, None)
+            if hit is None:
+                hit = NS.replay(self.model, self.base + mine, flagged)
+            self.cache[stamp] = hit                       # most recent last
+            while len(self.cache) > KEEP:
+                del self.cache[next(iter(self.cache))]
+            return hit
 
-    def box(self, bbox: list[float], events: list[dict]) -> dict:
+    def box(self, bbox, events, policy=None) -> dict:
+        return self.state(events, policy).box(bbox, MOST_KM)
+
+    # -- OpenHistoricalMap, unlinked from the network -----------------------------------
+    def ohm(self, bbox, events, policy=None) -> dict:
+        try:
+            if self._ohm is None:
+                import ohm as OH  # tools/tracer/ohm.py, written by another session
+                gdf = OH.load()
+                self._ohm = (gdf, shapely.STRtree(gdf.geometry.to_numpy()))
+        except Exception as err:
+            return {"type": "FeatureCollection", "features": [], "available": False,
+                    "error": f"OHM channels are not available: {err}"[:200]}
+        gdf, tree = self._ohm
         w, s, e, n = (float(x) for x in bbox)
-        (x0, x1), (y0, y1) = self.to_bng.transform([w, e], [s, n])
+        (x0, x1), (y0, y1) = NS._TO_BNG.transform([w, e], [s, n])
         if max(x1 - x0, y1 - y0) > MOST_KM * 1000:
             return {"tooBig": True, "features": []}
-        alive, connected, joins, said, traced = self.state(events)
-        window = shapely.box(x0, y0, x1, y1)
-        features = []
-        for i in self.tree.query(window, predicate="intersects"):
-            lid = self.link_ids[i]
-            if alive[i]:
-                state = "water" if connected[i] else "cutoff"
-                why = "put back by you" if said.get(lid) == "restore" else ""
-            else:
-                state = "removed"
-                why = ("taken out by you" if said.get(lid) == "remove"
-                       else self.why.get(i, "joined only to a removed channel"))
-            features.append({"type": "Feature", "properties": {
-                "link_id": lid, "name": self.names[i], "state": state, "why": why,
-                "edited": said.get(lid, "")},
-                "geometry": {"type": "LineString", "coordinates": self.coords[i].tolist()}})
-        for a, b, _ in joins:
-            line = shapely.LineString([self.net.xy[a], self.net.xy[b]])
-            if line.intersects(window):
-                features.append({"type": "Feature", "properties": {"state": "join"},
-                                 "geometry": {"type": "LineString", "coordinates": [
-                                     self.node_ll[a].tolist(), self.node_ll[b].tolist()]}})
-        return {"type": "FeatureCollection", "features": features,
-                "edited": len(said), "traced": traced}
+        adopted = self.state(events, policy).adopted()
+        out = []
+        for i in tree.query(shapely.box(x0, y0, x1, y1), predicate="intersects"):
+            r = gdf.iloc[int(i)]
+            geoms = list(getattr(r.geometry, "geoms", [r.geometry]))
+            for g in geoms:
+                ll = NS.lonlat(np.asarray(g.coords)[:, :2])
+                out.append({"type": "Feature", "properties": {
+                    "ohm_id": str(r["ohm_id"]), "name": str(r.get("name") or ""),
+                    "adopted": str(r["ohm_id"]) in adopted},
+                    "geometry": {"type": "LineString", "coordinates": ll.tolist()}})
+        return {"type": "FeatureCollection", "features": out, "available": True}
+
+    def reservoir(self, feature_id: str) -> dict:
+        try:
+            if self._rv is None:
+                import reservoirs as RV
+                self._rv = {f["feature_id"]: f for f in RV.features(self.net)}
+        except Exception as err:
+            return {"available": False, "error": f"reservoirs are not available: {err}"[:200]}
+        f = self._rv.get(feature_id)
+        if f is None:
+            return {"available": True, "found": False}
+        poly = f.get("polygon_27700")
+        geom = None
+        if poly is not None:
+            geom = shapely.transform(poly, lambda a: np.column_stack(
+                NS._TO_WGS.transform(a[:, 0], a[:, 1])))
+            geom = json.loads(shapely.to_geojson(geom))
+        j = self.model.feature_no.get(feature_id)
+        return {"available": True, "found": True, "feature_id": feature_id,
+                "name": f.get("name", ""), "geometry": geom,
+                "n_links": int(len(f["link_idx"])) if "link_idx" in f else 0,
+                "km": round(float(self.net.length[f["link_idx"]].sum()) / 1000, 2)
+                if "link_idx" in f else None, "in_editor": j is not None}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -114,6 +136,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, *args) -> None:
         pass
+
+    def end_headers(self) -> None:
+        # Never let the browser keep a module: one stale file among the new ones fails the
+        # whole import graph, and the page then sits on "starting…" with no message.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def answer(self, path: str, ask: dict):
+        c, ev, pol = self.channels, ask.get("events", []), ask.get("policy")
+        if path == "/api/channels":
+            return c.box(ask["bbox"], ev, pol)
+        if path == "/api/summary":
+            return c.state(ev, pol).summary
+        if path == "/api/review":
+            return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 500)))
+        if path == "/api/ohm":
+            return c.ohm(ask["bbox"], ev, pol)
+        if path == "/api/reservoir":
+            return c.reservoir(str(ask["feature_id"]))
+        return None
 
     def do_POST(self) -> None:
         # The page this server serves, and no other site open in the same browser.
@@ -123,13 +165,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 or (origin and origin != f"http://{host}")):
             self.send_error(403)
             return
-        if self.path != "/api/channels":
+        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm",
+                             "/api/reservoir"):
             self.send_error(404)
             return
         try:
             ask = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-            body = json.dumps(self.channels.box(ask["bbox"], ask.get("events", [])),
-                              separators=(",", ":")).encode()
+            body = json.dumps(self.answer(self.path, ask), separators=(",", ":")).encode()
         except Exception as err:                          # said to the page, not swallowed
             self.send_error(400, str(err)[:200])
             return

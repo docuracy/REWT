@@ -1,0 +1,679 @@
+"""The network the editor works on, and the one function that applies an event log to it (D-125).
+
+`replay(model, events, policy)` is the whole of it: the modern network as the rule left it,
+then every edit in the log, in the log's own order, then connectedness. The tracer's server
+(`serve.py`) and `bin/rewt precanal` (`tools/precanal/run.py`) both call it, so that the same
+log gives the same network in both.
+
+Ops (`docs/../tools/tracer/DESIGN-D125.md`): remove / restore / unset / delete (a word per
+link, the latest wins), split, realign, adopt, review, and `act: trace` (a drawn channel).
+Every op that makes a line (trace, realign, adopt) autojoins its ends: to a node of the
+kept network within `precanal.trace_snap_m`, else to the middle of a kept link within it,
+which is split there. Children of a split are `<id>~<uuid8>a` / `~b`, from the event's uuid,
+so a replay always names them the same. An op naming a link that has since been split or
+realigned reaches the pieces that now stand where it did, so ops compose in any order.
+
+Nothing here reads the database or writes anything. Connectedness is scipy's connected
+components on the alive graph with the outlets in it; `decide()` is never run again.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import shapely
+from pyproj import Transformer
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components, dijkstra
+from shapely.ops import substring
+
+ROOT = Path(__file__).resolve().parents[2]
+for _p in (ROOT, ROOT / "tools" / "precanal", ROOT / "tools" / "tracer"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+import run as P  # noqa: E402
+import traces as TR  # noqa: E402
+from rewt import config  # noqa: E402
+
+DP = 5
+END_M = 1.0              # a cut this close to an end of a link is no cut: the end is used
+NOT_ONE_NODE = "both ends join one node"
+
+_TO_BNG = Transformer.from_crs(4326, 27700, always_xy=True)
+_TO_WGS = Transformer.from_crs(27700, 4326, always_xy=True)
+
+CANAL, RESERVOIR = 1, 2
+FLAG_NAME = {0: "", CANAL: "canal", RESERVOIR: "reservoir"}
+NEW_ORIGINS = ("traced", "adopted")
+
+
+def _u8(e: dict) -> str:
+    """Eight characters naming an event, the same on every replay."""
+    raw = "".join(c for c in str(e.get("uuid", "")) if c.isalnum())[:8]
+    return raw or hashlib.sha1(repr(sorted(e.items(), key=str)).encode()).hexdigest()[:8]
+
+
+def lonlat(xy: np.ndarray) -> np.ndarray:
+    lon, lat = _TO_WGS.transform(xy[:, 0], xy[:, 1])
+    return np.round(np.column_stack([lon, lat]), DP)
+
+
+class View:
+    """What P.rejoin / P.joined need of a network, for the network as edited."""
+    pieces = P.Network.pieces
+    connected = P.Network.connected
+
+    def __init__(self, n, u, v, xy, z, outlets, from_db):
+        self.n, self.u, self.v, self.xy, self.z = n, u, v, xy, z
+        self.outlets, self.from_db = outlets, from_db
+
+
+class Model:
+    """The network and the rule's verdicts, prepared once; every replay starts from here."""
+
+    def __init__(self, net: P.Network, key: pd.Series, v: pd.DataFrame,
+                 features: list[dict] | None = None) -> None:
+        self.net, self.key, self.v = net, key, v
+        self.N = len(net.e)
+        self.link_ids = net.e["link_id"].astype(str).to_numpy()
+        self.idx = {k: i for i, k in enumerate(self.link_ids)}
+        assert len(self.idx) == self.N, "link ids must be unique"
+        self.names = net.e["name"].fillna("").astype(str).to_numpy()
+        self.forms = net.e["form"].astype(str).to_numpy()
+        self.connector = (net.e["origin"] == "connector").to_numpy()
+        self.other = net.other(key)
+        self.today = net.connected(np.ones(self.N, bool))
+        self.why = np.full(self.N, "", object)
+        self.why[v.index.to_numpy()] = v["why"].to_numpy()
+        self.rule_cut = np.zeros(self.N, bool)
+        self.rule_cut[v.index[v["made"] == "cut"]] = True
+        self.snap_m = float(config.param("precanal.trace_snap_m"))
+        self.within = float(config.param("precanal.join_within_m"))
+        self.rise = float(config.param("precanal.join_rise_m"))
+        self.tree = shapely.STRtree(net.lines)
+        self.node_tree = shapely.STRtree(shapely.points(net.xy))
+        both = np.concatenate([net.u, net.v])
+        order = np.argsort(both, kind="stable")
+        self.inc_edge = (order % self.N)[:]
+        self.inc_ptr = np.searchsorted(both[order], np.arange(net.n + 1))
+        xy, owner = shapely.get_coordinates(net.lines, return_index=True)
+        ll = lonlat(xy)
+        self.coords = np.split(ll, np.flatnonzero(np.diff(owner)) + 1)
+        self.set_features(features if features is not None else default_features(net, key, v))
+        self._coast: np.ndarray | None = None
+
+    # -- features: flagged canal and reservoir stretches, one id each ------------------
+
+    def set_features(self, features: list[dict]) -> None:
+        self.features = []
+        self.flag = np.zeros(self.N, np.int8)
+        self.feat = np.full(self.N, -1, np.int32)
+        for f in features:
+            idx = np.asarray(f["link_idx"], int)
+            idx = idx[self.feat[idx] < 0] if len(idx) else idx
+            if not len(idx):
+                continue
+            kind = RESERVOIR if f.get("kind") == "reservoir" else CANAL
+            j = len(self.features)
+            self.features.append({"feature_id": f["feature_id"], "name": f.get("name", ""),
+                                  "kind": kind, "idx": idx, "why": f.get("why", "")})
+            self.feat[idx] = j
+            self.flag[idx] = kind
+        self.feature_no = {f["feature_id"]: j for j, f in enumerate(self.features)}
+        self._info = None
+
+    def coast(self) -> np.ndarray:
+        """Metres along the full modern network from the nearest outlet, per node."""
+        if self._coast is None:
+            net = self.net
+            g = coo_matrix((net.length + 1.0, (net.u, net.v)), shape=(net.n, net.n)).tocsr()
+            self._coast = dijkstra(g, directed=False, indices=net.outlets, min_only=True)
+        return self._coast
+
+    def info(self) -> list[dict]:
+        """Per feature, once: where it is and how far from the coast."""
+        if self._info is None:
+            c = self.coast()
+            out = []
+            for f in self.features:
+                idx = f["idx"]
+                d = np.minimum(c[self.net.u[idx]], c[self.net.v[idx]])
+                near = idx[int(np.argmin(d))]
+                mid = self.net.lines[near].interpolate(0.5, normalized=True)
+                b = shapely.total_bounds(self.net.lines[idx])
+                (lon, lat), (w, s), (e, n) = (_TO_WGS.transform(mid.x, mid.y),
+                                              _TO_WGS.transform(b[0], b[1]),
+                                              _TO_WGS.transform(b[2], b[3]))
+                out.append({"coast": float(d.min()), "lon": round(lon, DP), "lat": round(lat, DP),
+                            "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)]})
+            self._info = out
+        return self._info
+
+
+def default_features(net: P.Network, key: pd.Series, v: pd.DataFrame) -> list[dict]:
+    """Agent C's features (`features.py`, `reservoirs.py`) if they are there, else the rule's own cut
+    stretches, so that the editor works before it is."""
+    out: list[dict] = []
+    try:
+        import features as FT  # type: ignore
+        out += [{**f, "kind": "canal"} for f in FT.canal_features(net, key, v)]
+    except Exception as err:                           # said, not swallowed
+        print(f"netstate: canal features unavailable ({err}); using the rule's stretches",
+              file=sys.stderr)
+        out = []
+    else:
+        try:
+            import reservoirs as RV  # type: ignore
+            out += [{**f, "kind": "reservoir"} for f in RV.features(net)]
+        except Exception as err:
+            print(f"netstate: reservoirs unavailable ({err}); none flagged", file=sys.stderr)
+        return out
+    idx = {k: i for i, k in enumerate(net.e["link_id"].astype(str))}
+    s = P.stretches(net, key, v)
+    for r in s[s["made"] == "cut"].itertuples():
+        out.append({"feature_id": "cn:" + hashlib.sha1(str(r.stretch).encode()).hexdigest()[:10],
+                    "name": r.waterway, "kind": "canal", "why": r.why,
+                    "link_idx": np.array([idx[x] for x in r.link_ids.split(";")]), "km": r.km})
+    return out
+
+
+# ──────────────────────────────────────────────────────────────────────────────────────
+#  The replay
+# ──────────────────────────────────────────────────────────────────────────────────────
+
+class _Work:
+    """The network as it is being edited. Rows 0..N-1 are the base links; N.. are the ones
+    made by the log, in order."""
+
+    def __init__(self, m: Model, policy: str) -> None:
+        self.m, self.policy = m, policy
+        N = self.N = m.N
+        self.dead = np.zeros(N, bool)
+        self.user = np.zeros(N, np.int8)                  # 1 remove, 2 restore
+        self.x: dict[str, list] = {k: [] for k in (
+            "id", "u", "v", "line", "name", "form", "origin", "flag", "feat", "conn", "other",
+            "counted", "today", "why", "dead", "user", "ohm")}
+        self.nodes: list[tuple[float, float]] = []        # extra nodes, numbered from net.n
+        self.alias: dict[str, int] = {}                   # live id -> row, where not the base row
+        self.children: dict[str, list[str]] = {}
+        self.at_node: dict[int, list[int]] = defaultdict(list)    # extra node -> extra rows
+        self.decision: dict[int, str] = {}                # feature -> proxy | remove
+        self.edited: dict[str, str] = {}
+        self.unused: list[dict] = []
+        self.count = 0
+
+    # row accessors ----------------------------------------------------------------
+    def get(self, r: int, k: str):
+        m = self.m
+        if r >= self.N:
+            return self.x[k][r - self.N]
+        return {"u": lambda: int(m.net.u[r]), "v": lambda: int(m.net.v[r]),
+                "line": lambda: m.net.lines[r], "id": lambda: m.link_ids[r],
+                "name": lambda: m.names[r], "form": lambda: m.forms[r], "origin": lambda: "survey",
+                "flag": lambda: int(m.flag[r]), "feat": lambda: int(m.feat[r]),
+                "conn": lambda: bool(m.connector[r]), "other": lambda: bool(m.other[r]),
+                "counted": lambda: bool(m.net.counted[r]), "today": lambda: bool(m.today[r]),
+                "why": lambda: m.why[r], "dead": lambda: bool(self.dead[r]),
+                "user": lambda: int(self.user[r]), "ohm": lambda: ""}[k]()
+
+    def set(self, r: int, k: str, val) -> None:
+        if r >= self.N:
+            self.x[k][r - self.N] = val
+        elif k == "dead":
+            self.dead[r] = val
+        elif k == "user":
+            self.user[r] = val
+        else:
+            raise KeyError(k)
+
+    def node_xy(self, n: int) -> tuple[float, float]:
+        net = self.m.net
+        return tuple(net.xy[n]) if n < net.n else self.nodes[n - net.n]
+
+    def new_node(self, x: float, y: float) -> int:
+        self.nodes.append((float(x), float(y)))
+        return self.m.net.n + len(self.nodes) - 1
+
+    def add(self, **kw) -> int:
+        for k in self.x:
+            self.x[k].append(kw.get(k, {"dead": False, "user": 0, "flag": 0, "feat": -1,
+                                        "conn": False, "other": False, "counted": True,
+                                        "today": False, "why": "", "name": "", "form": "inlandRiver",
+                                        "origin": "traced", "ohm": ""}.get(k)))
+        r = self.N + len(self.x["id"]) - 1
+        self.alias[kw["id"]] = r
+        for n in (kw["u"], kw["v"]):
+            self.at_node[n].append(r)
+        return r
+
+    # what stands where an id once did ----------------------------------------------
+    def resolve(self, link_id: str) -> list[int]:
+        r = self.alias.get(link_id)
+        if r is not None:
+            return [] if self.get(r, "dead") else [r]
+        i = self.m.idx.get(link_id)
+        if i is not None and not self.dead[i]:
+            return [i]
+        return [q for c in self.children.get(link_id, []) for q in self.resolve(c)]
+
+    # is it in the network as it now stands -------------------------------------------
+    def removed(self, r: int) -> bool:
+        u = self.get(r, "user")
+        if u:
+            return u == 1
+        f = self.get(r, "feat")
+        dec = self.decision.get(f) if f >= 0 else None
+        if dec == "remove":
+            return True
+        return self.policy == "removed" and self.get(r, "flag") > 0 and dec != "proxy"
+
+    def kept(self, r: int) -> bool:
+        return not self.get(r, "dead") and not self.removed(r)
+
+    def touching(self, n: int) -> list[int]:
+        net = self.m.net
+        rows = []
+        if n < net.n:
+            rows = list(self.m.inc_edge[self.m.inc_ptr[n]:self.m.inc_ptr[n + 1]])
+        return rows + self.at_node.get(n, [])
+
+    # -- cutting a link ---------------------------------------------------------------
+    def split_row(self, r: int, d: float, e: dict) -> int:
+        """Cut row r at distance d along it. Returns the new node."""
+        line = self.get(r, "line")
+        tag = _u8(e)
+        pid = self.get(r, "id")
+        pt = line.interpolate(d)
+        node = self.new_node(pt.x, pt.y)
+        self.set(r, "dead", True)
+        self.alias.pop(pid, None)
+        keep = {k: self.get(r, k) for k in ("name", "form", "origin", "flag", "feat", "conn", "other",
+                                            "counted", "today", "why", "user", "ohm")}
+        ids = []
+        for suffix, (a, b), (u, v) in (("a", (0, d), (self.get(r, "u"), node)),
+                                       ("b", (d, line.length), (node, self.get(r, "v")))):
+            cid = f"{pid}~{tag}{suffix}"
+            self.add(id=cid, u=u, v=v, line=substring(line, a, b), **keep)
+            ids.append(cid)
+        self.children[pid] = ids
+        for cid in ids:
+            self.edited[cid] = "split"
+        return node
+
+    def join(self, x: float, y: float, e: dict, exclude=()) -> int:
+        """The node an end at (x, y) joins: a kept node within snap, else a split of a kept
+        link within snap, else a new free end."""
+        m, snap = self.m, self.m.snap_m
+        p = shapely.Point(x, y)
+        best = (np.inf, -1)
+        for n in m.node_tree.query(p, predicate="dwithin", distance=snap):
+            d = float(np.hypot(*(m.net.xy[n] - (x, y))))
+            if d < best[0] and any(self.kept(r) and r not in exclude for r in self.touching(int(n))):
+                best = (d, int(n))
+        for j, (nx, ny) in enumerate(self.nodes):
+            n = m.net.n + j
+            d = float(np.hypot(nx - x, ny - y))
+            if d <= snap and d < best[0] and any(self.kept(r) and r not in exclude
+                                                 for r in self.touching(n)):
+                best = (d, n)
+        if best[1] >= 0 and best[0] <= snap:
+            return best[1]
+        near = [(float(shapely.distance(m.net.lines[i], p)), int(i)) for i in
+                m.tree.query(p, predicate="dwithin", distance=snap)]
+        near += [(float(shapely.distance(self.x["line"][j], p)), self.N + j)
+                 for j in range(len(self.x["id"])) if shapely.dwithin(self.x["line"][j], p, snap)]
+        near = [(d, r) for d, r in near if r not in exclude and self.kept(r)]
+        if near:
+            d, r = min(near)
+            line = self.get(r, "line")
+            at = float(line.project(p))
+            if at < END_M:
+                return self.get(r, "u")
+            if line.length - at < END_M:
+                return self.get(r, "v")
+            return self.split_row(r, at, e)
+        return self.new_node(x, y)
+
+    def draw(self, e: dict, coords: list, link_id: str, origin: str, name: str = "",
+             ohm: str = "", like: int | None = None, op: str = "") -> int | None:
+        """A line from CRS84 coordinates, its ends autojoined. Returns its row, or None."""
+        xs, ys = _TO_BNG.transform(*np.asarray(coords, float)[:, :2].T)
+        pts = np.column_stack([xs, ys])
+        exclude = (like,) if like is not None else ()
+        a = self.join(*pts[0], e, exclude)
+        b = self.join(*pts[-1], e, exclude)
+        if a == b:
+            self.unused.append({"uuid": e.get("uuid"), "why": NOT_ONE_NODE, "link_id": link_id})
+            return None
+        pts[0], pts[-1] = self.node_xy(a), self.node_xy(b)
+        line = shapely.LineString(pts)
+        carry = {}
+        if like is not None:
+            carry = {k: self.get(like, k) for k in ("form", "flag", "feat", "conn", "other",
+                                                    "counted", "today", "why", "user")}
+        r = self.add(id=link_id, u=a, v=b, line=line, name=name, origin=origin, ohm=ohm,
+                     **({"form": "inlandRiver"} if like is None else carry))
+        self.edited[link_id] = op or origin
+        return r
+
+    # -- the ops ------------------------------------------------------------------------
+    def word(self, ids: list[str], to: str) -> None:
+        for lid in ids:
+            rows = self.resolve(str(lid))
+            if not rows:
+                self.unused.append({"why": "no such link", "link_id": str(lid)})
+            for r in rows:
+                self.set(r, "user", {"remove": 1, "restore": 2}.get(to, 0))
+                rid = self.get(r, "id")
+                if to in ("remove", "restore"):
+                    self.edited[rid] = to
+                else:
+                    self.edited.pop(rid, None)
+
+    def apply(self, e: dict) -> bool:
+        """One folded event. True if it was one of the user's own ops (it counts as an edit)."""
+        act, m = e.get("act"), self.m
+        if act == "trace":
+            c = TR.course(e) or TR.geometry(e)
+            if c is None:
+                self.unused.append({"uuid": e.get("uuid"), "why": "a trace with no line"})
+                return False
+            return self.draw(e, c, "tr~" + _u8(e), "traced", op="trace") is not None
+        if act != "edit":
+            return False
+        p, op = TR.payload(e), TR.op_of(e)
+        if op in ("", "delete"):
+            ids = p.get("link_ids") or ([p["link_id"]] if p.get("link_id") else [])
+            self.word([str(i) for i in ids], p.get("to") or ("remove" if op == "delete" else "unset"))
+            return True
+        if op == "split":
+            rows = self.resolve(str(TR.field(e, "link_id")))
+            if not rows:
+                self.unused.append({"uuid": e.get("uuid"), "why": "split: no such link"})
+                return False
+            pt = shapely.Point(*_TO_BNG.transform(float(TR.field(e, "lon")), float(TR.field(e, "lat"))))
+            d, r = min((float(shapely.distance(self.get(r, "line"), pt)), r) for r in rows)
+            line = self.get(r, "line")
+            at = float(line.project(pt))
+            if at < END_M or line.length - at < END_M:
+                self.unused.append({"uuid": e.get("uuid"), "why": "split: at an end of the link"})
+                return False
+            self.split_row(r, at, e)
+            return True
+        if op in ("realign", "adopt"):
+            c = TR.geometry(e)
+            if c is None:
+                self.unused.append({"uuid": e.get("uuid"), "why": f"{op}: no line"})
+                return False
+            if op == "adopt":
+                oid = str(TR.field(e, "ohm_id"))
+                lid = "ohm~" + oid
+                live = self.resolve(lid)
+                if live:                                    # adopted already: adopting again
+                    self.word([lid], "restore")             # at most puts it back
+                    return True
+                return self.draw(e, c, lid, "adopted", name=str(TR.field(e, "name", "") or ""),
+                                 ohm=oid, op="adopt") is not None
+            rows = self.resolve(str(TR.field(e, "link_id")))
+            if not rows:
+                self.unused.append({"uuid": e.get("uuid"), "why": "realign: no such link"})
+                return False
+            mid = shapely.LineString(np.column_stack(
+                _TO_BNG.transform(*np.asarray(c, float)[:, :2].T))).interpolate(0.5, normalized=True)
+            r = min(rows, key=lambda q: float(shapely.distance(self.get(q, "line"), mid)))
+            lid, name = self.get(r, "id"), self.get(r, "name")
+            self.set(r, "dead", True)
+            self.alias.pop(lid, None)
+            made = self.draw(e, c, lid, self.get(r, "origin"), name=name,
+                             ohm=self.get(r, "ohm"), like=r, op="realign")
+            if made is None:                                # not made: the old line stands
+                self.set(r, "dead", False)
+                self.alias.pop(lid, None)
+                if r >= self.N:
+                    self.alias[lid] = r
+                return False
+            return True
+        if op == "review":
+            fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
+            j = m.feature_no.get(fid)
+            if j is None:
+                self.unused.append({"uuid": e.get("uuid"), "why": f"review: no feature {fid}"})
+                return False
+            if verdict in ("proxy", "remove"):
+                self.decision[j] = verdict
+            else:
+                self.decision.pop(j, None)
+            return True
+        self.unused.append({"uuid": e.get("uuid"), "why": f"unknown op {op!r}"})
+        return False
+
+
+class State:
+    """The network for one log and policy, with what the page asks of it."""
+
+    def __init__(self, m: Model, w: _Work, edits: int, extra_joins=()) -> None:
+        net = m.net
+        N, X = w.N, len(w.x["id"])
+        self.m, self.N, self.X, self.edits = m, N, X, edits
+        self.unused = w.unused
+        self.ids = np.concatenate([m.link_ids, np.array(w.x["id"], str)]) if X else m.link_ids
+        U = self.u = np.concatenate([net.u, np.array(w.x["u"], int)])
+        V = self.v = np.concatenate([net.v, np.array(w.x["v"], int)])
+        self.n = net.n + len(w.nodes)
+        self.xy = np.vstack([net.xy, np.array(w.nodes, float).reshape(-1, 2)])
+        z = np.concatenate([net.z, np.full(len(w.nodes), np.nan)])
+        cat = lambda base, k, dt: np.concatenate([base, np.array(w.x[k], dt)])  # noqa: E731
+        self.dead = cat(w.dead, "dead", bool)
+        user = cat(w.user, "user", np.int8)
+        flag = cat(m.flag, "flag", np.int8)
+        feat = cat(m.feat, "feat", np.int32)
+        conn = cat(m.connector, "conn", bool)
+        self.other = cat(m.other, "other", bool)
+        self.counted = cat(net.counted, "counted", bool)
+        self.today = cat(m.today, "today", bool)
+        self.origin = np.concatenate([np.full(N, "survey", object),
+                                      np.array(w.x["origin"], object)])
+        self.length = np.concatenate([net.length, np.array([ln.length for ln in w.x["line"]], float)])
+        code = np.zeros(max(len(m.features), 1), np.int8)
+        for j, d in w.decision.items():
+            code[j] = {"proxy": 1, "remove": 2}[d]
+        dec = np.where(feat >= 0, code[np.maximum(feat, 0)], 0)
+        self.dec, self.feat, self.flag = dec, feat, flag
+        rule = (flag > 0) & (dec != 1) if w.policy == "removed" else np.zeros_like(dec, bool)
+        self.user_removed = user == 1
+        removed = (user == 1) | ((user != 2) & ((dec == 2) | rule))
+        removed &= ~self.dead
+        on_cut = np.zeros(self.n, bool)
+        on_cut[U[removed]] = on_cut[V[removed]] = True
+        orphan = conn & (on_cut[U] | on_cut[V]) & ~removed & ~self.dead
+        self.removed = removed | orphan
+        self.orphan = orphan
+        self.user = user
+        self.alive = ~self.dead & ~self.removed
+        view = View(self.n, U, V, self.xy, z, net.outlets, net.from_db)
+        self.joins = P.joined(view, self.alive, self.removed, m.within, m.rise) + list(extra_joins)
+        self.piece = view.pieces(self.alive, self.joins)
+        good = np.zeros(self.piece.max() + 1, bool)
+        good[self.piece[net.outlets]] = True
+        self.connected = self.alive & good[self.piece[U]]
+        self.edited = w.edited
+        self.x_lines = w.x["line"]
+        self.x_why = w.x["why"]
+        self.x_name = np.array(w.x["name"], object)
+        self.x_form = np.array(w.x["form"], object)
+        self.x_ohm = w.x["ohm"]
+        self.x_ll = [lonlat(np.asarray(ln.coords)) for ln in w.x["line"]]
+        self.x_tree = shapely.STRtree(w.x["line"]) if X else None
+        self._feat_km = None
+        live_out = np.zeros(self.n, bool)
+        live_out[U[self.alive]] = live_out[V[self.alive]] = True
+        lost = self.alive & ~self.connected & self.counted & (self.today | (self.origin != "survey"))
+        self.summary = {
+            "outlets": int(live_out[net.outlets].sum()),
+            "connected_km": round(float(self.length[self.connected & self.counted].sum()) / 1000, 1),
+            "cutoff_km": round(float(self.length[lost].sum()) / 1000, 1),
+            "edits": edits, "joins": len(self.joins)}
+
+    # -- per-link text -----------------------------------------------------------------
+    def name(self, i: int) -> str:
+        return str(self.m.names[i] if i < self.N else self.x_name[i - self.N])
+
+    def form(self, i: int) -> str:
+        return str(self.m.forms[i] if i < self.N else self.x_form[i - self.N])
+
+    def state(self, i: int) -> str:
+        if self.removed[i]:
+            return "removed"
+        if self.origin[i] in NEW_ORIGINS:
+            return "new"
+        return "water" if self.connected[i] else "cutoff"
+
+    def why(self, i: int) -> str:
+        if self.user_removed[i]:
+            return "taken out by you"
+        if self.dec[i] == 2:
+            return "reviewed: removed"
+        if self.orphan[i]:
+            return "joined only to a removed channel"
+        base = str(self.m.why[i] if i < self.N else self.x_why[i - self.N])
+        if self.removed[i]:
+            return base or ("a reservoir" if self.flag[i] == RESERVOIR else "flagged")
+        if self.user[i] == 2:
+            return "put back by you"
+        if self.dec[i] == 1:
+            return "kept as a proxy for a lost channel"
+        return ""
+
+    def link_id(self, i: int) -> str:
+        return str(self.ids[i])
+
+    # -- what the page asks --------------------------------------------------------------
+    def box(self, bbox: list[float], most_km: float = 60) -> dict:
+        m = self.m
+        w, s, e, n = (float(q) for q in bbox)
+        (x0, x1), (y0, y1) = _TO_BNG.transform([w, e], [s, n])
+        if max(x1 - x0, y1 - y0) > most_km * 1000:
+            return {"tooBig": True, "features": [], "summary": self.summary}
+        window = shapely.box(x0, y0, x1, y1)
+        rows = [(int(i), m.coords[i]) for i in m.tree.query(window, predicate="intersects")
+                if not self.dead[i]]
+        if self.x_tree is not None:
+            rows += [(self.N + int(j), self.x_ll[j])
+                     for j in self.x_tree.query(window, predicate="intersects")
+                     if not self.dead[self.N + j]]
+        names = self.m.features
+        out = []
+        for i, c in rows:
+            lid = self.link_id(i)
+            j = int(self.feat[i])
+            out.append({"type": "Feature", "properties": {
+                "link_id": lid, "name": self.name(i), "form": self.form(i),
+                "state": self.state(i), "flag": FLAG_NAME[int(self.flag[i])],
+                "feature_id": names[j]["feature_id"] if j >= 0 else "",
+                "decision": {0: "", 1: "proxy", 2: "remove"}[int(self.dec[i])],
+                "why": self.why(i), "edited": self.edited.get(lid, ""),
+                "km": round(float(self.length[i]) / 1000, 3),
+                "connected": bool(self.connected[i])},
+                "geometry": {"type": "LineString", "coordinates": c.tolist()}})
+        if self.joins:
+            ja = np.array([j[0] for j in self.joins])
+            jb = np.array([j[1] for j in self.joins])
+            lo = np.minimum(self.xy[ja], self.xy[jb])
+            hi = np.maximum(self.xy[ja], self.xy[jb])
+            hit = np.flatnonzero((hi[:, 0] >= x0) & (lo[:, 0] <= x1) & (hi[:, 1] >= y0)
+                                 & (lo[:, 1] <= y1))
+            if len(hit):
+                ends = lonlat(np.vstack([self.xy[ja[hit]], self.xy[jb[hit]]]))
+                k = len(hit)
+                for q in range(k):
+                    out.append({"type": "Feature", "properties": {"state": "join"},
+                                "geometry": {"type": "LineString",
+                                             "coordinates": [ends[q].tolist(), ends[k + q].tolist()]}})
+        return {"type": "FeatureCollection", "features": out, "summary": self.summary}
+
+    def review(self, kind: str, limit: int = 500, min_km: float = 0.1) -> dict:
+        m = self.m
+        if kind == "cutoff":
+            return self._cutoff(limit, min_km)
+        want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
+        info = m.info()
+        live = ~self.dead & (self.feat >= 0)
+        F = max(len(m.features), 1)
+        km = np.bincount(self.feat[live], self.length[live] / 1000, minlength=F)
+        cnt = np.bincount(self.feat[live], minlength=F)
+        gone = np.bincount(self.feat[live & self.removed], minlength=F)
+        items = []
+        reviewed = set(np.unique(self.feat[(self.dec != 0) & (self.feat >= 0)]).tolist())
+        for j, f in enumerate(m.features):
+            if f["kind"] != want or cnt[j] == 0 or j in reviewed:
+                continue
+            items.append({"feature_id": f["feature_id"], "name": f["name"], "km": round(float(km[j]), 2),
+                          "lon": info[j]["lon"], "lat": info[j]["lat"], "bbox": info[j]["bbox"],
+                          "why": f["why"], "flag": FLAG_NAME[want],
+                          "state": "removed" if gone[j] * 2 >= cnt[j] else "water",
+                          "n_links": int(cnt[j]), "_c": info[j]["coast"]})
+        items.sort(key=lambda d: (d["_c"], d["feature_id"]))
+        for d in items:
+            del d["_c"]
+        return {"kind": kind, "total": len(items), "items": items[:limit]}
+
+    def _cutoff(self, limit: int, min_km: float) -> dict:
+        m = self.m
+        mask = self.alive & ~self.connected & (self.today | (self.origin != "survey"))
+        idx = np.flatnonzero(mask)
+        if not len(idx):
+            return {"kind": "cutoff", "total": 0, "items": []}
+        pc = self.piece[self.u[idx]]
+        order = np.argsort(pc, kind="stable")
+        idx, pc = idx[order], pc[order]
+        starts = np.flatnonzero(np.r_[True, pc[1:] != pc[:-1]])
+        coast = m.coast()
+        items = []
+        for a, b in zip(starts, np.r_[starts[1:], len(idx)]):
+            rows = idx[a:b]
+            km = float(self.length[rows][self.counted[rows]].sum()) / 1000
+            if km < min_km:
+                continue
+            nu = np.minimum(np.where(self.u[rows] < m.net.n, coast[np.minimum(self.u[rows], m.net.n - 1)], np.inf),
+                            np.where(self.v[rows] < m.net.n, coast[np.minimum(self.v[rows], m.net.n - 1)], np.inf))
+            near = int(rows[int(np.argmin(nu))])
+            first = min(self.link_id(int(q)) for q in rows)
+            pts = np.vstack([self.xy[self.u[rows]], self.xy[self.v[rows]]])
+            b0, b1 = pts.min(0), pts.max(0)
+            (w, s), (e, n) = _TO_WGS.transform(*b0), _TO_WGS.transform(*b1)
+            lon, lat = _TO_WGS.transform(*self.xy[self.u[near]])
+            items.append({"feature_id": "cut:" + hashlib.sha1(first.encode()).hexdigest()[:10],
+                          "name": next((self.name(int(q)) for q in rows if self.name(int(q))), ""),
+                          "km": round(km, 2), "lon": round(lon, DP), "lat": round(lat, DP),
+                          "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
+                          "why": "cut off from every outlet", "flag": "", "state": "cutoff",
+                          "n_links": int(len(rows)), "_c": float(nu.min())})
+        items.sort(key=lambda d: (d["_c"], d["feature_id"]))
+        for d in items:
+            del d["_c"]
+        return {"kind": "cutoff", "total": len(items), "items": items[:limit]}
+
+    def adopted(self) -> set[str]:
+        return {self.x_ohm[j] for j in range(self.X)
+                if self.x_ohm[j] and not self.dead[self.N + j] and not self.removed[self.N + j]}
+
+
+def replay(m: Model, events: list[dict], policy: str = "removed", extra_joins=()) -> State:
+    """THE function: the network for this log. Used by the server and by `bin/rewt precanal`."""
+    assert policy in ("removed", "present"), policy
+    w = _Work(m, policy)
+    n = 0
+    for e in TR.fold(events)[0]:
+        n += bool(w.apply(e))
+    return State(m, w, n, extra_joins)
+
+
+def unconnected_km(s: State) -> float:
+    """What `precanal` reports: other water alive and not connected, in km."""
+    return float(s.length[s.other & s.alive & ~s.connected & s.counted].sum()) / 1000.0

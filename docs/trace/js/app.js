@@ -2,10 +2,10 @@
  * The shell. Sign-in wall, event log, flush, export, status — and, once signed in, the
  * workbench: the whole viewport, a panel beside a map, the sheet over today's map.
  *
- * No map, and that is the design rather than an omission. This phase depends on nothing
- * outstanding — not the release asset, not the work queue, not the lifted modules — and
- * it proves the one thing everything else rests on: that an invited contributor can get
- * work out of a browser and into this repository, with the network off included.
+ * D-125: the workbench is ONE EDITOR OVER THE WHOLE NETWORK (network.js draws it, editor.js
+ * holds the tools, review.js / ohm.js / reservoir.js are optional panels). Every recorded op
+ * goes through `record(op)` below, becomes one event in the log, and is followed by a fresh
+ * network layer and summary strip. The log is the record; the server writes nothing.
  */
 
 import { BUILD, REPO, HOLD_BY_DEFAULT, MODE_KEY } from './config.js';
@@ -13,27 +13,28 @@ import * as gh from './gh.js';
 import { ACTS, makeEvent, store, createSync, serialise, union } from './log.js';
 import { createTracer, typingIn, SNAP_PX_DEFAULT } from './tracer.js';
 import { traceAnnotation, boundFromSurveyYear, boundInWords, representativePoint } from './anno.js';
-import { parseSlice, loadQueue, describeTask } from './queue.js';
-import { initChannels } from './channels.js';
+import { initNetwork, NET_FIRST } from './network.js';
+import { createEditor } from './editor.js';
 import { loadCounties, registerProtocol, compositeTileCached, countiesFor } from './composite.js';
 
 const $ = (id) => document.getElementById(id);
 
 let SESSION = null;   // { token, login, sync }
 let MAP = null;
-let CHANNELS = null;   // every channel, shown and editable (channels.js)
+let NET = null;       // the whole network, drawn and hit-tested (network.js)
+let EDITOR = null;    // the tools (editor.js)
+let REVIEW = null;    // B2's review panel, if its module is there (review.js)
+let OHM = null;       // B2's OHM layer, if its module is there (ohm.js)
+let RESERVOIR = null; // B2's reservoir outlines, if its module is there (reservoir.js)
 let TRACER = null;
 let BACKDROPS = [];
 let CURRENT = null;   // the backdrop being traced on
-let QUEUE = null;     // { spec, tasks, describe }
 let COUNTIES = null;  // Historic Counties polygons, for masking the first edition
-let AT = 0;           // index into QUEUE.tasks
 let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `basemap`)
-let OUTLINE_ATTRIBUTION = null;   // the task file's own, for the water it outlines
-let SAVED = [];       // recorded traces' geometries, from the store
-let SNAP_CACHE = null;   // what a traced point may snap to; null until next asked
 
 const SNAP_KEY = 'rewt_tracer_snap_px';
+const VIEW_KEY = 'rewt_net_view';
+const POLICY_KEY = 'rewt_net_policy';
 
 /* ── status: a count and a time, never a spinner ──────────────────────────── */
 
@@ -88,37 +89,9 @@ async function paintLedger() {
   const rows = await store.all();
   $('rows').innerHTML = rows.slice(-40).reverse().map((e) => `
     <tr><td>${e.created.slice(11, 19)}</td><td>${e.act}</td>
-        <td>${e.task_id ?? ''}</td><td>${escapeHtml(e.reason)}</td>
+        <td>${e.payload?.op ?? e.payload?.to ?? e.task_id ?? ''}</td><td>${escapeHtml(e.reason)}</td>
         <td>${e.synced ? '✓' : '—'}</td></tr>`).join('');
   $('ledger').hidden = rows.length === 0;
-  paintSaved(rows);
-}
-
-/**
- * EVERY TRACE HELD OR PUBLISHED FROM THIS BROWSER, ON THE MAP — the current place's drawn
- * strongly, the rest faintly.
- *
- * One place takes several traces (a reservoir is a main river and its side streams), and
- * a contributor who cannot see the ones already recorded either traces a stream twice or
- * has to remember which they did. Drawn from the store, the same rows as the ledger, so
- * what is on the map is what is in the log and nothing else. (A `withdraw` event has no
- * defined target yet, so nothing here pretends to honour one.)
- */
-function paintSaved(rows) {
-  const here = QUEUE?.tasks?.[AT]?.id ?? null;
-  const traces = rows.filter((e) => e.act === 'trace'
-    && e.payload?.annotation?.target?.selector?.value?.type === 'LineString');
-  const n = here ? traces.filter((e) => e.task_id === here).length : 0;
-  $('heretraces').hidden = !here;
-  $('heretraces').textContent = n === 0 ? 'Nothing recorded here yet.'
-    : `${n} trace${n === 1 ? '' : 's'} recorded here, drawn in amber on the map.`;
-  SAVED = traces.map((e) => e.payload.annotation.target.selector.value);
-  SNAP_CACHE = null;
-  const src = MAP?.getSource?.('saved-src');
-  if (!src) return;
-  src.setData({ type: 'FeatureCollection', features: traces.map((e) => ({
-    type: 'Feature', properties: { here: e.task_id === here && here !== null },
-    geometry: e.payload.annotation.target.selector.value })) });
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g,
@@ -204,6 +177,7 @@ async function signIn(token) {
     $('wall').hidden = true;
     $('workbench').hidden = false;
     $('tracebox').hidden = false;
+    $('netbox').hidden = false;
     /* The workbench takes the whole viewport, so the map container must have its size
        BEFORE the map is built: MapLibre measures once and a map made in a hidden box is a
        0×0 canvas until something calls resize(). */
@@ -221,190 +195,6 @@ async function signIn(token) {
     await paint(`signed in as ${login}` + (remote.length ? ` — recovered ${remote.length} events` : ''));
     await paintLedger();
   } catch (e) {
-    await paint(e.message, true);
-  }
-}
-
-/* ── the queue ────────────────────────────────────────────────────────────── */
-
-async function startQueue() {
-  const slice = parseSlice();
-  try {
-    QUEUE = await loadQueue(slice);
-  } catch (e) {
-    /* No queue is a working state, not a broken one: a contributor can trace a place they
-       already know. Say which it is rather than leaving the panel blank. */
-    QUEUE = null;
-    SNAP_CACHE = null;
-    if (MAP) { setWaterSource(null); setTaskOverlays([]); store.all().then(paintSaved).catch(() => {}); }
-    for (const id of ['tasknav', 'taskcaptions', 'taskcaveat', 'taskblurb', 'quickskips', 'skipbar']) {
-      $(id).hidden = true;
-    }
-    $('aboutlist').open = true;
-    $('slicenote').textContent = 'No task list loaded — ' + e.message
-      + '. You can still trace anywhere on the sheet.';
-    $('queue').hidden = false;
-    return;
-  }
-  for (const id of ['tasknav', 'taskcaptions', 'taskblurb', 'quickskips', 'skipbar']) {
-    $(id).hidden = false;
-  }
-  AT = 0;
-  if (MAP) {
-    setWaterSource(QUEUE.doc._outline_attribution ?? null);
-    setTaskOverlays(QUEUE.spec.overlays ?? []);
-  }
-  $('queue').hidden = false;
-  $('taskblurb').textContent = QUEUE.spec.blurb;
-  $('slicenote').textContent = QUEUE.describe;
-  showTask();
-}
-
-function showTask() {
-  if (!QUEUE || !QUEUE.tasks.length) return;
-  const t = QUEUE.tasks[AT];
-  const d = describeTask(t);
-  $('taskpos').textContent = `${AT + 1} / ${QUEUE.tasks.length}`;
-  $('fitplace').hidden = !t.bbox;
-  $('taskcaptions').textContent = d.captions;
-  $('taskcaveat').hidden = !d.caveat;
-  if (d.caveat) $('taskcaveat').textContent = d.caveat;
-  $('prevtask').disabled = AT === 0;
-  $('nexttask').disabled = AT >= QUEUE.tasks.length - 1;
-  $('t_task').value = t.id;
-  for (const [id, value] of Object.entries(QUEUE.spec.prefill?.(t) ?? {})) $(id).value = value;
-  $('quickskips').replaceChildren(...(QUEUE.spec.skips ?? []).map((reason) => {
-    const b = document.createElement('button');
-    b.className = 'ghost';
-    b.textContent = `Skip: ${reason.toLowerCase()}`;
-    b.onclick = () => { $('skipreason').value = reason; skipTask(); };
-    return b;
-  }));
-  frame(t);
-  coverPlace(t);
-  TRACER?.cancel();
-  store.all().then(paintSaved).catch(() => {});
-}
-
-/**
- * THE WHOLE OF THE PLACE, NOT A FIXED ZOOM. A drowned valley is the extent of today's
- * water, and zoom 15 shows a tenth of Rutland Water; a contributor who cannot see where
- * the water ends cannot tell when a stream is finished. So a task that carries its water's
- * outline opens fitted to it, with the outline drawn; one that does not (the lettered
- * places, which are points) opens at its own zoom as before.
- *
- * Padding leaves the outline clear of the sheet box and the trace toolbar, which sit on
- * the map; it shrinks on a small map rather than asking for more room than there is.
- */
-function frame(t) {
-  if (!MAP) return;
-  SNAP_CACHE = null;
-  for (const o of QUEUE?.spec?.overlays ?? []) {
-    const g = t.layers?.[o.id];
-    MAP.getSource(`task-${o.id}`)?.setData(g ? { type: 'Feature', properties: {}, geometry: g }
-                                              : { type: 'FeatureCollection', features: [] });
-  }
-  MAP.getSource('water-src')?.setData(t.outline
-    ? { type: 'Feature', properties: {}, geometry: t.outline }
-    : { type: 'FeatureCollection', features: [] });
-  if (!t.bbox) {
-    MAP.jumpTo({ center: [t.lon, t.lat], zoom: t.zoom ?? 17.5 });
-    return;
-  }
-  const { clientWidth: w, clientHeight: h } = MAP.getContainer();
-  const pad = (px, share, of) => Math.min(px, Math.floor(of * share));
-  MAP.fitBounds([[t.bbox[0], t.bbox[1]], [t.bbox[2], t.bbox[3]]], {
-    padding: { top: pad(110, 0.22, h), bottom: pad(120, 0.22, h),
-               left: pad(40, 0.08, w), right: pad(40, 0.08, w) },
-    maxZoom: 16, duration: 0,
-  });
-}
-
-/**
- * A SHEET THAT DRAWS NOTHING HERE IS SWAPPED FOR ONE THAT DOES, AND THE SWAP IS SAID.
- *
- * The default is chosen once, at start, and the lists run from Cornwall to Moray: the
- * composited first edition is England and Wales only, so a Scottish place opened on a
- * blank sheet with nothing to say why. Tried in the picker's own order, a few at a time,
- * historic sheets only; if none answers, the sheet is left alone and that is said too.
- */
-let COVER_SEQ = 0;
-async function coverPlace(t) {
-  if (!CURRENT || !MAP) return;
-  const seq = ++COVER_SEQ;
-  const covers = async (l) => {
-    if (l.composited) {
-      const { x, y } = tileXY(t.lon, t.lat, 12);
-      return countiesFor(COUNTIES ?? [], 12, x, y).length > 0;
-    }
-    return t.lon >= l.bounds[0] && t.lon <= l.bounds[2] && t.lat >= l.bounds[1]
-      && t.lat <= l.bounds[3] && servesTile(l, t.lon, t.lat);
-  };
-  if (await covers(CURRENT)) return;
-  const was = CURRENT.name;
-  const edition = (/\b(1st|2nd|3rd)\b/.exec(was) || [])[1];
-  const sameEdition = (l) => Number(Boolean(edition) && l.name.includes(edition));
-  const tried = [...$('backdrop').options].map((o) => BACKDROPS.find((l) => l.id === o.value))
-    .filter((l) => l && l.historic && l !== CURRENT
-      && t.lon >= l.bounds[0] && t.lon <= l.bounds[2] && t.lat >= l.bounds[1] && t.lat <= l.bounds[3])
-    /* The same edition first: a first-edition question answered on a second-edition sheet
-       is a different question. Stable, so the picker's order holds within each. */
-    .sort((a, b) => sameEdition(b) - sameEdition(a))
-    .slice(0, MAX_PROBES + 2);
-  for (const l of tried) {
-    if (seq !== COVER_SEQ) return;              // the contributor has moved on
-    if (await covers(l)) {
-      if (seq !== COVER_SEQ) return;
-      $('backdrop').value = l.id;
-      applyBackdrop(l);
-      await paint(`${was} has no sheet here, so this place is shown on ${l.name}.`);
-      return;
-    }
-  }
-  if (seq === COVER_SEQ) {
-    await paint(`${was} has no sheet here, and none of the others tried does either. `
-      + 'Choose another from the Sheet list, or skip and say so.', true);
-  }
-}
-
-/** Taking a channel out, or putting one back, is an event like any other (D-124). */
-async function recordEdit({ linkId, to, name, lon, lat }) {
-  if (!SESSION) { await paint('sign in first', true); return; }
-  const what = { remove: 'taken out', restore: 'put back', unset: 'edit withdrawn' }[to];
-  const seq = (await store.all()).length;
-  await store.put(makeEvent({
-    act: 'edit', taskId: QUEUE?.tasks[AT]?.id ?? null,
-    reason: `${what} by hand: ${name || 'unnamed channel'}`,
-    evidence: `the channels shown over ${CURRENT?.name ?? 'no sheet'}`,
-    lon, lat,
-    payload: { link_ids: [linkId], to },
-  }, SESSION.login, seq));
-  SESSION.sync.touch();
-  await paint(`${name || 'channel'}: ${what}`);
-  await paintLedger();
-}
-
-/** A skip is an event with a reason and a place, exactly like a trace. */
-async function skipTask() {
-  if (!QUEUE || !SESSION) return;
-  const t = QUEUE.tasks[AT];
-  const reason = $('skipreason').value.trim();
-  try {
-    const seq = (await store.all()).length;
-    await store.put(makeEvent({
-      act: 'skip', taskId: t.id, reason,
-      evidence: `${CURRENT?.name ?? 'no sheet'}; captions: ${t.captions.join('; ')}`,
-      lon: t.lon, lat: t.lat,
-      payload: { kind: t.kind, captions: t.captions },
-    }, SESSION.login, seq));
-    $('skipreason').value = '';
-    SESSION.sync.touch();
-    await paint('skip recorded');
-    await paintLedger();
-    if (AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); }
-  } catch (e) {
-    /* makeEvent refuses a skip with no reason. *Name every skip* is not a courtesy: eleven
-       of twenty-five corrections once did nothing silently in the predecessor. */
     await paint(e.message, true);
   }
 }
@@ -528,7 +318,7 @@ function applyBackdrop(layer) {
   MAP.addSource('sheet', { type: 'raster', tiles: [layer.tiles], tileSize: 256,
                            maxzoom: layer.zooms[1], attribution: layer.attribution });
   MAP.addLayer({ id: 'sheet', type: 'raster', source: 'sheet',
-                 paint: { 'raster-opacity': sheetOpacity() } }, 'water-line');
+                 paint: { 'raster-opacity': sheetOpacity() } }, NET_FIRST);
   TRACER?.refresh();
   paintWhen();
 }
@@ -548,116 +338,11 @@ function setOpacity(pct, { remember = true } = {}) {
   if (remember && pct > 0) { try { localStorage.setItem(OPACITY_KEY, String(pct)); } catch { /* */ } }
 }
 
-/** `O` flicks between the old sheet and today's map, and back to where the slider was. */
+/** `F` flicks between the old sheet and today's map, and back to where the slider was. */
 function flick() {
   const now = Number($('opacity').value);
   if (now > 0) { FLICK_BACK = now; setOpacity(0, { remember: false }); }
   else setOpacity(FLICK_BACK || 100);
-}
-
-/**
- * Today's water, outlined. Its credit is the task file's own (`_outline_attribution`), so
- * the source is rebuilt when a different list is loaded: a credit for OS data on a map
- * showing none would be as wrong as the reverse. Always directly above the sheet.
- */
-function setWaterSource(attribution) {
-  if (MAP.getSource('water-src') && OUTLINE_ATTRIBUTION === attribution) return;
-  OUTLINE_ATTRIBUTION = attribution;
-  if (MAP.getLayer('water-line')) MAP.removeLayer('water-line');
-  if (MAP.getSource('water-src')) MAP.removeSource('water-src');
-  MAP.addSource('water-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] },
-    ...(attribution ? { attribution } : {}) });
-  /* Dashed and thin: it says where today's water is, and must not be mistaken for ink or
-     cover what is to be traced under it. */
-  MAP.addLayer({ id: 'water-line', type: 'line', source: 'water-src',
-    paint: { 'line-color': '#1d4ed8', 'line-width': 1.6, 'line-dasharray': [3, 2],
-             'line-opacity': 0.9 } }, MAP.getLayer('saved-casing') ? 'saved-casing' : undefined);
-}
-
-/**
- * WHAT A TASK LIST ASKS TO HAVE DRAWN, from its spec in queue.js: the severed water, the
- * canal taken out, the water that still connects. Each switchable, with a key, because the
- * answer often depends on seeing one without the others over the sheet. Rebuilt when the
- * list changes; directly above today's water outline, below the recorded traces.
- */
-function setTaskOverlays(overlays) {
-  for (const l of MAP.getStyle().layers.filter((x) => x.id.startsWith('task-'))) {
-    MAP.removeLayer(l.id); MAP.removeSource(l.source);
-  }
-  const fc = { type: 'FeatureCollection', features: [] };
-  for (const o of overlays) {
-    MAP.addSource(`task-${o.id}`, { type: 'geojson', data: fc });
-    MAP.addLayer({ id: `task-${o.id}`, type: o.type, source: `task-${o.id}`, paint: o.paint },
-                 'saved-casing');
-  }
-  const key = $('overlaykey');
-  key.hidden = !overlays.length;
-  key.replaceChildren(...overlays.map((o) => {
-    const label = document.createElement('label');
-    label.className = 'check';
-    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
-    box.onchange = () => {
-      MAP.setLayoutProperty(`task-${o.id}`, 'visibility', box.checked ? 'visible' : 'none');
-      SNAP_CACHE = null;
-    };
-    const sw = document.createElement('i');
-    sw.className = 'swatch';
-    sw.style.cssText = o.swatch;
-    label.append(box, sw, ' ' + o.label);
-    return label;
-  }));
-}
-
-/**
- * What a traced point may snap to: the current place's water layers that are marked `snap`
- * and switched on, and every recorded trace, so a side stream can join the river already
- * traced. Line ends and the cut points are nodes; the lines themselves are edges. Today's
- * water outline (a reservoir's shore) is not a course and is not offered.
- */
-function snapTargets() {
-  if (SNAP_CACHE) return SNAP_CACHE;
-  const nodes = [];
-  const lines = [];
-  const add = (g) => {
-    if (!g) return;
-    if (g.type === 'Point') nodes.push(g.coordinates);
-    else if (g.type === 'MultiPoint') nodes.push(...g.coordinates);
-    else for (const coords of (g.type === 'LineString' ? [g.coordinates] : g.coordinates)) {
-      if (coords.length < 2) continue;
-      nodes.push(coords[0], coords[coords.length - 1]);
-      const xs = coords.map((c) => c[0]);
-      const ys = coords.map((c) => c[1]);
-      lines.push({ coords, bbox: [Math.min(...xs), Math.min(...ys),
-                                  Math.max(...xs), Math.max(...ys)] });
-    }
-  };
-  const t = QUEUE?.tasks?.[AT];
-  for (const o of QUEUE?.spec?.overlays ?? []) {
-    if (o.snap && MAP.getLayoutProperty(`task-${o.id}`, 'visibility') !== 'none') {
-      add(t?.layers?.[o.id]);
-    }
-  }
-  SAVED.forEach(add);
-  SNAP_CACHE = { nodes, lines };
-  return SNAP_CACHE;
-}
-
-/* The water and the recorded traces, between the sheet and the trace being drawn. Added
-   once; `applyBackdrop` slots each new sheet in below them. */
-function addOverlays() {
-  const fc = { type: 'FeatureCollection', features: [] };
-  setWaterSource(null);
-  MAP.addSource('saved-src', { type: 'geojson', data: fc });
-  /* Amber on a dark casing, so it holds on paper and on today's map alike and is not the
-     pink of the line being drawn. Elsewhere's traces are drawn but quieter. */
-  MAP.addLayer({ id: 'saved-casing', type: 'line', source: 'saved-src',
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#1b1b1b', 'line-width': ['case', ['get', 'here'], 5.5, 3.5],
-             'line-opacity': ['case', ['get', 'here'], 0.85, 0.45] } });
-  MAP.addLayer({ id: 'saved-line', type: 'line', source: 'saved-src',
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#ffb000', 'line-width': ['case', ['get', 'here'], 3, 1.8],
-             'line-opacity': ['case', ['get', 'here'], 1, 0.6] } });
 }
 
 function paintWhen() {
@@ -697,9 +382,15 @@ async function startMap() {
      ordinary raster source and nothing else in the style has to know it is assembled. */
   COUNTIES = await loadCounties();
   registerProtocol(maplibregl, { counties: COUNTIES });
-  /* Ware, on the Lea — the calibration ground for the centring mode, and a place with a
-     New Cut, a navigation and the New River within one screen. */
-  const start = { lon: -0.0290, lat: 51.8080, zoom: 16 };
+  /* Where the last session left the map; else Ware, on the Lea (the calibration ground for
+     the centring mode), at a zoom where the network is drawn. */
+  const start = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(VIEW_KEY));
+      if ([v.lon, v.lat, v.zoom].every(Number.isFinite)) return v;
+    } catch { /* first visit, or a value that is not ours */ }
+    return { lon: -0.0290, lat: 51.8080, zoom: 12 };
+  })();
   const first = await backdropOptions(start.lon, start.lat);
   MAP = new maplibregl.Map({
     container: 'map', center: [start.lon, start.lat], zoom: start.zoom,
@@ -727,14 +418,22 @@ async function startMap() {
     const saved = Number(localStorage.getItem(OPACITY_KEY));
     setOpacity(saved > 0 && saved <= 100 ? saved : 80, { remember: false });
   } catch { setOpacity(80, { remember: false }); }
-  addOverlays();
+  NET = initNetwork({
+    map: MAP,
+    events: () => netEvents(),
+    policy: () => ({ flagged: $('policy').value }),
+    onSummary: paintSummary,
+    say: (text) => { $('netnote').textContent = text ?? ''; },
+  });
   applyBackdrop(first);
   /* The same affordance the viewer offers, and for the same reason: somebody reads out a
      coordinate and you need to get there. `window.rewt` also carries the tracer, so the
      experimental centring can be exercised from the console without clicking. */
   window.map = MAP;
   window.rewt = { get map() { return MAP; }, get tracer() { return TRACER; },
-                  get backdrop() { return CURRENT; }, backdrops: () => BACKDROPS };
+                  get net() { return NET; }, get editor() { return EDITOR; },
+                  get backdrop() { return CURRENT; }, backdrops: () => BACKDROPS,
+                  record: (op) => record(op), refresh: () => afterEdit() };
 
   TRACER = createTracer({
     map: MAP,
@@ -744,7 +443,7 @@ async function startMap() {
     tileSource: () => (CURRENT?.composited
       ? (z, x, y) => compositeTileCached(z, x, y, { counties: COUNTIES })
       : null),
-    snapTargets,
+    snapTargets: () => NET.snapTargets(),
     snapPx: Number($('snappx').value),
     splining: $('splining').checked,
     snapping: $('snapping').checked,
@@ -752,15 +451,32 @@ async function startMap() {
     onChange: paintTrace,
   });
 
-  CHANNELS = initChannels({
-    map: MAP,
-    events: () => store.all(),
-    record: recordEdit,
-    canEdit: () => !TRACER.active,
-    say: (text) => paint(text, true),
+  EDITOR = createEditor({
+    map: MAP, tracer: () => TRACER, net: NET,
+    record, undoLast, say: (text) => paint(text, true),
   });
 
-  await startQueue();
+  /* B2's modules are optional at load: a missing or broken one must not take the editor
+     with it. Each is handed the same few things (D-125): the map, the log, `record(op)`,
+     and somewhere to say what it wants said. */
+  const shared = { map: MAP, events: () => store.all(), record,
+                   say: (text) => paint(text, true), canEdit: () => !TRACER.active && !EDITOR?.mode,
+                   policy: () => ({ flagged: $('policy').value }) };
+  const optional = async (file, start) => {
+    try { return start(await import(file)); }
+    catch (e) { console.warn(`[tracer] ${file} not loaded: ${e.message}`); return null; }
+  };
+  REVIEW = await optional('./review.js', (m) => m.initReview?.(shared));
+  OHM = await optional('./ohm.js', (m) => m.initOhm?.(shared));
+  RESERVOIR = await optional('./reservoir.js', (m) => m.initReservoir?.(shared));
+
+  MAP.on('moveend', () => {
+    const c = MAP.getCenter();
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify({ lon: c.lng, lat: c.lat, zoom: MAP.getZoom() })); }
+    catch { /* */ }
+  });
+  NET.refresh();
+  summarise();
 
   MAP.on('zoom', () => { $('zoompill').textContent = 'z' + MAP.getZoom().toFixed(1); });
   $('zoompill').textContent = 'z' + MAP.getZoom().toFixed(1);
@@ -779,9 +495,8 @@ async function startMap() {
 }
 
 function paintTrace(s) {
-  if (s.active) CHANNELS?.stop();               // a click is a point on the line, not an edit
+  EDITOR?.traceChanged(s);
   const n = s.vertices ?? 0;
-  $('starttrace').textContent = s.active ? 'Tracing — click along the channel' : 'Start tracing';
   $('splining').checked = s.splining;          // `L` switches it from the keyboard
   $('finish').disabled = n < 2;
   $('undo').disabled = n < 1;
@@ -976,7 +691,6 @@ function boot() {
     if (SESSION.sync.dirty) SESSION.sync.push(true);
   });
 
-  $('starttrace').onclick = () => { TRACER.cancel(); TRACER.start(); };
   $('undo').onclick = () => TRACER.undo();
   $('abandon').onclick = () => { TRACER.cancel(); TRACER.stop(); };
   $('finish').onclick = () => TRACER.stop();
@@ -995,25 +709,23 @@ function boot() {
     try { localStorage.setItem(SNAP_KEY, String(px)); } catch { /* */ }
   };
   $('record').onclick = recordTrace;
-  $('prevtask').onclick = () => { if (AT > 0) { AT -= 1; showTask(); } };
-  $('nexttask').onclick = () => { if (QUEUE && AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); } };
-  $('skip').onclick = skipTask;
-  $('skipreason').onkeydown = (e) => { if (e.key === 'Enter') skipTask(); };
-  $('fitplace').onclick = () => { if (QUEUE) frame(QUEUE.tasks[AT]); };
+  $('policy').onchange = () => {
+    try { localStorage.setItem(POLICY_KEY, $('policy').value); } catch { /* */ }
+    afterEdit();
+  };
+  try {
+    const p = localStorage.getItem(POLICY_KEY);
+    if (p === 'present' || p === 'removed') $('policy').value = p;
+  } catch { /* */ }
+  $('shownet').onchange = (e) => NET?.show(e.target.checked);
   $('opacity').oninput = () => setOpacity(Number($('opacity').value));
-  /* `O` and `T` (beat's key for starting a trace), only where they cannot be a letter
-     somebody is typing. The keys that act while tracing are the tracer's own. */
+  /* `F` (sheet flick; `O` is the OHM layer's) only where it cannot be a letter somebody is typing; the tools' keys are the
+     editor's (editor.js) and the keys that act while tracing are the tracer's own. */
   addEventListener('keydown', (e) => {
     if (!MAP || e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingIn(e.target)) return;
     const key = e.key.toLowerCase();
-    if (key === 'o') { e.preventDefault(); flick(); }
-    /* Not over a line already drawn: `T` must never throw one away. */
-    if (key === 't' && TRACER && !TRACER.active && $('record').disabled && $('undo').disabled) {
-      e.preventDefault();
-      TRACER.start();
-    }
+    if (key === 'f') { e.preventDefault(); flick(); }
   });
-  addEventListener('hashchange', () => startQueue());
 
   const held = gh.readToken();
   if (held.token) signIn(held.token); else paint('sign in to begin');
@@ -1030,9 +742,15 @@ function boot() {
 async function recordTrace() {
   const r = TRACER.result();
   if (r.coordinates.length < 2) return;
+  if (!SESSION) { await paint('sign in first', true); return; }
+  const aim = EDITOR?.realignTarget();            // set only while Realign has a link chosen
   try {
     const point = representativePoint(r.coordinates);
-    const replaces = $('t_replaces').value.trim();
+    const what = aim ? `realigned by hand: ${aim.properties.name || 'unnamed channel'}`
+                     : 'drawn by hand to complete the network';
+    const reason = $('t_reason').value.trim() || what;
+    const evidence = $('t_evidence').value.trim()
+      || `traced over ${CURRENT?.name ?? 'no sheet'} at zoom ${Math.round(MAP.getZoom())}`;
     const annotation = traceAnnotation({
       /* The clicks travel with the curve. `traceAnnotation` REFUSES a course with
          interpolated vertices that does not carry them, so forgetting this is a thrown
@@ -1051,39 +769,154 @@ async function recordTrace() {
                surveyYear: CURRENT.surveyYear },
       author: SESSION.login,
       dated: new Date().toISOString().slice(0, 10),
-      reason: $('t_reason').value.trim(),
-      evidence: $('t_evidence').value.trim(),
-      supersedes: replaces ? [replaces] : [],
+      reason, evidence,
+      supersedes: [],
       note: $('t_note').value.trim() || null,
-      name: $('t_name').value.trim() || null,
+      name: $('t_name').value.trim() || aim?.properties.name || null,
       created: new Date().toISOString(),
       generator: { id: 'https://docuracy.github.io/REWT/trace/', type: 'Software',
                    'schema:softwareVersion': BUILD },
     });
     const seq = (await store.all()).length;
-    const ev = makeEvent({
-      act: 'trace',
-      taskId: $('t_task').value.trim() || null,
-      reason: $('t_reason').value.trim(),
-      evidence: $('t_evidence').value.trim(),
-      lon: point[0], lat: point[1],
+    const ev = makeEvent(aim ? {
+      /* A realign is an edit of an existing link: same id, new geometry, spline metadata
+         in the annotation beside it (D-125). */
+      act: 'edit', reason, evidence, lon: point[0], lat: point[1],
+      payload: { op: 'realign', link_id: aim.properties.link_id,
+                 geometry: { type: 'LineString', coordinates: r.coordinates }, annotation },
+    } : {
+      act: 'trace', reason, evidence, lon: point[0], lat: point[1],
       payload: { annotation },
     }, SESSION.login, seq);
     await store.put(ev);
-    CHANNELS?.refresh();                        // show what the trace connects
     TRACER.cancel();
+    EDITOR?.recorded();
     SESSION.sync.touch();
-    /* Move on, because the unit of work is a place and the contributor has finished this
-       one. Their slice is a view, so nothing about the queue position is recorded. */
-    if (QUEUE && !QUEUE.spec.stay && AT < QUEUE.tasks.length - 1) { AT += 1; showTask(); }
-    await paint('trace recorded');
+    await paint(aim ? 'realign recorded' : 'trace recorded');
     await paintLedger();
+    await afterEdit();
   } catch (e) {
     /* traceAnnotation refuses a missing reason, evidence, author or dated, and refuses a
        keyed URL. Those are the repository's requirements on a judgement; the tool says so
        rather than writing a row nobody can weigh later. */
     await paint(e.message, true);
   }
+}
+
+/* ── recording an op, and seeing what it did ────────────────────────────────────── */
+
+const NET_ACTS = ['edit', 'trace', 'withdraw'];
+/** The log as the server wants it: only what changes the network. */
+async function netEvents() {
+  return (await store.all()).filter((e) => NET_ACTS.includes(e.act));
+}
+
+const km = (v) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+
+function paintSummary(s) {
+  if (!s) return;
+  $('netsum').textContent = `connected ${km(s.connected_km)} km · cut off ${km(s.cutoff_km)} km`
+    + ` · ${km(s.outlets)} outlets · ${km(s.edits)} edits`;
+  $('netsum').dataset.cutoff = String(s.cutoff_km ?? '');
+  $('netsum').dataset.connected = String(s.connected_km ?? '');
+}
+
+let SUM_SEQ = 0;
+/** The cheap summary, asked after every edit and whenever the policy changes. */
+async function summarise() {
+  const mine = ++SUM_SEQ;
+  try {
+    const r = await fetch('/api/summary', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: await netEvents(), policy: { flagged: $('policy').value } }) });
+    if (!r.ok) throw new Error(String(r.status));
+    const data = await r.json();
+    if (mine === SUM_SEQ) paintSummary(data.summary ?? data);
+  } catch {
+    if (mine === SUM_SEQ) $('netsum').textContent = 'no answer from the network server (start the page with bin/trace)';
+  }
+}
+
+/** After every recorded op: the layer, the strip, and B2's panels. */
+async function afterEdit() {
+  /* B2's review list is refreshed only while its panel is open: its refresh() flies the map
+     to the first unreviewed item whenever nothing is selected yet, and an edit made
+     somewhere else must never carry the view away. */
+  const reviewOpen = document.getElementById('reviewbody')?.hidden === false;
+  await Promise.allSettled([NET?.refresh(), summarise(),
+    reviewOpen ? REVIEW?.refresh?.() : null, OHM?.refresh?.()]);
+}
+
+const OPS = {
+  delete: (o) => `taken out by hand: ${o.name || 'unnamed channel'}`,
+  split: (o) => `split by hand: ${o.name || 'unnamed channel'}`,
+  adopt: (o) => `adopted from OpenHistoricalMap: ${o.name || o.ohm_id}`,
+  review: (o) => ({ proxy: 'accepted as a stand-in for a lost channel',
+                    remove: 'marked for removal', unset: 'review withdrawn' }[o.verdict]
+                    ?? 'reviewed') + `: ${o.name || o.feature_id}`,
+};
+
+/**
+ * THE ONE WAY AN OP BECOMES AN EVENT. The editor's tools and B2's panels all call this.
+ * `op` is the payload of the contract's table (`op`, `link_id`, `lon`...), plus optional
+ * `name` (for the reason in words), `reason`, `evidence`, and the place `lon`/`lat` (else
+ * the middle of its geometry, else the map's centre). The old form `{ linkId, to }`
+ * (restore, unset) is still accepted. Returns the event.
+ */
+async function record(op) {
+  if (!SESSION) { await paint('sign in first', true); return null; }
+  const { reason, evidence, lon, lat, name, linkId, act = 'edit', ...rest } = op;
+  /* A split's point is part of the op itself (D-125: link_id, lon, lat), not only the
+     event's place, so the server replays it from the payload. */
+  const payload = linkId ? { link_ids: [linkId], to: rest.to }
+    : rest.op === 'split' ? { ...rest, lon, lat } : rest;
+  const geo = rest.geometry?.coordinates;
+  const where = lon !== undefined ? [lon, lat]
+    : geo?.length ? geo[Math.floor(geo.length / 2)]
+    : [MAP.getCenter().lng, MAP.getCenter().lat];
+  const plain = linkId ? ({ remove: 'taken out', restore: 'put back', unset: 'edit withdrawn' }[rest.to]
+    + ` by hand: ${name || 'unnamed channel'}`) : (OPS[rest.op]?.({ ...rest, name }) ?? `edit: ${rest.op}`);
+  try {
+    const seq = (await store.all()).length;
+    const ev = makeEvent({
+      act, reason: reason || plain,
+      evidence: evidence || `the network shown over ${CURRENT?.name ?? 'no sheet'}`,
+      lon: where[0], lat: where[1], payload,
+    }, SESSION.login, seq);
+    await store.put(ev);
+    SESSION.sync.touch();
+    await paint(plain);
+    await paintLedger();
+    await afterEdit();
+    return ev;
+  } catch (e) {
+    await paint(e.message, true);
+    return null;
+  }
+}
+
+/**
+ * UNDO IS AN EVENT, NOT AN ERASURE: a `withdraw` naming the last op that is still standing.
+ * The withdrawn event stays in the log (and is published with it, if the person publishes),
+ * and the fold on both sides drops it. There is no redo; do the thing again.
+ */
+async function undoLast() {
+  if (!SESSION) { await paint('sign in first', true); return; }
+  const all = await store.all();
+  const gone = new Set(all.filter((e) => e.act === 'withdraw').map((e) => e.payload?.target));
+  const last = [...all].reverse().find((e) => ['edit', 'trace'].includes(e.act)
+    && !gone.has(e.uuid) && e.author === SESSION.login);
+  if (!last) { await paint('nothing of yours to undo'); return; }
+  const seq = all.length;
+  await store.put(makeEvent({
+    act: 'withdraw', reason: `undone: ${last.reason}`,
+    evidence: `withdraws the event ${last.uuid}`,
+    lon: last.lon, lat: last.lat, payload: { target: last.uuid },
+  }, SESSION.login, seq));
+  SESSION.sync.touch();
+  await paint(`undone: ${last.reason}`);
+  await paintLedger();
+  await afterEdit();
 }
 
 /**

@@ -5094,3 +5094,21 @@ points, `Ctrl`/`Cmd`+click a sharp corner, `Shift`+click force spline, `Alt`+cli
 `L` spline or straight. A turn over 45 degrees is a corner by itself. Snapping is to the
 task's water and to recorded traces; a line cannot close into a ring. The drag handles
 described in `tools/tracer/PLAN.md` are gone.
+
+## D-125 — One editor over the whole network (supersedes the task-by-task tracer)
+
+Stephen, 9 Dec 2026: restricting edits to one place at a time is not practical; he wants to
+see each edit's effect on connectedness, working from the coast upstream. The page is now one
+editor over the full modern network (sea excluded), served only by `bin/trace`. Contract and
+changes: `tools/tracer/DESIGN-D125.md`.
+
+* Tools (as `beat`): draw (T), realign (R), split (S), delete (D), autojoin at nodes and
+  mid-link, undo (Ctrl+Z, a `withdraw`). the restricted set-flagged canals and reservoirs are
+  highlighted; P marks a stand-in (acceptable proxy), X removes, U unreviews. By default a
+  flagged link not marked a proxy counts as removed for connectedness (policy selector).
+* OHM channels: a separate, unlinked, hideable layer (O); clicking adopts a section.
+* Review list (V, `[` `]`): unreviewed canal, reservoir and cut-off features, coast first.
+* `tools/tracer/netstate.py` replays the log for both the server and `bin/rewt precanal`
+  (about 0.5 s on the whole network). Reservoir links now count as removed by default, moving
+  the baseline cut-off to about 5,000 km; `policy: present` gives 0.
+* restricted-set-derived answers stay on this machine; OHM (mostly CC BY-SA 2.0) is credited on the page.
