@@ -12,6 +12,9 @@ Serves `docs/` and a JSON API, all `POST` (the contract is DESIGN-D125.md):
     /api/review     {kind, events, policy}   unreviewed canal / reservoir / cut-off features
     /api/ohm        {bbox, events}           OpenHistoricalMap channels, unlinked, adoptable
     /api/reservoir  {feature_id}             a reservoir's outline
+    /api/diff       {events, policy, without} what the log changed against the same log without
+                                             the events named (uuids): water newly cut off and
+                                             newly connected, with ids, extent and km
 
 The page sends its own log with each request and the server replays it
 (`netstate.replay`, the function `bin/rewt precanal` uses too). Nothing is written: the
@@ -157,6 +160,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return c.ohm(ask["bbox"], ev, pol)
         if path == "/api/reservoir":
             return c.reservoir(str(ask["feature_id"]))
+        if path == "/api/diff":
+            gone = {str(u) for u in ask.get("without", [])}
+            then = [e for e in ev if not (isinstance(e, dict) and str(e.get("uuid")) in gone)]
+            return c.state(ev, pol).diff(c.state(then, pol))
         return None
 
     def do_POST(self) -> None:
@@ -168,7 +175,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_error(403)
             return
         if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm",
-                             "/api/reservoir"):
+                             "/api/reservoir", "/api/diff"):
             self.send_error(404)
             return
         try:

@@ -5112,3 +5112,12 @@ changes: `tools/tracer/DESIGN-D125.md`.
   (about 0.5 s on the whole network). Reservoir links now count as removed by default, moving
   the baseline cut-off to about 5,000 km; `policy: present` gives 0.
 * restricted-set-derived answers stay on this machine; OHM (mostly CC BY-SA 2.0) is credited on the page.
+
+**D-125 UX pass (9 Dec 2026).** Two audits (workflow: Opus; visual: Fable) led to: an after-edit
+change note with "Go to it" (`/api/diff`); cut-off review items offer "Go to the break", not a
+stand-in; an OHM click claims the click; one Enter finishes and records a drawn line; notices
+no longer show as red refusals; "your edits" replaces the server's base count; a `?` key list;
+a near-the-view review sort and persisted panel state; the toolbar shrunk and docked on screens
+up to 800 px high; cut-off water drawn heavier with a dark edge (colour-blind safety); distinct
+marks for edited and stand-in links; OHM brown, under the network. The put-back, stand-in and
+remove modes stay (Stephen asked for them).

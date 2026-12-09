@@ -538,3 +538,73 @@ def test_every_review_list_is_largest_first(model):
     for kind in ("canal", "reservoir", "cutoff"):
         kms = [i["km"] for i in NS.replay(model, []).review(kind)["items"]]
         assert kms == sorted(kms, reverse=True), kind
+
+
+# --- what the page needs to show an edit's effect (UX fixes, 9 Dec 2026) ----------------------
+
+
+def test_a_cutoff_item_says_where_it_was_cut_from_the_network(model):
+    # the brook is cut where it meets the removed canal (C2); r3 where r2 was taken out (N2)
+    items = {i["name"]: i for i in NS.replay(model, [delete("r2")]).review("cutoff")["items"]}
+    assert set(items) == {"Test Brook", "River Test"}
+    for name, node in (("Test Brook", "C2"), ("River Test", "N2")):
+        b = items[name]["break"]
+        assert b["where"] == "removed link"
+        assert [b["lon"], b["lat"]] == pytest.approx(ll(*NODES[node]), abs=1e-4), name
+    assert items["River Test"]["link_ids"] == ["r3"] and items["Test Brook"]["link_ids"] == ["b1"]
+
+
+def test_negative_control_a_piece_touching_nothing_removed_breaks_at_its_middle(model):
+    far = ev("trace", annotation={"target": {"selector": {"type": "GeoJSONSelector",
+             "value": line_ll((5000, 5000), (5000, 6000))}}})
+    s = NS.replay(model, [far])
+    lone = [i for i in s.review("cutoff")["items"] if i["name"] != "Test Brook"]
+    assert len(lone) == 1 and lone[0]["link_ids"] == ["tr~" + far["uuid"][:8]]
+    b = lone[0]["break"]
+    w, so, e, n = lone[0]["bbox"]
+    assert b["where"] == "middle of the piece"
+    assert b["lon"] == pytest.approx((w + e) / 2, abs=1e-4) and b["lat"] == pytest.approx((so + n) / 2, abs=1e-4)
+
+
+def test_review_items_carry_the_ids_of_their_links_and_follow_a_split(model):
+    item = NS.replay(model, []).review("canal")["items"][0]
+    assert sorted(item["link_ids"]) == ["c1", "c2"]
+    after = NS.replay(model, [split("c1", (500, 1000), n=900)]).review("canal")["items"][0]
+    assert "c1" not in after["link_ids"] and "c2" in after["link_ids"]
+    assert len(after["link_ids"]) == 3 and after["n_links"] == 3
+
+
+def test_the_diff_names_what_an_edit_cut_off_and_what_it_reconnected(model):
+    base = NS.replay(model, [])
+    cut = NS.replay(model, [delete("r2")]).diff(base)
+    assert cut["cut"]["link_ids"] == ["r3"] and cut["cut"]["km"] == 1.0
+    assert cut["joined"]["n_links"] == 0 and len(cut["cut"]["bbox"]) == 4
+    back = NS.replay(model, [ev(op="review", feature_id="cn:test", verdict="proxy")]).diff(base)
+    assert sorted(back["joined"]["link_ids"]) == ["b1", "c1", "c2"] and back["cut"]["n_links"] == 0
+    assert back["joined"]["km"] == 3.0
+    # negative control: the same log against itself changes nothing
+    same = base.diff(base)
+    assert same["cut"]["n_links"] == 0 and same["joined"]["n_links"] == 0
+
+
+def test_the_diff_endpoint_compares_against_the_log_without_the_named_events(server):
+    port, _ = server
+    d = delete("r2")
+    out, _ = post(port, "/api/diff", {"events": [d], "without": [d["uuid"]]})
+    assert out["cut"]["link_ids"] == ["r3"] and out["summary"]["cutoff_km"] == 2.0
+    assert out["before"]["cutoff_km"] == 1.0
+    none, _ = post(port, "/api/diff", {"events": [d], "without": []})
+    assert none["cut"]["n_links"] == 0
+    rv, _ = post(port, "/api/review", {"kind": "cutoff", "events": [d], "limit": 0})
+    assert rv["total"] == 2 and rv["items"] == []
+
+
+def test_the_diff_compares_a_realigned_link_by_id_not_by_row(model):
+    keep = ev(op="review", feature_id="cn:test", verdict="proxy")
+    r = ev(op="realign", link_id="b1", geometry=line_ll((2000, 1000), (2100, 1500), (2000, 2000)))
+    then = NS.replay(model, [keep, r])
+    assert states(then)["b1"] == "water" and row(then, "b1") >= then.N        # b1 is now a made row
+    assert then.diff(then)["cut"]["n_links"] == 0
+    now = NS.replay(model, [keep, r, delete("r1")])
+    assert sorted(now.diff(then)["cut"]["link_ids"]) == ["b1", "c1", "c2", "r2", "r3"]
+    assert sorted(then.diff(now)["joined"]["link_ids"]) == ["b1", "c1", "c2", "r1", "r2", "r3"]   # r1 back too

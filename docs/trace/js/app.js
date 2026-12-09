@@ -13,7 +13,7 @@ import * as gh from './gh.js';
 import { ACTS, makeEvent, store, createSync, serialise, union } from './log.js';
 import { createTracer, typingIn, SNAP_PX_DEFAULT } from './tracer.js';
 import { traceAnnotation, boundFromSurveyYear, boundInWords, representativePoint } from './anno.js';
-import { initNetwork, NET_FIRST } from './network.js';
+import { initNetwork, NET_FIRST, MIN_ZOOM } from './network.js';
 import { createEditor } from './editor.js';
 import { loadCounties, registerProtocol, compositeTileCached, countiesFor } from './composite.js';
 
@@ -33,6 +33,8 @@ let COUNTIES = null;  // Historic Counties polygons, for masking the first editi
 let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `basemap`)
 
 const SNAP_KEY = 'rewt_tracer_snap_px';
+const OHM_KEY = 'rewt_ohm_on';
+const CHANGE_MS = 10000;  // how long "−118 km connected, +117 km cut off" stays up
 const VIEW_KEY = 'rewt_net_view';
 const POLICY_KEY = 'rewt_net_policy';
 
@@ -83,6 +85,31 @@ function advise(msg, bad) {
   el.innerHTML = escapeHtml(msg).replace(/(https:\/\/[^\s]+)/g,
     '<a href="$1" target="_blank" rel="noopener">$1</a>');
   el.classList.toggle('good', !bad);
+}
+
+/* ── refusals and notices ──────────────────────────────────────────────────────── */
+
+/* TWO KINDS OF SENTENCE, SHOWN TWO WAYS. A refusal ("finish the line first") is a warning:
+   something the person asked for did not happen, so it goes to #advice in the warning style
+   and stays until they do something else (a mode change, a move of the map). A notice
+   ("already removed", "adopted") is not a failure and must not look like one: it goes to the
+   tool hint and clears itself (editor.js `tell`). */
+let REFUSED = null;
+
+function refuse(text) {
+  REFUSED = text || null;
+  paint(text, true);
+}
+
+function inform(text) {
+  if (EDITOR) EDITOR.tell(text); else paint(text);
+}
+
+/** A refusal is withdrawn once the person has moved on; anything else in #advice stays. */
+function clearRefusal() {
+  if (!REFUSED) return;
+  if ($('advice').textContent === REFUSED) paint(null);
+  REFUSED = null;
 }
 
 async function paintLedger() {
@@ -242,6 +269,15 @@ async function servesTile(layer, lon, lat) {
   } catch {
     return false;                       // offline, refused, or too slow to be waited on
   }
+}
+
+/** The composited sheet's probe: does any county mosaic cover the tile under this point?
+ *  Asked of the county outlines the compositor itself uses (no request), so it cannot fail
+ *  for a network reason and announce a blank map that is not blank. */
+function compositeServes(layer, lon, lat) {
+  const z = Math.min(layer.zooms?.[1] ?? 16, 15);
+  const { x, y } = tileXY(lon, lat, z);
+  try { return !COUNTIES || countiesFor(COUNTIES, z, x, y).length > 0; } catch { return true; }
 }
 
 function candidatesFor(lon, lat, group) {
@@ -454,30 +490,50 @@ async function startMap() {
 
   EDITOR = createEditor({
     map: MAP, tracer: () => TRACER, net: NET,
-    record, undoLast, say: (text) => paint(text, true),
+    record, undoLast, say: refuse,
+    ohmShown: () => Boolean(OHM?.shown?.()),
+    onMode: () => clearRefusal(),
   });
 
   /* B2's modules are optional at load: a missing or broken one must not take the editor
      with it. Each is handed the same few things (D-125): the map, the log, `record(op)`,
-     and somewhere to say what it wants said. */
+     and somewhere to say what it wants said.
+
+     WHO MAY EDIT. A verdict or an adoption is refused only while a line is half drawn (it
+     would be recorded in the middle of somebody else's op), NOT whenever a tool is on: the
+     tools are modes Stephen works in for an hour, and a review button that does nothing in
+     them is a broken button. A map click on an OHM line is the one case where a tool would
+     also act on the same click, and editor.js gives that click to OHM; while Draw is on,
+     though, a click is a point of the line, so OHM waits for the tracer, not only the draft. */
+  const drafting = () => Boolean(EDITOR?.hasDraft());
   const shared = { map: MAP, events: () => store.all(), record,
-                   say: (text) => paint(text, true), canEdit: () => !TRACER.active && !EDITOR?.mode,
+                   say: (text, kind) => (kind === 'info' || /^Already adopted/.test(text ?? '')
+                     ? inform(text) : refuse(text)),
+                   canEdit: () => !drafting(), drafting,
                    policy: () => ({ flagged: $('policy').value }) };
   const optional = async (file, start) => {
     try { return start(await import(file)); }
     catch (e) { console.warn(`[tracer] ${file} not loaded: ${e.message}`); return null; }
   };
-  REVIEW = await optional('./review.js', (m) => m.initReview?.(shared));
-  OHM = await optional('./ohm.js', (m) => m.initOhm?.(shared));
+  /* Reservoir first: it listens for the list's selection, which a restored list makes at once. */
   RESERVOIR = await optional('./reservoir.js', (m) => m.initReservoir?.(shared));
+  REVIEW = await optional('./review.js', (m) => m.initReview?.(shared));
+  /* While Draw is on, a click on an OHM line is a point of the line being drawn (often along
+     that very line); ohm.js's "finish first" would be a warning on every such click. */
+  OHM = await optional('./ohm.js', (m) => m.initOhm?.({ ...shared, canEdit: () => !TRACER.active,
+    say: (text, kind) => (TRACER.active && /^Finish or cancel/.test(text ?? '') ? null
+      : shared.say(text, kind)) }));
+  restoreOhm();
 
+  MAP.on('moveend', () => clearRefusal());
   MAP.on('moveend', () => {
     const c = MAP.getCenter();
     try { localStorage.setItem(VIEW_KEY, JSON.stringify({ lon: c.lng, lat: c.lat, zoom: MAP.getZoom() })); }
     catch { /* */ }
   });
   NET.refresh();
-  summarise();
+  if (!(NET.shown && MAP.getZoom() >= MIN_ZOOM)) summarise();   // else the channels reply carries it
+  countStanding().then(() => paintSummary(LAST_SUM));
 
   MAP.on('zoom', () => { $('zoompill').textContent = 'z' + MAP.getZoom().toFixed(1); });
   $('zoompill').textContent = 'z' + MAP.getZoom().toFixed(1);
@@ -487,10 +543,18 @@ async function startMap() {
     if (!l) return;
     applyBackdrop(l);
     /* A sheet that covers no ground here draws nothing and says nothing, which reads as a
-       broken map rather than a wrong choice. Say it. */
-    if (l.traceable && !(await servesTile(l, MAP.getCenter().lng, MAP.getCenter().lat))) {
-      await paint(`${l.name} has no sheet over this ground — the map will be blank here. `
-        + 'County extents in the catalogue are approximate; the sheet itself is the test.', true);
+       broken map rather than a wrong choice. Say it. NOT for a composited sheet: its tiles
+       are `firsted://` URLs that `fetch` cannot open, so the probe always failed and the
+       default sheet was announced as blank everywhere. It is asked through the compositor
+       instead, which answers null only when no county mosaic covers the tile. */
+    const c = MAP.getCenter();
+    if (l.composited) {
+      if (!compositeServes(l, c.lng, c.lat)) {
+        refuse(`${l.name} has no county sheet over this ground — the map will be blank here.`);
+      }
+    } else if (l.traceable && !(await servesTile(l, c.lng, c.lat))) {
+      refuse(`${l.name} has no sheet over this ground — the map will be blank here. `
+        + 'County extents in the catalogue are approximate; the sheet itself is the test.');
     }
   };
 }
@@ -512,10 +576,6 @@ function paintTrace(s) {
   paintSpline(s);
   $('assistnote').hidden = !['centrenote', 'snapnote', 'splinenote']
     .some((id) => $(id).textContent.trim());
-  /* AFTER the keystroke, not during it. Focusing Record inside the Enter's own keydown let
-     the same key press activate the button, so one Enter finished AND recorded — the
-     second Enter this focus exists for never got the chance to be a decision. */
-  if (s.finished) setTimeout(() => $('record').focus(), 0);
   /* A finished line is adopted into the network at once (Stephen, 9 Dec 2026: he expected
      it to be); Ctrl+Z withdraws it. */
   if (s.finished && !RECORDING) setTimeout(() => recordTrace(), 0);
@@ -717,7 +777,7 @@ function boot() {
   $('record').onclick = recordTrace;
   $('policy').onchange = () => {
     try { localStorage.setItem(POLICY_KEY, $('policy').value); } catch { /* */ }
-    afterEdit();
+    afterEdit({ change: { uuid: null, snap: linkStates() } });
   };
   try {
     const p = localStorage.getItem(POLICY_KEY);
@@ -731,7 +791,21 @@ function boot() {
     if (!MAP || e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingIn(e.target)) return;
     const key = e.key.toLowerCase();
     if (key === 'f') { e.preventDefault(); flick(); }
+    if (key === 'o') setTimeout(saveOhm, 0);       // after ohm.js has switched it
   });
+  /* The OHM button is ohm.js's, and (9 Dec) nothing there handled its click: it only
+     reflected the O key. Here, whether it is on is read before and after the click; if no
+     handler switched it, this one does, so a handler added in ohm.js later cannot make one
+     click toggle twice. Then the choice is kept. */
+  document.addEventListener('click', (e) => {
+    if (!e.target?.closest?.('#ohmshow') || !OHM?.shown) return;
+    const was = OHM.shown();
+    setTimeout(() => {
+      if (OHM.shown() === was) OHM.show(!was);
+      saveOhm();
+    }, 0);
+  }, true);
+  addEventListener('pagehide', saveOhm);
 
   const held = gh.readToken();
   if (held.token) signIn(held.token); else paint('sign in to begin');
@@ -800,19 +874,31 @@ async function recordTraceNow() {
       act: 'trace', reason, evidence, lon: point[0], lat: point[1],
       payload: { annotation },
     }, SESSION.login, seq);
+    const snap = linkStates();
     await store.put(ev);
     TRACER.cancel();
     EDITOR?.recorded();
     SESSION.sync.touch();
     await paint(aim ? 'realign recorded' : 'trace recorded');
     await paintLedger();
-    await afterEdit();
+    await afterEdit({ change: { uuid: ev.uuid, snap } });
   } catch (e) {
     /* traceAnnotation refuses a missing reason, evidence, author or dated, and refuses a
        keyed URL. Those are the repository's requirements on a judgement; the tool says so
        rather than writing a row nobody can weigh later. */
     await paint(e.message, true);
   }
+}
+
+/* ── the OHM layer, on or off as it was left ──────────────────────────────────────── */
+
+function saveOhm() {
+  if (!OHM?.shown) return;
+  try { localStorage.setItem(OHM_KEY, OHM.shown() ? '1' : '0'); } catch { /* */ }
+}
+
+function restoreOhm() {
+  try { if (localStorage.getItem(OHM_KEY) === '1') OHM?.show?.(true); } catch { /* */ }
 }
 
 /* ── recording an op, and seeing what it did ────────────────────────────────────── */
@@ -825,12 +911,35 @@ async function netEvents() {
 
 const km = (v) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
 
+let LAST_SUM = null;   // the summary on screen, kept so an edit can say what it changed
+let STANDING = null;   // the ops of yours in the log that still stand (not withdrawn)
+
+/** Ops in the log that still stand: edits and traces nobody has withdrawn. This is what the
+ *  person did; the server's `edits` counts the ops that changed something, and is kept in
+ *  the title for whoever wants the difference. */
+async function countStanding() {
+  try {
+    const all = await store.all();
+    const gone = new Set(all.filter((e) => e.act === 'withdraw').map((e) => e.payload?.target));
+    STANDING = all.filter((e) => (e.act === 'edit' || e.act === 'trace') && !gone.has(e.uuid)).length;
+  } catch { STANDING = null; }
+  return STANDING;
+}
+
 function paintSummary(s) {
   if (!s) return;
-  $('netsum').textContent = `connected ${km(s.connected_km)} km · cut off ${km(s.cutoff_km)} km`
-    + ` · ${km(s.outlets)} outlets · ${km(s.edits)} edits`;
+  LAST_SUM = s;
+  /* `.more` is what the page drops where the toolbar is narrow (index.html). */
+  $('netsum').innerHTML = `connected ${km(s.connected_km)} km · cut off ${km(s.cutoff_km)} km`
+    + (STANDING === null ? '' : ` · your edits: ${km(STANDING)}`)
+    + `<span class="more"> · ${km(s.outlets)} outlets</span>`;
+  $('netsum').title = 'What reaches an outlet, after every edit. "Your edits": ops in your log '
+    + `that still stand (not withdrawn). The server applied ${km(s.edits)} that changed `
+    + `something${s.joins !== undefined ? `, and the rule made ${km(s.joins)} joins` : ''}.`;
   $('netsum').dataset.cutoff = String(s.cutoff_km ?? '');
   $('netsum').dataset.connected = String(s.connected_km ?? '');
+  $('netsum').dataset.edits = String(STANDING ?? '');
+  $('netsum').dataset.serverEdits = String(s.edits ?? '');
 }
 
 let SUM_SEQ = 0;
@@ -849,14 +958,109 @@ async function summarise() {
   }
 }
 
-/** After every recorded op: the layer, the strip, and B2's panels. */
-async function afterEdit() {
-  /* B2's review list is refreshed only while its panel is open: its refresh() flies the map
-     to the first unreviewed item whenever nothing is selected yet, and an edit made
-     somewhere else must never carry the view away. */
-  const reviewOpen = document.getElementById('reviewbody')?.hidden === false;
-  await Promise.allSettled([NET?.refresh(), summarise(),
-    reviewOpen ? REVIEW?.refresh?.() : null, OHM?.refresh?.()]);
+/**
+ * After every recorded op: the layer, the strip, B2's panels, and what the op changed.
+ *
+ * ONE REQUEST FOR THE SUMMARY, NOT TWO: the /api/channels reply carries it, so the separate
+ * /api/summary is asked only when the network layer is not asking (hidden, or zoomed out past
+ * where it draws), or when the layer's answer was overtaken by a later one and never painted.
+ * The review list is refreshed without its tab counts (three requests); a verdict asks for
+ * those itself.
+ */
+async function afterEdit({ change = null } = {}) {
+  const before = LAST_SUM;
+  const snap = change ? linkStates() : null;
+  const viaNet = Boolean(NET?.shown) && MAP.getZoom() >= MIN_ZOOM;
+  await Promise.allSettled([NET?.refresh(), viaNet ? null : summarise(),
+    REVIEW?.open ? REVIEW.refresh({ fly: false }) : null, OHM?.refresh?.(), countStanding()]);
+  if (LAST_SUM === before) await summarise();      // the layer's answer was overtaken
+  else paintSummary(LAST_SUM);                     // with the standing count now known
+  EDITOR?.refreshed();
+  if (change) showChange(before, change.snap ?? snap, change.uuid);
+}
+
+/** link_id -> 'water' | 'cutoff' | 'removed', for the links in view. A drawn line is 'new'
+ *  to the server whatever it reaches; here it is what it does. */
+function linkStates() {
+  const m = new Map();
+  for (const f of NET?.features() ?? []) {
+    const p = f.properties;
+    if (!p.link_id) continue;
+    m.set(p.link_id, p.state === 'new' ? (p.connected ? 'water' : 'cutoff') : p.state);
+  }
+  return m;
+}
+
+const signed = (v) => `${v < 0 ? '\u2212' : '+'}${km(Math.abs(v))}`;
+
+/**
+ * What the last op did to connectedness, said beside the summary for a few seconds:
+ * "−118 km connected, +117 km cut off". The figures are the summary's own difference (the
+ * whole network, not just what is in view). The links whose state changed IN VIEW are
+ * compared by id, announced as a document event `net:changed` {ids, cut} and to
+ * `window.rewt.onChanged(ids)` if set, for a highlight; and if more was cut off than shows in
+ * view, a "Go to it" asks the server where (/api/diff) and flies there.
+ */
+function showChange(before, snap, uuid) {
+  const after = LAST_SUM;
+  const el = $('changenote');
+  if (!after || !before) return;
+  const dc = (after.connected_km ?? 0) - (before.connected_km ?? 0);
+  const dx = (after.cutoff_km ?? 0) - (before.cutoff_km ?? 0);
+  const now = linkStates();
+  const ids = [];
+  const cut = [];
+  let cutHereKm = 0;
+  for (const [id, st] of now) {
+    const was = snap?.get(id);
+    if (was === st) continue;
+    ids.push(id);
+    if (st === 'cutoff') {
+      cut.push(id);
+      cutHereKm += Number(NET.link(id)?.properties.km ?? 0);
+    }
+  }
+  document.dispatchEvent(new CustomEvent('net:changed', { detail: { ids, cut, dc, dx } }));
+  try { window.rewt?.onChanged?.(ids); } catch (e) { console.warn('[tracer] onChanged', e); }
+  const small = (v) => Math.abs(v) < 0.05;
+  const text = small(dc) && small(dx) ? 'no change to what reaches an outlet'
+    : [small(dc) ? null : `${signed(dc)} km connected`, small(dx) ? null : `${signed(dx)} km cut off`]
+      .filter(Boolean).join(', ');
+  if (!el) { inform(text); return; }
+  clearTimeout(showChange.timer);
+  el.replaceChildren(document.createTextNode(text));
+  el.hidden = false;
+  el.dataset.dc = String(dc);
+  el.dataset.dx = String(dx);
+  /* Some of what was cut off is not on the screen: offer to go there. */
+  if (uuid && dx > 0.05 && cutHereKm < dx - 0.05) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'changego';
+    b.className = 'ghost';
+    b.textContent = 'Go to it';
+    b.title = 'Fly to the water this edit cut off';
+    b.onclick = () => goToCut(uuid);
+    el.append(' ', b);
+  }
+  showChange.timer = setTimeout(() => { el.replaceChildren(); }, CHANGE_MS);
+}
+
+async function goToCut(uuid) {
+  if (EDITOR?.hasDraft()) { refuse('Finish or abandon the line first: the map stays where the line is.'); return; }
+  try {
+    const r = await fetch('/api/diff', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: await netEvents(), policy: { flagged: $('policy').value },
+                             without: [uuid] }) });
+    if (!r.ok) throw new Error(String(r.status));
+    const d = (await r.json()).cut;
+    if (!d?.n_links) { inform('Nothing of that edit is cut off any more.'); return; }
+    const [w, s, e, n] = d.bbox;
+    MAP.fitBounds([[w, s], [e, n]], { padding: 80, maxZoom: 15, duration: 700 });
+    document.dispatchEvent(new CustomEvent('net:changed', { detail: { ids: d.link_ids, cut: d.link_ids, went: true } }));
+  } catch {
+    refuse('No answer from the network server about where that was.');
+  }
 }
 
 const OPS = {
@@ -895,11 +1099,12 @@ async function record(op) {
       evidence: evidence || `the network shown over ${CURRENT?.name ?? 'no sheet'}`,
       lon: where[0], lat: where[1], payload,
     }, SESSION.login, seq);
+    const snap = linkStates();
     await store.put(ev);
     SESSION.sync.touch();
     await paint(plain);
     await paintLedger();
-    await afterEdit();
+    await afterEdit({ change: { uuid: ev.uuid, snap } });
     return ev;
   } catch (e) {
     await paint(e.message, true);
@@ -920,15 +1125,17 @@ async function undoLast() {
     && !gone.has(e.uuid) && e.author === SESSION.login);
   if (!last) { await paint('nothing of yours to undo'); return; }
   const seq = all.length;
-  await store.put(makeEvent({
+  const snap = linkStates();
+  const w = makeEvent({
     act: 'withdraw', reason: `undone: ${last.reason}`,
     evidence: `withdraws the event ${last.uuid}`,
     lon: last.lon, lat: last.lat, payload: { target: last.uuid },
-  }, SESSION.login, seq));
+  }, SESSION.login, seq);
+  await store.put(w);
   SESSION.sync.touch();
   await paint(`undone: ${last.reason}`);
   await paintLedger();
-  await afterEdit();
+  await afterEdit({ change: { uuid: w.uuid, snap } });
 }
 
 /**

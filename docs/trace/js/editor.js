@@ -3,50 +3,117 @@
  * on a flagged link. Ported from the sibling repository's tracer (`beat`), as far as they
  * apply to a line network:
  *
- *   T  Draw      the spline tracer; Enter finishes, Enter again records, the tool stays on
- *   R  Realign   click a link, then draw where it really runs; recording replaces its
- *                geometry (the id is kept) and the tool stays on for the next. beat's
+ *   T  Draw      the spline tracer; one Enter finishes AND records (Ctrl+Z withdraws it);
+ *                the tool stays on
+ *   R  Realign   click a link, then draw where it really runs; Enter finishes and records,
+ *                which replaces its geometry (the id is kept), and the tool stays on for
+ *                the next. beat's
  *                Realign removes "the line between the trace's two ends"; here the link is
  *                named first, because a link is the unit the log can refer to.
  *   S  Split     click a link: it is cut in two at the point nearest the click
  *   D  Delete    click a link to take it out; click a removed one to put it back
  *   P / X / U    on a flagged (canal or reservoir) link under the pointer, or selected:
- *                accept as a stand-in for a lost channel / remove / back to unreviewed
+ *                Stand-in for a lost channel / Remove / back to unreviewed
  *   N            show or hide the network
  *   Ctrl+Z       withdraw the last recorded op (a `withdraw` event; nothing is erased)
  *   Esc          leave the tool (after the tracer's own two Escapes)
+ *   ?            every key, in an overlay (#keyhelp)
  *
  * With no tool on, a click selects a link and says what it is. Joining at nodes is the
  * server's: an end within `trace_snap_m` of a node or a link joins it. This module records
  * nothing itself; it calls `record(op)` (app.js) and the log is the record.
+ *
+ * An OpenHistoricalMap line under the pointer, while that layer is shown, CLAIMS THE CLICK:
+ * ohm.js adopts it and the tool here does nothing, so one click is never two edits.
+ *
+ * A half-drawn line pins the map: keys that would fly it somewhere else (V, [, ], O, N, the
+ * review list's own buttons) are refused while the draft has points.
+ *
+ * `say(text)` is for refusals (shown as a warning); `tell(text)` (returned) is a notice in
+ * the tool hint, cleared after a few seconds, on a mode change and when the map moves.
  */
 
 import { typingIn } from './tracer.js';
 import { nearestOn } from './network.js';
 
 const TOOLS = {
-  draw: { key: 't', hint: 'Draw: click along the channel; Enter finishes, Enter again records. '
-    + 'Ends within the snap distance of the network join it.' },
+  draw: { key: 't', hint: 'Draw: click along the channel; Enter (or a click on the last point) '
+    + 'finishes and records it at once; Ctrl+Z withdraws it. Ends within the snap distance of '
+    + 'the network join it.' },
   realign: { key: 'r', hint: 'Realign: click the link that is in the wrong place, then draw where '
-    + 'it really runs. Recording replaces its geometry.' },
+    + 'it really runs; Enter finishes and records the new course (Ctrl+Z withdraws it).' },
   split: { key: 's', hint: 'Split: click a link where it should be cut in two.' },
   putback: { key: 'b', hint: 'Put back: click a removed link to restore it (a link you removed yourself '
     + 'is simply un-removed).' },
-  standin: { key: 'i', hint: 'Stand in: click a canal or reservoir link to accept its whole stretch as '
+  standin: { key: 'i', hint: 'Stand-in: click a canal or reservoir link to accept its whole stretch as '
     + 'a stand-in for a lost channel.' },
   remove: { key: 'k', hint: 'Remove: click a link to take it out; on a canal or reservoir the whole '
     + 'stretch goes.' },
   delete: { key: 'd', hint: 'Delete: click a link to take it out; click a removed one to put it back.' },
 };
 
-export function createEditor({ map, tracer, net, record, say, undoLast }) {
+/** Every key, for the `?` overlay. One list, so the overlay cannot disagree with itself. */
+export const KEYS = [
+  ['Tools', [
+    ['T', 'Draw a channel (Enter finishes and records it)'],
+    ['R', 'Realign: click a link, then draw where it really runs'],
+    ['S', 'Split a link where you click'],
+    ['D', 'Delete: click a link to take it out, a removed one to put it back'],
+    ['B', 'Put back: click a removed link'],
+    ['I', 'Stand-in: click a canal or reservoir link'],
+    ['K', 'Remove: click a link (a canal or reservoir: its whole stretch)'],
+    ['Esc', 'Leave the tool; close a selection or this overlay'],
+  ]],
+  ['On the link under the pointer (or selected)', [
+    ['P', 'Stand-in for a lost channel'],
+    ['X', 'Remove'],
+    ['U', 'Back to unreviewed'],
+  ]],
+  ['Drawing', [
+    ['click', 'a point; click the last point to finish'],
+    ['Enter', 'finish AND record (one press)'],
+    ['Ctrl+click', 'a sharp corner'],
+    ['Shift+click', 'keep smooth'],
+    ['Alt+click', 'no snap'],
+    ['L', 'spline or straight'],
+    ['Backspace', 'drop the last point'],
+    ['Esc', 'discard the line; again to stop drawing'],
+  ]],
+  ['Map and panels', [
+    ['V', 'Review list open or closed'],
+    ['[ ]', 'Previous / next in the review list'],
+    ['O', 'OpenHistoricalMap channels on or off (click one to adopt it)'],
+    ['N', 'Show or hide the network'],
+    ['F', 'Flick between the old sheet and today\'s map'],
+  ]],
+  ['Always', [
+    ['Ctrl+Z', 'Withdraw the last op you recorded (or drop a point while drawing)'],
+    ['?', 'This list'],
+  ]],
+];
+
+const NOTICE_MS = 5000;
+
+export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown = () => false,
+                               onMode = () => {} }) {
   const $ = (id) => document.getElementById(id);
   let mode = null;
   let target = null;        // Realign: the link being redrawn (a feature)
   let switching = false;
   let hovered = null;       // the link under the pointer
+  let pointer = null;       // where the pointer last was over the map (a screen point)
+  let notice = null;        // a passing notice, shown in the tool hint
+  let noticeTimer = null;
 
-  const hasDraft = () => (tracer().active && tracer().result().controlPoints.length > 0);
+  const hasDraft = () => Boolean(tracer()?.active && tracer().result().controlPoints.length > 0);
+
+  /** A notice that is not a refusal: in the tool hint, gone after a few seconds. */
+  function tell(text, ms = NOTICE_MS) {
+    clearTimeout(noticeTimer);
+    notice = text || null;
+    if (notice) noticeTimer = setTimeout(() => { notice = null; paint(); }, ms);
+    paint();
+  }
 
   function paint() {
     for (const [name, t] of Object.entries(TOOLS)) {
@@ -57,22 +124,28 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
       b.title = `${t.hint} (${t.key.toUpperCase()})`;
     }
     const hint = $('toolhint');
-    if (hint) {
+    if (hint && notice) {
+      hint.textContent = notice;
+      hint.dataset.notice = 'true';
+    } else if (hint) {
+      delete hint.dataset.notice;
       hint.textContent = !mode ? 'No tool on: click a link to see what it is and what can be said of it.'
         : mode === 'realign' && target
           ? `Realign ${target.properties.name || 'the link'}: now draw where it really runs. `
-            + 'Enter finishes, Enter again records; Esc to choose another link.'
+            + 'Enter finishes and records it (Ctrl+Z withdraws); Esc to choose another link.'
           : TOOLS[mode].hint;
       if (mode && !net.detailed) {
         hint.textContent += ' (The whole-country view is up: zoom in to about z10 to use this tool; '
-          + 'selecting, Stand in, Remove on a canal and Put back work here.)';
+          + 'selecting, Stand-in, Remove on a canal and Put back work here.)';
       }
     }
     $('assistnote')?.toggleAttribute('hidden', mode !== 'draw' && !(mode === 'realign' && target));
-    for (const id of ['finish', 'abandon', 'record', 'undo']) {
+    for (const id of ['finish', 'abandon', 'undo']) {
       $(id)?.toggleAttribute('hidden', !(mode === 'draw' || (mode === 'realign' && target)));
     }
-    if ($('record')) $('record').textContent = mode === 'realign' ? 'Record realign' : 'Record this trace';
+    /* Finishing records (app.js paintTrace), so a Record button is a second way to do what
+       already happened. Hidden, whatever the markup says. */
+    $('record')?.toggleAttribute('hidden', true);
     if ($('undo')) $('undo').textContent = 'Drop point';
   }
 
@@ -83,6 +156,8 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
       return false;
     }
     if (hasDraft()) { say('Finish or abandon the line first.'); return false; }
+    clearTimeout(noticeTimer);
+    notice = null;
     switching = true;
     try {
       if (tracer().active) { tracer().cancel(); tracer().stop(); }
@@ -96,6 +171,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
         ? 'pointer' : '';
     } finally { switching = false; }
     paint();
+    onMode(mode);
     return true;
   }
 
@@ -185,8 +261,19 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
 
   /* ── clicks ──────────────────────────────────────────────────────────────────── */
 
+  /** An OHM line under this point, while the OHM layer is shown: that click is ohm.js's. */
+  function ohmUnder(point) {
+    if (!ohmShown()) return false;
+    const layers = ['ohm-line', 'ohm-hit'].filter((id) => map.getLayer(id)
+      && map.getLayoutProperty(id, 'visibility') !== 'none');
+    if (!layers.length) return false;
+    return map.queryRenderedFeatures([[point.x - 6, point.y - 6], [point.x + 6, point.y + 6]],
+      { layers }).length > 0;
+  }
+
   map.on('click', async (e) => {
     if (tracer().active) return;                    // a click is a point on the line
+    if (ohmUnder(e.point)) return;                  // an OHM line claims it: adopt, nothing else
     const f = net.at(e.point, { removed: mode !== 'realign' });
     if (!f) { if (!mode) { net.select(null); selection(null); } return; }
     const p = f.properties;
@@ -203,14 +290,14 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
     } else if (mode === 'delete') {
       await deleteLink(f, e);
     } else if (mode === 'putback') {
-      if (p.state !== 'removed') { say('That link is already in the network.'); return; }
+      if (p.state !== 'removed') { tell('That link is already in the network.'); return; }
       await deleteLink(f, e);
     } else if (mode === 'standin') {
       if (!p.flag || !p.feature_id) { say('That is not a canal or reservoir link.'); return; }
       await verdict(f, 'proxy');
     } else if (mode === 'remove') {
       if (p.flag && p.feature_id && p.decision !== 'remove') await verdict(f, 'remove');
-      else if (p.state === 'removed') say('Already removed.');
+      else if (p.state === 'removed') tell('Already removed.');
       else await deleteLink(f, e);
     } else if (mode === 'realign') {
       target = f;
@@ -224,14 +311,71 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
     }
   });
 
-  map.on('mousemove', (e) => { hovered = tracer().active ? null : net.at(e.point); });
+  map.on('mousemove', (e) => {
+    pointer = e.point;
+    hovered = tracer().active ? null : net.at(e.point);
+  });
+  map.getCanvasContainer?.().addEventListener('mouseleave', () => { pointer = null; hovered = null; });
+  map.on('moveend', () => { if (notice) { clearTimeout(noticeTimer); notice = null; paint(); } });
+
+  /** The network was redrawn after an edit: what is said about a link (the hover popup, the
+   *  selection box, the link P/X would act on) must be about the link as it now is. The popup
+   *  is network.js's, so it is asked again the way it was asked first: a pointer move. */
+  function refreshed() {
+    if (net.selected) {
+      const f = net.link(net.selected);
+      if (f) selection(f); else { net.select(null); selection(null); }
+    }
+    if (pointer && !tracer().active) {
+      map.fire('mousemove', { point: pointer, lngLat: map.unproject(pointer), originalEvent: null });
+    }
+  }
+
+  /* ── the key overlay ─────────────────────────────────────────────────────────── */
+
+  function fillKeys() {
+    const el = $('keyhelp');
+    if (!el || el.dataset.filled) return el;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    /* h3 + dl: the page's stylesheet lays #keyhelp out in those (index.html). */
+    el.innerHTML = KEYS.map(([group, rows]) => `<h3>${esc(group)}</h3><dl>`
+        + rows.map(([k, what]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(what)}</dd>`).join('')
+        + '</dl>').join('')
+      + '<p class="note" style="margin-top:.4rem">? or Esc closes this.</p>';
+    el.dataset.filled = 'true';
+    el.onclick = (e) => { if (e.target === el) el.hidden = true; };
+    return el;
+  }
+
+  function keyHelp(on) {
+    const el = fillKeys();
+    if (!el) return false;
+    el.hidden = on === undefined ? !el.hidden : !on;
+    return true;
+  }
+  fillKeys();
 
   /* ── keys ────────────────────────────────────────────────────────────────────── */
 
   /* Capture, so that the decision is made on what the tracer's own Escape had not yet done. */
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || typingIn(e.target) || tracer().active) return;
-    if (mode) { setMode(null); say('Tool off.'); }
+    if (typingIn(e.target)) return;
+    if (e.key === 'Escape' && $('keyhelp') && !$('keyhelp').hidden) {
+      $('keyhelp').hidden = true; e.stopImmediatePropagation(); return;
+    }
+    /* A half-drawn line pins the map. These keys belong to other modules (review.js, ohm.js,
+       and N here); refused before they see them, so none of them can fly the map away or hide
+       what the line is being drawn against. */
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && ['v', 'n', 'o', '[', ']'].includes(e.key.toLowerCase())
+        && hasDraft()) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (!e.repeat) say('Finish or abandon the line first (Enter records it, Esc discards it).');
+      return;
+    }
+    if (e.key !== 'Escape' || tracer().active) return;
+    if (mode) setMode(null);
     else if (net.selected) { net.select(null); selection(null); }
   }, true);
 
@@ -252,6 +396,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
       return;
     }
     if (key === 'n') { net.show(!net.shown); return; }
+    if (e.key === '?') { e.preventDefault(); keyHelp(); return; }
     if (['p', 'x', 'u'].includes(key) && !tracer().active) {
       const f = (hovered?.properties.flag ? hovered : null)
         ?? (net.selected ? net.link(net.selected) : null);
@@ -269,7 +414,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
   paint();
 
   return {
-    setMode, traceChanged, recorded, paint,
+    setMode, traceChanged, recorded, paint, tell, refreshed, keyHelp, hasDraft,
     get mode() { return mode; },
     realignTarget: () => (mode === 'realign' ? target : null),
   };

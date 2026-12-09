@@ -17,7 +17,13 @@ def decided(events):
 def poly(lon,lat,d=0.02): return {'type':'Polygon','coordinates':[[[lon-d,lat-d],[lon+d,lat-d],[lon+d,lat+d],[lon-d,lat+d],[lon-d,lat-d]]]}
 OHM=[(101,'Old Cut',[[-1.02,52.0],[-1.0,52.01],[-0.98,52.0]]),(102,'Lost Brook',[[-1.02,51.98],[-0.98,51.98]])]
 class H(http.server.SimpleHTTPRequestHandler):
+    asked=[]
     def log_message(self,*a): pass
+    def do_GET(self):
+        if self.path=='/asked':
+            d=json.dumps(H.asked).encode(); H.asked=[]
+            self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(d))); self.end_headers(); self.wfile.write(d); return
+        return super().do_GET()
     def translate_path(self,p):
         if p=='/harness.html': return HERE+'harness.html'
         if p.startswith('/vendor/'): return VEND+p[8:]
@@ -27,9 +33,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         ev=b.get('events',[]); p=self.path
         if p=='/api/review':
             dec=decided(ev); k=b['kind']
-            out=[dict(feature_id=f,name=n,km=3.2,lon=lo,lat=la,bbox=box(lo,la),why='flagged by the restricted set',flag=k,state='water',n_links=4)
+            out=[dict(feature_id=f,name=n,km=3.2,lon=lo,lat=la,bbox=box(lo,la),why='flagged by the restricted set',flag=k,state='water',n_links=4,
+                      link_ids=[f+'-l1',f+'-l2'], **({'break':{'lon':lo+0.01,'lat':la-0.01,'where':'removed link'}} if k=='cutoff' else {}))
                  for f,n,lo,la in ITEMS[k] if f not in dec]
-            r=out
+            H.asked.append((k, b.get('limit')))
+            lim=b.get('limit')
+            r={'kind':k,'total':len(out),'items':out if lim is None else out[:lim]}
         elif p=='/api/reservoir':
             f={x[0]:x for x in ITEMS['reservoir']}[b['feature_id']]
             r=dict(feature_id=f[0],name=f[1],outline=poly(f[2],f[3]),area_ha=120,completed='1890')

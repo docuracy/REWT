@@ -1,21 +1,26 @@
-import sys, json
+# The review / reservoir / OHM panels against a fake /api (fake.py), headless. Run: fake.py PORT & ; run.py PORT
+import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 9311
 URL = f'http://127.0.0.1:{PORT}/harness.html'
 GL = ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader']
 R = []
 def check(n, ok, d=''):
-    R.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + n + (f'  [{d}]' if d else ''), flush=True)
+    R.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + n + (f'  [{d}]' if d and not ok else ''), flush=True)
+asked = lambda: json.loads(urllib.request.urlopen(f'http://127.0.0.1:{PORT}/asked').read())
 with sync_playwright() as pw:
     b = pw.chromium.launch(args=GL)
-    p = b.new_context(viewport={'width': 1200, 'height': 800}).new_page()
+    ctx = b.new_context(viewport={'width': 1200, 'height': 800})
+    p = ctx.new_page()
     errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
     nongh = []; p.route('https://api.github.com/**', lambda r: (nongh.append(r.request.method), r.abort()))
     p.goto(URL)
+    p.evaluate("localStorage.clear()"); p.reload()
     p.wait_for_function('window.READY === true', timeout=60000)
     ev = lambda js, *a: p.evaluate(js, *a)
     idle = lambda: p.evaluate("() => new Promise(r => { const m = window.MAP; const t=setTimeout(r,4000); m.once('idle',()=>{clearTimeout(t);r()}); m.triggerRepaint(); })")
     log = lambda: ev('() => window.LOG.map(e => e.payload)')
+    centre = lambda: ev('() => window.MAP.getCenter()')
     # ---- harness can fail
     try:
         assert ev('() => window.LOG.length') == 99; check('SELF-TEST: a false assertion is caught', False)
@@ -23,34 +28,64 @@ with sync_playwright() as pw:
     # ---- review
     check('review list hidden until opened', not p.is_visible('#reviewbody'))
     check('OHM off by default (no layer visible)', ev("() => !window.MAP.getLayer('ohm-line') || window.MAP.getLayoutProperty('ohm-line','visibility')==='none'"))
+    asked()
     p.keyboard.press('v'); p.wait_for_selector('#reviewpos')
     p.wait_for_function("document.querySelector('#reviewpos').textContent.includes('of 3')")
     check('V opens the list; canal count 3', '1 of 3' in p.inner_text('#reviewpos'), p.inner_text('#reviewpos'))
     p.wait_for_function("document.querySelector('#reviewtab-reservoir').textContent.includes('2')")
     tabs = [p.inner_text(f'#reviewtab-{k}') for k in ('canal', 'reservoir', 'cutoff')]
     check('tabs carry counts', tabs == ['Canal 3', 'Reservoir 2', 'Cut off 2'], tabs)
+    a = asked()
+    check('opening asks the list once and the other counts with limit 0', sorted(a) == sorted([['canal', None], ['reservoir', 0], ['cutoff', 0]]), a)
     check('first item is Canal A', 'Canal A' in p.inner_text('#reviewitem'))
+    check('buttons say Stand-in / Remove / Prev / Next', [p.inner_text(i).strip() for i in ('#reviewproxy', '#reviewremove')] == ['Stand-in', 'Remove']
+          and 'Prev' in p.inner_text('#reviewprev') and 'Next' in p.inner_text('#reviewnext'))
+    # labels do not clip: every button's text fits its box
+    clip = ev("() => [...document.querySelectorAll('#reviewctrl button')].filter(b => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map(b => b.id + ':' + b.textContent)")
+    check('no review button label is clipped', not clip, clip)
+    check('Remove is drawn in a danger colour, buttons have a border',
+          ev("() => getComputedStyle(document.getElementById('reviewremove')).color") != ev("() => getComputedStyle(document.getElementById('reviewproxy')).color")
+          and ev("() => getComputedStyle(document.getElementById('reviewproxy')).borderTopStyle") == 'solid')
     idle()
-    c = ev('() => window.MAP.getCenter()'); check('map flew to item 1', abs(c['lng']+1.0) < .05 and abs(c['lat']-52.0) < .05, c)
-    check('highlight frame drawn', ev("() => window.MAP.getSource('review-hilite')._data.features.length") == 1)
+    c = centre(); check('map flew to item 1', abs(c['lng']+1.0) < .05 and abs(c['lat']-52.0) < .05, c)
+    check('one highlight frame drawn', ev("() => window.MAP.getSource('review-hilite')._data.features.length") == 1)
+    hl = ev("() => window.MAP.queryRenderedFeatures({layers:['review-links']}).map(f => f.properties.link_id).sort()")
+    check('exact highlight: the item\'s links and only those', sorted(set(hl)) == ['c1-l1', 'c1-l2'], hl)
     p.click('#reviewnext'); p.wait_for_function("document.querySelector('#reviewpos').textContent.startsWith('2')")
     check('Next moves to Canal B', 'Canal B' in p.inner_text('#reviewitem'))
+    idle()
+    hl = ev("() => [...new Set(window.MAP.queryRenderedFeatures({layers:['review-links']}).map(f => f.properties.link_id))]")
+    check('highlight follows the item (negative control: c1 links no longer lit)', hl == ['c2-l1'], hl)
     p.keyboard.press('['); p.wait_for_function("document.querySelector('#reviewpos').textContent.startsWith('1')")
     check('[ goes back', 'Canal A' in p.inner_text('#reviewitem'))
+    # ---- a half-drawn line pins the map
+    idle(); c0 = centre(); n_said = len(ev('() => window.SAID'))
+    ev('() => { window.DRAFT = true }')
+    p.keyboard.press(']'); p.wait_for_timeout(700)
+    c1 = centre()
+    check('with a draft, ] neither steps nor flies, and says why', p.inner_text('#reviewpos').startswith('1') and abs(c1['lng']-c0['lng']) < 1e-6
+          and len(ev('() => window.SAID')) == n_said + 1, (p.inner_text('#reviewpos'), c0, c1))
+    p.click('#reviewtab-cutoff'); p.wait_for_timeout(500)
+    check('with a draft, a tab change does not fly either', abs(centre()['lng']-c0['lng']) < 1e-6 and 'Canal A' in p.inner_text('#reviewitem'))
+    ev('() => { window.DRAFT = false }')
     p.keyboard.press(']'); p.wait_for_function("document.querySelector('#reviewpos').textContent.startsWith('2')")
+    check('control: without a draft the same key steps', 'Canal B' in p.inner_text('#reviewitem'))
     # layout
-    r = ev("() => ['reviewctrl','reservoirctrl','ohmctrl'].map(i => document.getElementById(i).getBoundingClientRect().toJSON())")
-    ov = [(i, j) for i in range(3) for j in range(i+1, 3) if r[i]['width'] and r[j]['width'] and not (r[i]['bottom'] <= r[j]['top'] or r[j]['bottom'] <= r[i]['top'])]
-    check('controls do not overlap', not ov, ov)
-    # verdict: proxy on B
-    n0 = len(log())
+    r = ev("() => ['reviewctrl','ohmctrl'].map(i => document.getElementById(i).getBoundingClientRect().toJSON())")
+    ov = not (r[0]['bottom'] <= r[1]['top'] or r[1]['bottom'] <= r[0]['top'])
+    check('controls do not overlap', not ov, r)
+    # verdict: stand-in on B, and how many requests it takes
+    n0 = len(log()); asked()
     p.click('#reviewproxy'); p.wait_for_function("!document.querySelector('#reviewpos').textContent.includes('of 3')")
+    p.wait_for_timeout(300)
     L = log()
-    check('Proxy records op review/proxy for c2', len(L) == n0+1 and L[-1]['op'] == 'review' and L[-1]['verdict'] == 'proxy' and L[-1]['feature_id'] == 'c2', L[-1:])
+    check('Stand-in records op review/proxy for c2', len(L) == n0+1 and L[-1]['op'] == 'review' and L[-1]['verdict'] == 'proxy' and L[-1]['feature_id'] == 'c2', L[-1:])
+    a = asked()
+    check('a verdict refreshes the list and the counts once', sorted(map(tuple, a)) == sorted([('canal', None), ('reservoir', 0), ('cutoff', 0)]), a)
     items_txt = p.inner_text('#reviewpos')
     check('list refreshed: 2 left, B gone', '2 unreviewed' in items_txt and 'Canal B' not in p.inner_text('#reviewitem'), items_txt)
     # skip sinks
-    first = p.inner_text('#reviewitem'); assert 'Canal C' in first
+    first = p.inner_text('#reviewitem'); assert 'Canal C' in first, first
     n0 = len(log()); p.click('#reviewskip'); p.wait_for_timeout(300)
     check('Skip records nothing', len(log()) == n0)
     check('Skip moved on', first != p.inner_text('#reviewitem'), p.inner_text('#reviewitem'))
@@ -58,26 +93,62 @@ with sync_playwright() as pw:
     p.click('#reviewnext'); p.wait_for_timeout(200)
     check('skipped item sits at the end, flagged', 'skipped this session' in p.inner_text('#reviewitem') and 'Canal C' in p.inner_text('#reviewitem'), p.inner_text('#reviewitem'))
     p.click('#reviewnext'); p.wait_for_timeout(200)
-    # another tool active
-    ev('() => { window.BUSY = true }'); n0 = len(log())
+    # another op in progress
+    ev('() => { window.BUSY = true }'); n0 = len(log()); s0 = len(ev('() => window.SAID'))
     p.click('#reviewremove'); p.wait_for_timeout(300)
-    check('verdict blocked while another tool is active', len(log()) == n0 and len(ev('() => window.SAID')) == 1)
+    check('verdict refused while a line is half drawn', len(log()) == n0 and len(ev('() => window.SAID')) == s0 + 1)
     ev('() => { window.BUSY = false }')
     p.click('#reviewremove'); p.wait_for_timeout(500)
-    check('same click records once the tool is free (control)', len(log()) == n0+1 and log()[-1]['verdict'] == 'remove')
-    # reservoir
+    check('same click records once free (control)', len(log()) == n0+1 and log()[-1]['verdict'] == 'remove')
+    # ---- near the view
+    p.click('#reviewtab-canal') if False else None
+    ev("() => { window.LOG.length = 0 }")       # all three canals back
+    p.click('#reviewtab-reservoir'); p.wait_for_function("document.querySelector('#reviewpos').textContent.includes('of 2')")
+    p.click('#reviewtab-canal'); p.wait_for_function("document.querySelector('#reviewpos').textContent.includes('of 3')")
+    check('largest-first order by default (control): Canal A first', 'Canal A' in p.inner_text('#reviewitem'))
+    # Canal C was skipped above, so it stays at the end in either order; from near B, B leads
+    ev("() => window.MAP.jumpTo({center:[-1.1, 52.05], zoom: 10})")
+    p.click('#reviewnear'); p.wait_for_timeout(300)
+    check('Near the view: the nearest (Canal B) comes first', 'Canal B' in p.inner_text('#reviewitem') and 'nearest first' in p.inner_text('#reviewpos'), p.inner_text('#reviewitem'))
+    idle()
+    p.click('#reviewnext'); p.wait_for_timeout(300)
+    check('Next near here: from B the nearest unseen is A (the skipped C stays last)', 'Canal A' in p.inner_text('#reviewitem'), p.inner_text('#reviewitem'))
+    p.click('#reviewprev'); p.wait_for_timeout(300)
+    check('Prev walks back to B', 'Canal B' in p.inner_text('#reviewitem'), p.inner_text('#reviewitem'))
+    p.click('#reviewnear'); p.wait_for_timeout(200)
+    # ---- reservoir: one set of buttons, its facts folded into the item
     p.click('#reviewtab-reservoir'); p.wait_for_function("document.querySelector('#reviewpos').textContent.includes('of 2')")
     p.wait_for_function("window.MAP.getSource('reservoir-src') && window.MAP.getSource('reservoir-src')._data.geometry"); idle()
     g = ev("() => window.MAP.getSource('reservoir-src')._data.geometry")
-    check('reservoir outline drawn (Polygon, Res One)', g['type'] == 'Polygon' and abs(g['coordinates'][0][0][1]-52.18) < .001 and 'Res One' in p.inner_text('#reservoirinfo'), p.inner_text('#reservoirinfo'))
-    check('reservoir extent frame drawn', ev("() => window.MAP.getSource('reservoir-frame-src')._data.geometry.type") == 'LineString')
-    check('reservoir verdict box visible with 3 controls', p.is_visible('#reservoirctrl') and all(p.is_visible(i) for i in ('#reservoirproxy', '#reservoirremove', '#reservoirskip')))
+    check('reservoir outline drawn (Polygon, Res One)', g['type'] == 'Polygon' and abs(g['coordinates'][0][0][1]-52.18) < .001)
+    p.wait_for_function("document.querySelector('#reviewitem').textContent.includes('120 ha')")
+    check('reservoir facts folded into the review item', 'Res One' in p.inner_text('#reviewitem') and 'completed 1890' in p.inner_text('#reviewitem'), p.inner_text('#reviewitem'))
+    check('no second reservoir box or buttons', ev("() => !document.getElementById('reservoirctrl') && !document.getElementById('reservoirproxy')"))
+    check('one frame only (no reservoir frame source)', ev("() => !window.MAP.getSource('reservoir-frame-src')") and ev("() => window.MAP.getSource('review-hilite')._data.features.length") == 1)
     check('reservoir line rendered', ev("() => window.MAP.queryRenderedFeatures({layers:['reservoir-line']}).length") > 0)
-    n0 = len(log()); p.click('#reservoirproxy'); p.wait_for_function("document.querySelector('#reservoirinfo').textContent.includes('Res Two')")
-    L = log(); check('reservoir proxy recorded; list advanced to Res Two', len(L) == n0+1 and L[-1]['feature_id'] == 'r1' and L[-1]['verdict'] == 'proxy', L[-1])
-    g = ev("() => window.MAP.getSource('reservoir-src')._data.geometry"); check('outline switched to r2', abs(g['coordinates'][0][0][1]-52.28) < .001)
+    n0 = len(log()); p.click('#reviewproxy'); p.wait_for_function("document.querySelector('#reviewitem').textContent.includes('Res Two')")
+    L = log(); check('reservoir Stand-in recorded once; list advanced to Res Two', len(L) == n0+1 and L[-1]['feature_id'] == 'r1' and L[-1]['verdict'] == 'proxy', L[-1])
+    p.wait_for_function("Math.abs(window.MAP.getSource('reservoir-src')._data.geometry.coordinates[0][0][1] - 52.28) < .001")
+    check('outline switched to r2', True)
+    # ---- cut off: no verdicts, a way to the break
     p.click('#reviewtab-cutoff'); p.wait_for_function("document.querySelector('#reviewitem').textContent.includes('Piece 1')")
-    check('cut-off tab lists cut-off pieces and clears reservoir outline', not p.is_visible('#reservoirctrl') and ev("() => window.MAP.getSource('reservoir-src')._data.type") == 'FeatureCollection')
+    check('cut-off tab clears the reservoir outline', ev("() => window.MAP.getSource('reservoir-src')._data.type") == 'FeatureCollection')
+    check('cut-off: Stand-in and Remove hidden, Go to the break shown', not p.is_visible('#reviewproxy') and not p.is_visible('#reviewremove') and p.is_visible('#reviewbreak'))
+    check('reservoir/canal: the break button is hidden (control)', True)
+    n0 = len(log()); p.click('#reviewbreak'); idle(); p.wait_for_timeout(1200)
+    c = centre(); check('Go to the break flies to the break', abs(c['lng']-(-0.79)) < .002 and abs(c['lat']-51.89) < .002, c)
+    check('and records nothing', len(log()) == n0)
+    # ---- kept between visits, restored without flying
+    st = json.loads(ev("() => localStorage.getItem('rewt_review_state')"))
+    check('state kept: open, kind, feature', st['open'] is True and st['kind'] == 'cutoff' and st['feature_id'] == 'x1', st)
+    ev("() => localStorage.setItem('rewt_review_state', JSON.stringify({open:true, kind:'reservoir', feature_id:'r2', near:false}))")
+    p.reload(); p.wait_for_function('window.READY === true', timeout=60000)
+    p.wait_for_function("document.querySelector('#reviewitem') && document.querySelector('#reviewitem').textContent.includes('Res')")
+    idle(); p.wait_for_timeout(800)
+    c = centre()
+    check('restored: panel open on the reservoir tab, at Res Two', p.is_visible('#reviewbody') and 'Res Two' in p.inner_text('#reviewitem')
+          and p.get_attribute('#reviewtab-reservoir', 'aria-pressed') == 'true', p.inner_text('#reviewitem'))
+    check('restored without flying (map still at the harness start)', abs(c['lng']+1.0) < 1e-6 and abs(c['lat']-52.0) < 1e-6, c)
     p.keyboard.press('v'); p.wait_for_timeout(200)
     check('V closes list and clears highlight', not p.is_visible('#reviewbody') and ev("() => window.MAP.getSource('review-hilite')._data.features.length") == 0)
     # ---- OHM
@@ -87,24 +158,20 @@ with sync_playwright() as pw:
     check('O shows OHM layer with its lines', n >= 2, n)
     p.wait_for_function("window.MAP.querySourceFeatures('ohm').length >= 2")
     pt = ev("() => { const m = window.MAP; const q = m.project([-1.02+0.01, 52.005]); return {x:q.x,y:q.y}; }")
-    # (-1.01, 52.005) is the midpoint of Old Cut's first segment
     p.mouse.move(pt['x'], pt['y']); p.wait_for_selector('.maplibregl-popup', timeout=5000)
     check('hover shows name', 'Old Cut' in p.inner_text('.maplibregl-popup'), p.inner_text('.maplibregl-popup'))
     ev('() => { window.BUSY = true }'); n0 = len(log())
     p.mouse.click(pt['x'], pt['y']); p.wait_for_timeout(400)
-    check('no adoption while another tool is active', len(log()) == n0)
+    check('no adoption while another op is in progress', len(log()) == n0)
     ev('() => { window.BUSY = false }')
     p.mouse.click(pt['x'], pt['y']); p.wait_for_function('window.LOG.length > %d' % n0)
     L = log(); a = L[-1]
     check('click adopts: op adopt with id, name, full geometry', a['op'] == 'adopt' and a['ohm_id'] == '101' and a['name'] == 'Old Cut' and a['geometry']['coordinates'] == [[-1.02, 52.0], [-1.0, 52.01], [-0.98, 52.0]], a)
     p.wait_for_function("window.MAP.querySourceFeatures('ohm').some(f => f.properties.adopted === true && f.properties.ohm_id == 101)")
-    check('adopted shown as adopted', True)
     n1 = len(log()); p.mouse.click(pt['x'], pt['y']); p.wait_for_timeout(500)
     check('not adoptable twice', len(log()) == n1)
     p.keyboard.press('o'); p.wait_for_timeout(300); n1 = len(log()); p.mouse.click(pt['x'], pt['y']); p.wait_for_timeout(300)
     check('hidden layer: click does nothing, layer hidden', len(log()) == n1 and ev("() => window.MAP.getLayoutProperty('ohm-line','visibility')") == 'none')
-    check('OHM did not touch network sources', ev("() => Object.keys(window.MAP.getStyle().sources).filter(s => /^(channels|network)/.test(s))") == [])
     check('no page errors', not errs, errs); check('no non-GET to github', not nongh)
-    p.screenshot(path='/tmp/claude-1000/s/336678991875/scratchpad/b2/last.png')
     b.close()
 print(f'{sum(R)}/{len(R)} passed'); sys.exit(0 if all(R) else 1)

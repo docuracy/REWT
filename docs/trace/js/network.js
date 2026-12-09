@@ -6,30 +6,52 @@
  * module draws them, answers "which link is under this point", and says what is cut off. It
  * records nothing: the editor (editor.js) turns clicks into events, the log is the record.
  *
- * Colours: connected blue, cut off purple, removed red dashed, new (drawn or adopted) green,
- * stand-in joins grey-green dotted. A link the restricted set marks as canal has an orange halo, a
- * reservoir a teal one; one accepted as a proxy for a lost channel has a gold dashed halo;
- * one the user has acted on has an amber glow.
+ * HOW A LINK IS DRAWN. No two things that must be told apart differ in hue alone, because
+ * blue against purple and red against green are the two pairs a colour-blind eye loses:
+ *
+ *   reaches an outlet   blue on a WHITE casing
+ *   cut off             magenta on a DARK casing, and a third heavier
+ *   removed             red, DASHED
+ *   drawn or adopted    green, solid, white casing
+ *   stand-in join       grey-green dots
+ *   canal / reservoir   an orange / teal band under the line (the restricted set's flag, the water body)
+ *   accepted stand-in   gold dashes under the line, between two thin dark rails
+ *   edited by you       a pair of dotted dark rails either side of the line; not another glow
+ *
+ * The casing is also what makes the network legible on the plain basemap at the scale of the
+ * whole country, where a 1 px blue line among OSM's own blue rivers was not. The legend in
+ * index.html repeats all of this as small drawings; tools/tracer/check_network.mjs holds the
+ * two to the same colours.
  */
 
 export const MIN_ZOOM = 5.5;             // the whole country is in view; below this nothing is asked
 export const DETAIL_ZOOM = 10;           // about where the server draws every link (a box of 60 km)
-export const NET_FIRST = 'net-halo';      // the lowest layer: the sheet is slotted in below it
+/* The lowest layer, an empty one: the sheet is slotted in below it (app.js), and anything
+   that must lie over the sheet but UNDER the network (the OHM layer, ohm.js) goes between it
+   and NET_HALO. When the sheet was slotted in under the halo itself there was no such place. */
+export const NET_FIRST = 'net-under';
+export const NET_HALO = 'net-halo';
 const SOURCE = 'net';
 const QUIET_MS = 160;                     // moveend bursts collapse into one request
 
 export const STATES = {
   water: { label: 'reaches an outlet', color: '#1971c2' },
-  cutoff: { label: 'cut off', color: '#9c36b5' },
+  cutoff: { label: 'cut off', color: '#be4bdb' },
   removed: { label: 'removed', color: '#e03131' },
   new: { label: 'drawn or adopted', color: '#2b8a3e' },
   join: { label: 'stand-in join', color: '#74a08a' },
 };
 export const FLAGS = {
   canal: { label: 'canal (the restricted set)', color: '#f08c00' },
-  reservoir: { label: 'reservoir', color: '#12b886' },
+  reservoir: { label: 'reservoir', color: '#099268' },
 };
-const PROXY = '#fcc419';
+export const PROXY = '#fcc419';
+/** Under a line that reaches an outlet, and under one that does not: the difference that
+ *  survives when the hues do not. */
+export const CASING = { connected: '#ffffff', cutoff: '#2b0a3d' };
+export const RAIL = '#1b1b1b';            // the rails of a stand-in and of an edited link
+/** How much heavier a cut-off link is drawn than a connected one. */
+export const CUTOFF_WEIGHT = 1.35;
 
 const fc = (features = []) => ({ type: 'FeatureCollection', features });
 
@@ -68,28 +90,59 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
   function layers() {
     if (map.getSource(SOURCE)) return;
     map.addSource(SOURCE, { type: 'geojson', data: fc() });
-    const width = ['interpolate', ['linear'], ['zoom'], 5.5, 0.8, 8, 1.1, 10, 1.4, 12, 2.4, 16, 4];
+    const cut = ['==', ['get', 'state'], 'cutoff'];
+    const zoomed = (stops, f = (v) => v) => ['interpolate', ['linear'], ['zoom'],
+      ...stops.flatMap(([z, v]) => [z, f(v, z)])];
+    /* Floors raised (it was 0.8 px at z5.5): at the scale of the whole country the line has to
+       be seen at all, on a basemap that draws its own rivers in much the same blue. */
+    const W = [[5.5, 1.3], [8, 1.6], [10, 1.8], [12, 2.5], [16, 4]];
+    const width = zoomed(W, (v) => ['case', cut, +(v * CUTOFF_WEIGHT).toFixed(2), v]);
+    /* How far a casing stands out beyond its line, both sides together: less where the whole
+       country is in view, or a district of cut-off streams closes up into one dark blot. */
+    const OUT = { 5.5: 1.2, 8: 1.5, 10: 2, 12: 2.2, 16: 2.4 };
+    const casing = zoomed(W, (v, z) => ['case', cut,
+      +(v * CUTOFF_WEIGHT + OUT[z] * 1.2).toFixed(2), +(v + OUT[z]).toFixed(2)]);
+    /* The bands and rails are narrow where the whole country is in view, so that they mark
+       a canal without burying the rivers beside it, and wide where one is being judged. */
+    const BAND = [[5.5, 4], [8, 4.8], [10, 6.5], [12, 9], [16, 13]];
     const color = ['match', ['get', 'state'],
       ...Object.entries(STATES).flatMap(([k, s]) => [k, s.color]), '#000'];
     const flagged = ['!=', ['coalesce', ['get', 'flag'], ''], ''];
     const proxy = ['==', ['coalesce', ['get', 'decision'], ''], 'proxy'];
-    map.addLayer({ id: NET_FIRST, type: 'line', source: SOURCE, filter: flagged,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
+    const edited = ['!=', ['coalesce', ['get', 'edited'], ''], ''];
+    const drawn = ['all', ['!=', ['get', 'state'], 'removed'], ['!=', ['get', 'state'], 'join']];
+    const round = { 'line-cap': 'round', 'line-join': 'round' };
+    map.addLayer({ id: NET_FIRST, type: 'line', source: SOURCE, filter: ['==', ['get', 'link_id'], ''],
+      paint: { 'line-opacity': 0 } });
+    map.addLayer({ id: NET_HALO, type: 'line', source: SOURCE, filter: flagged, layout: round,
       paint: { 'line-color': ['match', ['get', 'flag'],
-                ...Object.entries(FLAGS).flatMap(([k, s]) => [k, s.color]), '#f08c00'],
-               'line-width': ['interpolate', ['linear'], ['zoom'], 5.5, 2.5, 9, 5, 12, 8, 16, 12],
-               'line-opacity': 0.5 } });
+                ...Object.entries(FLAGS).flatMap(([k, s]) => [k, s.color]), FLAGS.canal.color],
+               'line-width': zoomed(BAND), 'line-opacity': 0.62 } });
     map.addLayer({ id: 'net-proxy', type: 'line', source: SOURCE, filter: proxy,
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': PROXY, 'line-width': ['interpolate', ['linear'], ['zoom'], 5.5, 3, 9, 6, 12, 10, 16, 14],
-               'line-dasharray': [1, 1.2], 'line-opacity': 0.95 } });
-    map.addLayer({ id: 'net-edited', type: 'line', source: SOURCE,
-      filter: ['!=', ['coalesce', ['get', 'edited'], ''], ''],
-      paint: { 'line-color': '#fab005', 'line-width': 9, 'line-opacity': 0.4 } });
-    map.addLayer({ id: 'net-line', type: 'line', source: SOURCE,
-      filter: ['all', ['!=', ['get', 'state'], 'removed'], ['!=', ['get', 'state'], 'join']],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': color, 'line-width': width, 'line-opacity': 0.9 } });
+      paint: { 'line-color': PROXY, 'line-width': zoomed(BAND, (v) => v + 1),
+               'line-dasharray': [1, 1], 'line-opacity': 0.95 } });
+    map.addLayer({ id: 'net-proxy-rail', type: 'line', source: SOURCE, filter: proxy,
+      paint: { 'line-color': RAIL, 'line-width': zoomed([[5.5, 0.6], [10, 1], [16, 1.4]]),
+               'line-gap-width': zoomed(BAND, (v) => v + 1), 'line-opacity': 0.9 } });
+    map.addLayer({ id: 'net-case', type: 'line', source: SOURCE, filter: drawn, layout: round,
+      paint: { 'line-color': ['case', cut, CASING.cutoff, CASING.connected],
+               'line-width': casing, 'line-opacity': ['case', cut, 0.95, 0.9] } });
+    map.addLayer({ id: 'net-removed-case', type: 'line', source: SOURCE,
+      filter: ['==', ['get', 'state'], 'removed'], layout: round,
+      paint: { 'line-color': CASING.connected, 'line-width': zoomed(W, (v, z) => +(v + OUT[z] * 0.8).toFixed(2)),
+               'line-opacity': 0.75 } });
+    /* Edited by you: rails, not a glow. A white pair under a dotted dark pair, so they show on
+       the pale basemap and on the sheet's ink alike. */
+    const railGap = zoomed(W, (v) => v + 5);
+    map.addLayer({ id: 'net-edited-bg', type: 'line', source: SOURCE, filter: edited,
+      paint: { 'line-color': '#ffffff', 'line-width': 2.8, 'line-gap-width': railGap,
+               'line-opacity': 0.85 } });
+    map.addLayer({ id: 'net-edited', type: 'line', source: SOURCE, filter: edited,
+      paint: { 'line-color': RAIL, 'line-width': 1.5, 'line-gap-width': railGap,
+               'line-dasharray': [1, 1.6] } });
+    map.addLayer({ id: 'net-line', type: 'line', source: SOURCE, filter: drawn, layout: round,
+      paint: { 'line-color': color, 'line-width': width, 'line-opacity': 1 } });
     map.addLayer({ id: 'net-join', type: 'line', source: SOURCE,
       filter: ['==', ['get', 'state'], 'join'],
       paint: { 'line-color': STATES.join.color, 'line-width': 2, 'line-dasharray': [0.5, 2],
@@ -97,7 +150,7 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
     map.addLayer({ id: 'net-removed', type: 'line', source: SOURCE,
       filter: ['==', ['get', 'state'], 'removed'],
       paint: { 'line-color': STATES.removed.color, 'line-width': width,
-               'line-dasharray': [2, 1.5], 'line-opacity': 0.85 } });
+               'line-dasharray': [2, 1.5], 'line-opacity': 0.95 } });
     map.addLayer({ id: 'net-sel', type: 'line', source: SOURCE,
       filter: ['==', ['get', 'link_id'], ''],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -108,8 +161,8 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
       paint: { 'line-color': '#111', 'line-width': 2.4, 'line-dasharray': [2, 1] } });
   }
   layers();
-  const ALL = ['net-line', 'net-removed', 'net-join', 'net-halo', 'net-proxy', 'net-edited',
-    'net-sel', 'net-sel-core'];
+  const ALL = ['net-line', 'net-removed', 'net-join', NET_HALO, 'net-proxy', 'net-proxy-rail',
+    'net-case', 'net-removed-case', 'net-edited-bg', 'net-edited', 'net-sel', 'net-sel-core'];
   const HIT = ['net-line', 'net-removed'];
 
   async function refresh() {
@@ -200,6 +253,7 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
 
   function select(id) {
     selected = id || null;
+    if (selected) popup?.remove();          // what it is is now in the selection box
     for (const layer of ['net-sel', 'net-sel-core']) {
       map.setFilter(layer, ['==', ['get', 'link_id'], selected ?? '']);
     }
@@ -216,13 +270,19 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
 
   map.on('mousemove', (e) => {
     const f = quiet ? null : at(e.point);
-    if (!f) { popup?.remove(); return; }
+    /* Not for the selected link: the selection box already says all of it, and a popup
+       saying it again sat on the very line being looked at. */
+    if (!f || (selected && f.properties.link_id === selected)) { popup?.remove(); return; }
     const el = document.createElement('div');
-    el.style.cssText = 'font:12px/1.35 system-ui,sans-serif;color:#222;max-width:20em';
+    el.style.cssText = 'max-width:20em';      // colours and type: .maplibregl-popup-content
     el.textContent = describe(f.properties);
     popup ??= new window.maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
     popup.setLngLat(e.lngLat).setDOMContent(el).addTo(map);
   });
+
+  /* The pointer has left the map (for the toolbar, the panel): a popup left behind would
+     describe a link nobody is pointing at. */
+  map.on('mouseout', () => popup?.remove());
 
   function show(on) {
     shown = on;

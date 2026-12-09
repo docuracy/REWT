@@ -22,11 +22,15 @@
   :root {
     --paper:#f6f7f5; --card:#fff; --ink:#16211f; --soft:#4a5c59; --muted:#6e7c79;
     --rule:#d8ded9; --water:#2f6f7e; --bad:#a8401f; --good:#2f7e5c;
+    /* --line: a border that must be seen on the map (controls, bordered buttons);
+       --press: a pressed map control; --note: the after-edit pill. */
+    --line:#aab6b0; --press:#ffe8a3; --note:#fff3bf; --note-ink:#4a3a00;
     --panel: 22rem;
   }
   @media (prefers-color-scheme: dark) {
     :root { --paper:#111917; --card:#18221f; --ink:#e8eeeb; --soft:#a9bab6;
-            --muted:#869894; --rule:#2b3a36; --water:#7fc4d2; --bad:#e0855f; --good:#7fc9a4; }
+            --muted:#869894; --rule:#2b3a36; --water:#7fc4d2; --bad:#e0855f; --good:#7fc9a4;
+            --line:#4d615b; --press:#5c4a12; --note:#4a3c0a; --note-ink:#ffe8a3; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--paper); color:var(--ink);
@@ -120,8 +124,15 @@
   #skipreason { font-size:.82rem; }
   #heretraces { font-size:.8rem; color:var(--ink); }
 
-  .legend { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .6rem; font-size:.75rem;
-            color:var(--muted); margin:.4rem 0; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:.15rem .6rem; font-size:.75rem;
+            color:var(--ink); margin:.4rem 0; }
+  /* The network's swatches are small drawings, not borders: a dash, a casing and a pair of
+     rails are what tell the states apart without colour, and a border can show none of them.
+     Each sits on a chip of map-coloured ground so a white casing shows on a white panel.
+     tools/tracer/check_network.mjs holds the colours here to the ones network.js draws. */
+  .legend.net span { display:flex; align-items:center; gap:.35rem; line-height:1.25; }
+  svg.sw { flex:0 0 30px; width:30px; height:12px; }
+  svg.sw path { fill:none; }
   .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:.3rem;
          vertical-align:-1px; }
   .dot.clicked { background:#ff3b6b; border:2px solid #ff3b6b; }
@@ -150,6 +161,9 @@
   .float { position:absolute; z-index:3; background:var(--card); color:var(--ink);
            border:1px solid var(--rule); border-radius:6px;
            box-shadow:0 1px 6px rgba(0,0,0,.18); font-size:.85rem; }
+  /* A column, so the toolbar can be DOCKED under the map (below) instead of floating on it. */
+  #mapwrap { display:flex; flex-direction:column; }
+  #map { position:relative; flex:1 1 auto; min-height:0; }
   #sheetbox { top:.6rem; right:.6rem; width:min(20rem, calc(100% - 1.2rem)); padding:.5rem .6rem; }
   #sheetbox select { font-size:.82rem; padding:.25rem .4rem; }
   #sheetbox .bar { margin:.35rem 0 0; flex-wrap:nowrap; }
@@ -159,29 +173,139 @@
   #overlaykey { border-top:1px solid var(--rule); margin-top:.4rem; padding-top:.3rem; }
   #overlaykey .check { font-size:.8rem; margin:.1rem 0; }
   #overlaykey .swatch { flex:0 0 18px; display:inline-block; height:0; }
-  /* Above the attribution, however many lines it wraps to (app.js measures it): the NLS
-     permission and OSM's credit must never be under a toolbar. */
-  #toolbar { left:.6rem; bottom:calc(var(--attrib-h, 2rem) + .5rem); max-width:calc(100% - 1.2rem); padding:.45rem .5rem; }
+
+  /* THE TOOLBAR. A fixed width, so a long hint wraps inside it instead of stretching it
+     across the map; two lines when idle (the tools; the hint beside the summary). Floating,
+     it sits above the attribution however many lines that wraps to (app.js measures it): the
+     NLS permission and OSM's credit must never be under a toolbar. On a screen too small to
+     spare the map under it (see DOCKED below) it is a strip beneath the map instead.
+     It is a size container so its own width, not the window's, decides the short forms. */
+  #toolbar { left:.6rem; bottom:calc(var(--attrib-h, 2rem) + .5rem);
+             width:min(48rem, calc(100% - 1.2rem)); padding:.35rem .45rem;
+             container-type:inline-size; }
+  #toolgrid { display:grid; grid-template-columns:minmax(0,1fr) fit-content(62%);
+              grid-template-areas:"tools tools" "trace trace" "hint sum" "assist assist";
+              column-gap:.9rem; align-items:start; }
   #toolbar .bar { margin:0; }
-  #netsum { top:.6rem; left:50%; transform:translateX(-50%); padding:.3rem .7rem;
-            font-variant-numeric:tabular-nums; white-space:nowrap; max-width:calc(100% - 26rem);
-            overflow:hidden; text-overflow:ellipsis; }
-  #selbox { top:3rem; left:50%; transform:translateX(-50%); padding:.4rem .6rem; max-width:28rem;
-            font-size:.8rem; }
-  #selbox .bar { margin:.3rem 0 0; }
-  #selbox button { font-size:.76rem; padding:.15rem .5rem; }
+  #tools { grid-area:tools; gap:.25rem; }
+  #tools button, #tracebar button { font-size:.8rem; padding:.16rem .45rem; }
+  #tools button kbd { font-size:.78em; padding:.05em .3em; }
   #tools button.on { background:var(--water); color:#fff; }
-  #toolbar .keys { font-size:.72rem; color:var(--muted); margin:.3rem 0 0; max-width:40rem; line-height:1.6; }
+  #tools button.on kbd { background:rgba(255,255,255,.25); }
+  #keysbtn { margin-left:auto; border-color:var(--line); color:var(--ink); }
+  #tracebar { grid-area:trace; }
+  #tracebar button { margin-top:.3rem; }
+  /* One line at least, so the bar does not jump when a hint is replaced by an empty one;
+     and in the ink colour at a readable size, because it is the instruction, not a footnote. */
+  #toolhint { grid-area:hint; margin:.3rem 0 0; font-size:.85rem; line-height:1.4;
+              min-height:1.4em; color:var(--ink); }
+  /* The summary and the note of what the last edit changed: in the toolbar, where they can
+     neither run under the Sheet box nor be cut short by it. */
+  #sumbox { grid-area:sum; margin:.3rem 0 0; display:flex; flex-wrap:wrap; gap:.15rem .4rem;
+            align-items:baseline; justify-content:flex-end; font-size:.8rem; line-height:1.5; }
+  #netsum { color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #changenote { font-size:.74rem; padding:0 .5rem; border-radius:999px; white-space:nowrap;
+                background:var(--note); color:var(--note-ink); border:1px solid var(--line);
+                font-variant-numeric:tabular-nums; }
+  #changenote:empty { display:none; }
+  #assistnote { grid-area:assist; margin:.3rem .1rem 0; font-size:.8rem; }
   #assistnote:empty { display:none; }
-  #assistnote { margin:.4rem .1rem 0; max-width:40rem; font-size:.8rem; }
   #assistnote p { margin:.1rem 0; }
   #centrenote.moved { color:var(--water); }
-  /* The page's own button style must not reach B2's map controls: it squeezes their rows. */
-  .maplibregl-ctrl button { padding:.15rem .4rem; font-size:12px; background:#fff; color:#222;
-                            border:0; border-radius:0; }
-  .maplibregl-ctrl button[aria-pressed=true] { background:#ffe8a3; }
-  .maplibregl-ctrl-attrib { font-size:11px; }
+  /* The summary's tail (app.js wraps it in .more) is dropped where it would squeeze the
+     hint onto a second line: on a window under 1250 px, and in any toolbar narrower still. */
+  @media (max-width: 1249px) { #netsum .more { display:none; } }
+  @container (max-width: 44rem) { #netsum .more { display:none; } }
+  @container (max-width: 34rem) {
+    #toolgrid { grid-template-columns:minmax(0,1fr);
+                grid-template-areas:"tools" "trace" "sum" "hint" "assist"; }
+    #sumbox { justify-content:flex-start; }
+    #netsum { white-space:normal; }
+  }
+
+  /* What is selected: anchored to the toolbar, above its left end, so it is next to the
+     tools that act on it and nowhere near the Sheet box or a notice (both top right). */
+  #selbox { left:-1px; bottom:calc(100% + .4rem); width:max-content;
+            max-width:min(30rem, calc(100cqw - 1rem)); padding:.4rem .6rem; font-size:.8rem; }
+  #selbox .bar { margin:.3rem 0 0; gap:.3rem; }
+  #selbox button { font-size:.76rem; padding:.15rem .5rem; }
+
+  /* The keys, behind `?` and the Keys button: a card over the map, closed until asked for
+     (editor.js writes it, as h3 + dl per group). Two columns, so the whole list is in view at
+     once without reaching the toolbar; below the Sheet box's row where the map is tall enough
+     to allow it. It is the one thing here that may lie over another control, and only while
+     it is open. */
+  #keyhelp { left:50%; top:6.9rem; transform:translateX(-50%); z-index:6;
+             width:min(47rem, calc(100% - 1.2rem)); columns:2; column-gap:1.6rem;
+             padding:.6rem .9rem .7rem; font-size:.8rem; line-height:1.5; color:var(--ink);
+             box-shadow:0 4px 22px rgba(0,0,0,.35); border-color:var(--line); }
+  #keyhelp h2, #keyhelp h3 { font-size:.7rem; margin:.55rem 0 .15rem; text-transform:uppercase;
+                             letter-spacing:.06em; color:var(--soft); font-weight:600;
+                             break-after:avoid; }
+  #keyhelp h2:first-child, #keyhelp h3:first-child { margin-top:0; }
+  #keyhelp p, #keyhelp li, #keyhelp dd, #keyhelp dt, #keyhelp td { color:var(--ink); margin:0; }
+  #keyhelp p.note { color:var(--soft); }
+  #keyhelp dl { display:grid; grid-template-columns:max-content 1fr; gap:.12rem .6rem; margin:0; }
+  #keyhelp dt, #keyhelp dd { break-inside:avoid; }
+  #keyhelp dt { white-space:nowrap; }
+  #keyhelp kbd { color:var(--ink); }
+  @media (max-height: 720px) { #keyhelp { top:.6rem; } }
+  @media (max-width: 1000px) {
+    #keyhelp { columns:1; max-height:calc(100% - 1.2rem); overflow:auto; top:.6rem; }
+  }
+
+  /* ── the map's own controls, in the page's colours ─────────────────────────────
+     MapLibre's stylesheet paints them white with dark text whatever the scheme; here they
+     follow the variables, so the dark scheme is dark throughout. The page's own button style
+     must not reach them either: it squeezes their rows. */
+  .maplibregl-ctrl-group { background:var(--card); color:var(--ink); }
+  .maplibregl-ctrl-group:not(:empty) { box-shadow:0 0 0 1px var(--line), 0 1px 5px rgba(0,0,0,.2); }
+  .maplibregl-ctrl button { padding:.15rem .4rem; font-size:12px; background:var(--card);
+                            color:var(--ink); border:0; border-radius:0; }
+  .maplibregl-ctrl-group button + button { border-top:1px solid var(--line); }
+  .maplibregl-ctrl button[aria-pressed=true] { background:var(--press); font-weight:700; }
+  .maplibregl-ctrl-attrib { font-size:11px; color:var(--ink); }
+  .maplibregl-ctrl.maplibregl-ctrl-attrib { background:color-mix(in srgb, var(--card) 72%, transparent); }
+  .maplibregl-ctrl-attrib a { color:var(--ink); }
   .maplibregl-ctrl-attrib.maplibregl-compact { max-width:calc(100% - 1rem); }
+  .maplibregl-ctrl-scale { background:color-mix(in srgb, var(--card) 80%, transparent);
+                           color:var(--ink); border-color:var(--ink); }
+  .maplibregl-popup-content { background:var(--card); color:var(--ink); padding:.4rem .6rem;
+                              font:12px/1.35 system-ui,sans-serif;
+                              box-shadow:0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.25); }
+  .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+  .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+  .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color:var(--card); }
+  .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+  .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+  .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color:var(--card); }
+  .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color:var(--card); }
+  .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color:var(--card); }
+  /* The review list, the reservoir box and the OHM switch (review.js, reservoir.js, ohm.js
+     build them): wide enough for a name and three buttons, and their buttons bordered, so a
+     verdict looks like something to press and not like a line of text. */
+  #reviewctrl, #reservoirctrl { width:19em; max-width:19em !important; }
+  #ohmctrl { max-width:19em; }
+  #reviewctrl, #reservoirctrl, #ohmctrl { background:var(--card) !important; color:var(--ink) !important; }
+  #reviewctrl button, #reservoirctrl button, #ohmctrl button {
+    border:1px solid var(--line); border-radius:3px; min-height:1.9em; }
+  #reviewtabs button { flex:1 1 auto !important; white-space:nowrap; }
+  #ohmnote { margin-top:3px; white-space:nowrap; font-size:11.5px; }
+  #ohmnote svg { vertical-align:-1px; }
+
+  /* ── DOCKED: the toolbar as a strip under the map ───────────────────────────────
+     Wherever the map is too small to lend it room: narrower than 1250 px it would reach the
+     scale bar, and at 800 px of height or less it would sit on the south coast at the zoom
+     the whole country is worked at, and on the review and reservoir boxes when both are
+     open. Docked, it covers nothing at all, because it is not on the map. */
+  @media (max-width: 1249px), (max-height: 800px) {
+    #toolbar { position:relative; left:auto; bottom:auto; width:auto; flex:0 0 auto;
+               border-radius:0; border-width:1px 0 0; box-shadow:none; }
+    /* Over the map's bottom-left corner, clear of the attribution (bottom, full width) and
+       of the scale bar (bottom right). */
+    #selbox { left:.6rem; bottom:calc(100% + var(--attrib-h, 2rem) + .6rem);
+              max-width:min(30rem, calc(100cqw - 9.5rem)); }
+  }
 
   /* ── narrow screens: map on top at a fixed share, the panel below it, page scrolls ─ */
   @media (max-width: 1000px) {
@@ -191,13 +315,9 @@
     body.working { overflow:auto; }
     body.working #shell { display:flex; flex-direction:column-reverse; height:auto; }
     body.working #panel { overflow:visible; border-right:0; }
-    #map { position:relative; inset:auto; height:62vh; height:62svh; }
+    #map { flex:0 0 auto; height:62vh; height:62svh; }
     #sheetbox { width:auto; left:.6rem; }
-    /* Below the map rather than on it: on a phone the attribution wraps to five lines and
-       there is no room left on the map for both. */
-    #toolbar { position:static; border-radius:0; box-shadow:none; border-width:1px 0;
-               max-width:none; }
-    #toolbar .keys { display:none; }
+    #selbox { max-width:calc(100cqw - 1.2rem); }
   }
 </style>
 </head>
@@ -311,21 +431,23 @@
   </select>
   <label class="check"><input type="checkbox" id="shownet" checked> Show the network
     <em>(<kbd>N</kbd>)</em></label>
-  <div class="legend">
-    <span><i class="swatch" style="border-top:3px solid #1971c2"></i>reaches an outlet</span>
-    <span><i class="swatch" style="border-top:3px solid #9c36b5"></i>cut off</span>
-    <span><i class="swatch" style="border-top:3px dashed #e03131"></i>removed</span>
-    <span><i class="swatch" style="border-top:3px solid #2b8a3e"></i>drawn or adopted</span>
-    <span><i class="swatch" style="border-top:5px solid rgba(240,140,0,.55)"></i>canal (the restricted set)</span>
-    <span><i class="swatch" style="border-top:5px solid rgba(18,184,134,.55)"></i>reservoir</span>
-    <span><i class="swatch" style="border-top:5px dashed #fcc419"></i>accepted as a stand-in</span>
-    <span><i class="swatch" style="border-top:5px solid rgba(250,176,5,.45)"></i>edited by you</span>
+  <div class="legend net">
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#1971c2" stroke-width="2.6"/></svg>reaches an outlet</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#2b0a3d" stroke-width="7"/><path d="M2 6H28" stroke="#be4bdb" stroke-width="3.4"/></svg>cut off</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#ffffff" stroke-width="4.6"/><path d="M2 6H28" stroke="#e03131" stroke-width="2.6" stroke-dasharray="5 3.5"/></svg>removed</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#2b8a3e" stroke-width="2.6"/></svg>drawn or adopted</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M0 6H30" stroke="#f08c00" stroke-width="10" stroke-opacity=".62"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#1971c2" stroke-width="2.6"/></svg>canal (the restricted set)</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M0 6H30" stroke="#099268" stroke-width="10" stroke-opacity=".62"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#1971c2" stroke-width="2.6"/></svg>reservoir</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M0 6H30" stroke="#f08c00" stroke-width="10" stroke-opacity=".62"/><path d="M2 6H28" stroke="#ffffff" stroke-width="4.6"/><path d="M2 6H28" stroke="#e03131" stroke-width="2.6" stroke-dasharray="5 3.5"/></svg>canal, counted as removed</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M0 6H30" stroke="#fcc419" stroke-width="9" stroke-dasharray="5 5"/><path d="M0 1H30M0 11H30" stroke="#1b1b1b" stroke-width="1.2"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#1971c2" stroke-width="2.6"/></svg>accepted as a stand-in</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M0 1.6H30M0 10.4H30" stroke="#ffffff" stroke-width="2.6"/><path d="M0 1.6H30M0 10.4H30" stroke="#1b1b1b" stroke-width="1.5" stroke-dasharray="1.5 2.5"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#1971c2" stroke-width="2.6"/></svg>edited by you</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#74a08a" stroke-width="2.4" stroke-dasharray="1.2 4"/></svg>stand-in join</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#8a4b08" stroke-width="3" stroke-dasharray="2.6 3"/></svg>OHM channel (<kbd>O</kbd>)</span>
+    <span><svg class="sw" viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="#efe9dc"/><path d="M2 6H28" stroke="#ffffff" stroke-width="5"/><path d="M2 6H28" stroke="#868e96" stroke-width="3" stroke-dasharray="2.6 3"/></svg>OHM, adopted</span>
   </div>
-  <p class="note">OpenHistoricalMap channels (<kbd>O</kbd>, off by default) are a separate layer,
-    not part of the network until you adopt one. OHM data is mostly
-    <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC&nbsp;BY-SA&nbsp;2.0</a>
-    (&copy; OpenStreetMap and OpenHistoricalMap contributors); an adopted line carries that
-    licence with it.</p>
+  <p class="note">OHM is a separate layer, ours only once adopted:
+    <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC&nbsp;BY-SA&nbsp;2.0</a>,
+    &copy; OpenStreetMap and OpenHistoricalMap contributors; an adopted line carries that licence.</p>
   <p id="netnote" class="note"></p>
 </section>
 
@@ -417,35 +539,43 @@
     <p class="note">Press <kbd>F</kbd> to flick between the old sheet and today's map.</p>
   </div>
 
-  <div id="netsum" class="float" title="What reaches an outlet after every edit">connected - km</div>
-  <div id="selbox" class="float" hidden></div>
+  <!-- The keys, behind `?` and the Keys button; closed until asked for. editor.js writes
+       the list from the same table the keys are read from, so it cannot fall behind them. -->
+  <div id="keyhelp" class="float" role="dialog" aria-label="Keys" hidden></div>
 
   <div id="toolbar" class="float">
-    <div class="bar" id="tools">
-      <button id="tool-draw" class="ghost" aria-pressed="false">Draw <kbd>T</kbd></button>
-      <button id="tool-realign" class="ghost" aria-pressed="false">Realign <kbd>R</kbd></button>
-      <button id="tool-split" class="ghost" aria-pressed="false">Split <kbd>S</kbd></button>
-      <button id="tool-putback" class="ghost" aria-pressed="false">Put back <kbd>B</kbd></button>
-      <button id="tool-standin" class="ghost" aria-pressed="false">Stand in <kbd>I</kbd></button>
-      <button id="tool-remove" class="ghost" aria-pressed="false">Remove <kbd>K</kbd></button>
-      <button id="tool-delete" class="ghost" aria-pressed="false">Delete <kbd>D</kbd></button>
-      <button id="undoedit" class="ghost" title="Withdraw the last op you recorded (Ctrl+Z)">Undo edit</button>
+    <!-- What is selected, anchored above the toolbar's left end (editor.js fills it). -->
+    <div id="selbox" class="float" hidden></div>
+    <div id="toolgrid">
+      <div class="bar" id="tools">
+        <button id="tool-draw" class="ghost" aria-pressed="false">Draw <kbd>T</kbd></button>
+        <button id="tool-realign" class="ghost" aria-pressed="false">Realign <kbd>R</kbd></button>
+        <button id="tool-split" class="ghost" aria-pressed="false">Split <kbd>S</kbd></button>
+        <button id="tool-putback" class="ghost" aria-pressed="false">Put back <kbd>B</kbd></button>
+        <button id="tool-standin" class="ghost" aria-pressed="false">Stand-in <kbd>I</kbd></button>
+        <button id="tool-remove" class="ghost" aria-pressed="false">Remove <kbd>K</kbd></button>
+        <button id="tool-delete" class="ghost" aria-pressed="false">Delete <kbd>D</kbd></button>
+        <button id="undoedit" class="ghost" title="Withdraw the last op you recorded (Ctrl+Z)">Undo edit</button>
+        <!-- Inline, so it needs nothing from the modules: it only shows or hides the card. -->
+        <button id="keysbtn" class="ghost" type="button" aria-controls="keyhelp"
+                title="Every key (?)"
+                onclick="var k=document.getElementById('keyhelp');k.hidden=!k.hidden">Keys <kbd>?</kbd></button>
+      </div>
+      <div class="bar" id="tracebar">
+        <button id="finish" class="ghost" disabled hidden>Finish</button>
+        <button id="undo" class="ghost" disabled hidden>Drop point</button>
+        <button id="abandon" class="ghost" disabled hidden>Abandon</button>
+        <button id="record" disabled hidden>Record this trace</button>
+      </div>
+      <p id="toolhint"></p>
+      <!-- The summary, and beside it what the last edit changed (app.js fills both). A tail
+           wrapped in <span class="more"> is dropped where the toolbar is narrow. -->
+      <div id="sumbox">
+        <span id="changenote" role="status"></span>
+        <span id="netsum" title="What reaches an outlet after every edit">connected - km</span>
+      </div>
+      <div id="assistnote" hidden><p id="centrenote"></p><p id="snapnote" class="note"></p><p id="splinenote" class="note"></p></div>
     </div>
-    <div class="bar">
-      <button id="finish" class="ghost" disabled hidden>Finish</button>
-      <button id="undo" class="ghost" disabled hidden>Drop point</button>
-      <button id="abandon" class="ghost" disabled hidden>Abandon</button>
-      <button id="record" disabled hidden>Record this trace</button>
-    </div>
-    <p id="toolhint" class="note"></p>
-    <div id="assistnote" hidden><p id="centrenote"></p><p id="snapnote" class="note"></p><p id="splinenote" class="note"></p></div>
-    <p class="keys"><kbd>T</kbd> draw · <kbd>R</kbd> realign · <kbd>S</kbd> split · <kbd>D</kbd> delete ·
-      <kbd>P</kbd> stand-in / <kbd>X</kbd> remove / <kbd>U</kbd> unreview a canal or reservoir link ·
-      <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>N</kbd> network · <kbd>F</kbd> sheet flick · <kbd>Esc</kbd> leave<br>
-      Drawing: click a point · <kbd>Ctrl</kbd>+click sharp corner ·
-      <kbd>Shift</kbd>+click keep smooth · <kbd>Alt</kbd>+click no snap · <kbd>L</kbd> spline or straight ·
-      <kbd>Enter</kbd> (or click the last point) finish, <kbd>Enter</kbd> again records ·
-      <kbd>Backspace</kbd> drop a point · <kbd>Esc</kbd> discard, again to stop</p>
   </div>
 </div>
 </div>

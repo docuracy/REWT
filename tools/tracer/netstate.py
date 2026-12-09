@@ -76,6 +76,7 @@ class View:
 
 
 MOST_KM = 60             # a box up to this is drawn link by link
+LINK_CAP = 2000          # link ids carried per review item or diff side (n_links says how many in all)
 OV_WHOLE_KM = 40         # a cut-off piece up to this is drawn whole; a bigger one by importance
 OV_BUDGET = 1_400_000    # bytes: what an overview answer is kept under
 # Per tier, for a box whose longer side is at least OV_SIDES[tier] km: (importance threshold in
@@ -604,6 +605,7 @@ class State:
         ew = np.concatenate([m.ew, np.ones(X, bool)])
         self.ew = ew
         lost = self.alive & ~self.connected & self.counted & ew & (self.today | (self.origin != "survey"))
+        self.lost = lost
         self.summary = {
             "outlets": int(live_out[net.outlets].sum()),
             "connected_km": round(float(self.length[self.connected & self.counted & ew].sum()) / 1000, 1),
@@ -793,14 +795,19 @@ class State:
         gone = np.bincount(self.feat[live & self.removed], minlength=F)
         items = []
         reviewed = set(np.unique(self.feat[(self.dec != 0) & (self.feat >= 0)]).tolist())
+        rows = np.flatnonzero(live)
+        rows = rows[np.argsort(self.feat[rows], kind="stable")]
+        cut = np.searchsorted(self.feat[rows], np.arange(F + 1))
         for j, f in enumerate(m.features):
             if f["kind"] != want or cnt[j] == 0 or j in reviewed:
                 continue
+            mine = rows[cut[j]:cut[j + 1]][:LINK_CAP]
             items.append({"feature_id": f["feature_id"], "name": f["name"], "km": round(float(km[j]), 2),
                           "lon": info[j]["lon"], "lat": info[j]["lat"], "bbox": info[j]["bbox"],
                           "why": f["why"], "flag": FLAG_NAME[want],
                           "state": "removed" if gone[j] * 2 >= cnt[j] else "water",
-                          "n_links": int(cnt[j]), "_c": info[j]["coast"]})
+                          "n_links": int(cnt[j]), "link_ids": [self.link_id(int(q)) for q in mine],
+                          "_c": info[j]["coast"]})
         items.sort(key=lambda d: (-d["km"], d["_c"], d["feature_id"]))
         for d in items:
             del d["_c"]
@@ -817,6 +824,13 @@ class State:
         idx, pc = idx[order], pc[order]
         starts = np.flatnonzero(np.r_[True, pc[1:] != pc[:-1]])
         coast = m.coast()
+        # Where a piece was cut from the network: a node it shares with a link that is out
+        # (removed by the user, the rule or a verdict). Of several, the one nearest the coast.
+        gone = self.removed & ~self.dead
+        on_gone = np.zeros(self.n, bool)
+        on_gone[self.u[gone]] = on_gone[self.v[gone]] = True
+        reach = np.full(self.n, np.inf)
+        reach[:m.net.n] = coast
         items = []
         for a, b in zip(starts, np.r_[starts[1:], len(idx)]):
             rows = idx[a:b]
@@ -831,16 +845,62 @@ class State:
             b0, b1 = pts.min(0), pts.max(0)
             (w, s), (e, n) = _TO_WGS.transform(*b0), _TO_WGS.transform(*b1)
             lon, lat = _TO_WGS.transform(*self.xy[self.u[near]])
+            ends = np.unique(np.concatenate([self.u[rows], self.v[rows]]))
+            ends = ends[on_gone[ends]]
+            if len(ends):
+                at = int(ends[np.argmin(reach[ends])])
+                bx, by = _TO_WGS.transform(*self.xy[at])
+                brk = {"lon": round(bx, DP), "lat": round(by, DP), "where": "removed link"}
+            else:
+                brk = {"lon": round((w + e) / 2, DP), "lat": round((s + n) / 2, DP),
+                       "where": "middle of the piece"}
             items.append({"feature_id": "cut:" + hashlib.sha1(first.encode()).hexdigest()[:10],
                           "name": next((self.name(int(q)) for q in rows if self.name(int(q))), ""),
                           "km": round(km, 2), "lon": round(lon, DP), "lat": round(lat, DP),
                           "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
                           "why": "cut off from every outlet", "flag": "", "state": "cutoff",
-                          "n_links": int(len(rows)), "_c": float(nu.min())})
+                          "n_links": int(len(rows)), "break": brk,
+                          "link_ids": [self.link_id(int(q)) for q in rows[:LINK_CAP]],
+                          "_c": float(nu.min())})
         items.sort(key=lambda d: (-d["km"], d["_c"], d["feature_id"]))
         for d in items:
             del d["_c"]
         return {"kind": "cutoff", "total": len(items), "items": items[:limit]}
+
+    def diff(self, before: "State") -> dict:
+        """What changed from `before` to this state, link by link (by id, so split children and
+        drawn lines compare too): water newly cut off, and water newly reaching an outlet. Each
+        side: km (counted, England and Wales, as the summary counts), number of links, their
+        bounding box and a point on the largest, and up to LINK_CAP ids."""
+        N, idx = self.N, self.m.idx
+
+        def side(now_mask: np.ndarray, then_mask: np.ndarray) -> dict:
+            # Base rows are the same link in both states, so they compare by row (a million of
+            # them: np.isin on object ids took minutes). Only rows made by a log compare by id,
+            # and a base id may have moved to such a row (realign) or back.
+            then_x = {str(i) for i in before.ids[N:][then_mask[N:]]}
+            was_base = lambda i: (i in idx and bool(then_mask[idx[i]])) or i in then_x  # noqa: E731
+            rows = np.flatnonzero(now_mask[:N] & ~then_mask[:N])
+            if then_x:
+                rows = rows[[self.link_id(int(q)) not in then_x for q in rows]] if len(rows) else rows
+            extra = [N + int(j) for j in np.flatnonzero(now_mask[N:])
+                     if not was_base(self.link_id(N + int(j)))]
+            rows = np.concatenate([rows, np.array(extra, int)]).astype(int)
+            if not len(rows):
+                return {"km": 0.0, "n_links": 0, "link_ids": []}
+            km = float(self.length[rows][self.counted[rows] & self.ew[rows]].sum()) / 1000
+            pts = np.vstack([self.xy[self.u[rows]], self.xy[self.v[rows]]])
+            (w, s), (e, n) = _TO_WGS.transform(*pts.min(0)), _TO_WGS.transform(*pts.max(0))
+            big = int(rows[int(np.argmax(self.length[rows]))])
+            mx, my = (self.xy[self.u[big]] + self.xy[self.v[big]]) / 2
+            lon, lat = _TO_WGS.transform(mx, my)
+            return {"km": round(km, 2), "n_links": int(len(rows)),
+                    "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
+                    "lon": round(lon, DP), "lat": round(lat, DP),
+                    "link_ids": [self.link_id(int(q)) for q in rows[:LINK_CAP]]}
+        return {"cut": side(self.lost, before.lost),
+                "joined": side(self.connected & ~self.dead, before.connected & ~before.dead),
+                "summary": self.summary, "before": before.summary}
 
     def adopted(self) -> set[str]:
         return {self.x_ohm[j] for j in range(self.X)

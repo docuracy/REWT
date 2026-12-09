@@ -8,15 +8,22 @@ import { initOhm } from '/trace/js/ohm.js';
 import { initReservoir } from '/trace/js/reservoir.js';
 const map = new maplibregl.Map({ container: 'map', center: [-1.0, 52.0], zoom: 10,
   style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eee' } }] } });
-window.LOG = []; window.BUSY = false; window.SAID = [];
+window.LOG = []; window.BUSY = false; window.DRAFT = false; window.SAID = [];
 const events = async () => window.LOG;
 const record = async (op) => { window.LOG.push({ act: 'edit', uuid: crypto.randomUUID(), payload: op }); };
 const say = (t) => window.SAID.push(t);
 const canEdit = () => !window.BUSY;
+const drafting = () => window.DRAFT;
 window.MAP = map;
 map.on('load', () => {
+  // a stand-in for network.js's source, so the exact highlight (layers over 'net') can be seen
+  const L = (id, c) => ({ type: 'Feature', properties: { link_id: id }, geometry: { type: 'LineString', coordinates: c } });
+  map.addSource('net', { type: 'geojson', data: { type: 'FeatureCollection', features: [
+    L('c1-l1', [[-1.01, 52.0], [-1.0, 52.0]]), L('c1-l2', [[-1.0, 52.0], [-0.99, 52.0]]),
+    L('c2-l1', [[-1.105, 52.05], [-1.095, 52.05]]), L('other', [[-1.01, 51.995], [-0.99, 51.995]])] } });
+  map.addLayer({ id: 'net-line', type: 'line', source: 'net', paint: { 'line-color': '#1971c2', 'line-width': 2 } });
   window.reservoir = initReservoir({ map, events, record, say, canEdit });
-  window.review = initReview({ map, events, record, say, canEdit });
+  window.review = initReview({ map, events, record, say, canEdit, drafting });
   window.ohm = initOhm({ map, events, record, say, canEdit });
   window.READY = true;
 });

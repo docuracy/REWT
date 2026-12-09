@@ -1,17 +1,26 @@
 /**
  * The review list (D-125): canal, reservoir and cut-off features nobody has judged yet,
- * stepped through one at a time, largest first. Each item flies the map to the feature; the
- * verdict buttons record an `edit` event with op `review` (Proxy keeps its links as a
- * stand-in for a lost channel, Remove takes them out, Skip only moves on).
+ * stepped through one at a time, largest first (or, with "Near the view", nearest first). Each
+ * item flies the map to the feature and highlights exactly its links; the verdict buttons
+ * record an `edit` event with op `review` (Stand-in keeps its links as a stand-in for a lost
+ * channel, Remove takes them out, Skip only moves on).
+ *
+ * A cut-off piece is not a feature with a verdict: recording one would be a review event that
+ * changes nothing. So the cut-off tab has no Stand-in or Remove; it offers "Go to the break"
+ * (where the piece was cut from the network, from the server's `break`) and Next.
  *
  * The server owns the list (/api/review replays this page's log), so a recorded verdict
  * simply makes the feature drop out of it on the next refresh. Skip is the one thing the
  * server does not know: a skipped feature sinks to the end of THIS session's list, and is
  * back in its place on reload, because skipping is not a judgement and is not logged.
  *
+ * What is open, which tab, which feature and the sort are kept in localStorage and restored
+ * on reload WITHOUT flying: the map is already where it was left.
+ *
  * Talks to its neighbours through document events, so nobody has to wire it to them:
- *   dispatches  'review:select'  {detail: item|null, kind}   (reservoir.js shows an outline)
- *   listens to  'review:changed' (a verdict recorded elsewhere, e.g. reservoir.js)
+ *   dispatches  'review:select'  {detail: {item|null, kind}}   (reservoir.js shows an outline)
+ *   listens to  'review:changed' (a verdict recorded elsewhere)
+ *               'reservoir:info' {detail: {feature_id, text}}  (folded into the item's text)
  */
 
 import { typingIn } from './tracer.js';
@@ -22,45 +31,68 @@ const KINDS = [
   { id: 'cutoff', label: 'Cut off' },
 ];
 const ACTS = ['edit', 'trace', 'withdraw'];
-const HILITE = 'review-hilite';
+const HILITE = 'review-hilite';             // the one frame round the item's extent
+const LINKS = ['review-links-casing', 'review-links'];   // its links, drawn as the selection is
+const NET_SOURCE = 'net';                   // network.js's source; its layers are not touched
+const STATE_KEY = 'rewt_review_state';
+const FRAME = '#868e96';                    // neutral: not a state colour, not a flag colour
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/* MapLibre's stylesheet makes every button in a control group a 29 px square with
+   display:block (which also beats the `hidden` attribute); these undo that. */
+const BTN = 'color:var(--ink,#222);background:var(--card,#fff);opacity:1;'
+  + 'border:1px solid var(--rule,#adb5bd);border-radius:3px;white-space:nowrap;font-size:12px;'
+  + 'padding:1px 5px;width:auto;height:auto;min-height:22px;line-height:1.3';
+/** Shown or not, whatever a stylesheet says about buttons. */
+const showIf = (el, on) => { el.hidden = !on; el.style.display = on ? '' : 'none'; };
+
 export function initReview({ map, events, record, say = () => {}, canEdit = () => true,
-                             policy = () => ({ flagged: 'removed' }), fetchImpl = null }) {
+                             drafting = () => false,
+                             policy = () => ({ flagged: 'removed' }), fetchImpl = null,
+                             storage = globalThis.localStorage }) {
   let kind = 'canal';
   let items = [];
   let at = 0;
   let asked = 0;
   let open = false;
+  let near = false;                        // nearest the view first, and Next walks to the nearest
+  let want = null;                         // a feature id to land on at the next refresh (restore)
+  const visited = [];                      // near mode: the walk so far, for Prev
   const skipped = new Set();               // feature ids passed over this session
   const counts = {};
+  const extra = new Map();                 // feature id -> what reservoir.js knows of it
 
   const box = document.createElement('div');
   box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
   box.id = 'reviewctrl';
   box.style.cssText = 'margin-top:8px;padding:4px;font:12px/1.4 system-ui,sans-serif;'
-    + 'max-width:17em;color:#222;background:#fff';
+    + 'width:21em;max-width:calc(100vw - 2em);color:var(--ink,#222);background:var(--card,#fff)';
   box.innerHTML = `
-    <button id="reviewtoggle" type="button" aria-pressed="false" style="width:100%;color:#222;
-      opacity:1;font-size:12px" title="List the canal, reservoir and cut-off features not yet
-reviewed (key V)">Review list (V)</button>
+    <button id="reviewtoggle" type="button" aria-pressed="false" style="${BTN};width:100%"
+      title="List the canal, reservoir and cut-off features not yet reviewed (key V)">Review list (V)</button>
     <div id="reviewbody" hidden>
       <div id="reviewtabs" style="display:flex;gap:2px;margin:4px 0"></div>
-      <div id="reviewpos" style="font-weight:600"></div>
+      <div style="display:flex;gap:4px;align-items:baseline">
+        <div id="reviewpos" style="font-weight:600;flex:1 1 auto"></div>
+        <button id="reviewnear" type="button" aria-pressed="false" style="${BTN};flex:0 0 auto"
+          title="Sort nearest the view first; Next then goes to the nearest one not yet seen">Near the view</button>
+      </div>
       <div id="reviewitem" style="margin:3px 0;min-height:3.6em"></div>
       <div style="display:flex;gap:2px">
-        <button id="reviewprev" type="button" title="Previous ([)" style="flex:1;color:#222;opacity:1">&lsaquo;</button>
-        <button id="reviewnext" type="button" title="Next (])" style="flex:1;color:#222;opacity:1">&rsaquo;</button>
+        <button id="reviewprev" type="button" title="Previous ([)" style="${BTN};flex:1 1 0">&lsaquo; Prev [</button>
+        <button id="reviewnext" type="button" title="Next (])" style="${BTN};flex:1 1 0">Next ] &rsaquo;</button>
       </div>
       <div style="display:flex;gap:2px;margin-top:3px">
-        <button id="reviewproxy" type="button" title="Keep as an acceptable stand-in for a lost channel"
-          style="flex:1;color:#222;opacity:1">Proxy</button>
+        <button id="reviewproxy" type="button" title="Keep as a stand-in for a lost channel"
+          style="${BTN};flex:1 1 auto">Stand-in</button>
         <button id="reviewremove" type="button" title="Take it out of the network"
-          style="flex:1;color:#222;opacity:1">Remove</button>
+          style="${BTN};flex:1 1 auto;color:var(--bad,#c92a2a);border-color:var(--bad,#c92a2a)">Remove</button>
+        <button id="reviewbreak" type="button" hidden title="Fly to where this piece was cut from the network"
+          style="${BTN};flex:1 1 auto;display:none">Go to the break</button>
         <button id="reviewskip" type="button" title="Not now: it goes to the end of the list"
-          style="flex:1;color:#222;opacity:1">Skip</button>
+          style="${BTN};flex:1 1 auto">Skip</button>
       </div>
     </div>`;
   const $ = (id) => box.querySelector('#' + id);
@@ -72,10 +104,28 @@ reviewed (key V)">Review list (V)</button>
     b.type = 'button';
     b.id = `reviewtab-${k.id}`;
     b.dataset.kind = k.id;
-    b.style.cssText = 'flex:1;padding:0 2px;font-size:11px;color:#222;opacity:1';
+    b.style.cssText = `${BTN};flex:1 1 auto;font-size:11px`;
     b.onclick = () => setKind(k.id);
     tabs.appendChild(b);
   }
+
+  /* ── kept between visits ───────────────────────────────────────────────────── */
+
+  function save() {
+    try {
+      storage?.setItem(STATE_KEY, JSON.stringify({ open, kind, near,
+        feature_id: current()?.feature_id ?? null }));
+    } catch { /* storage refused: the panel still works for this visit */ }
+  }
+
+  function saved() {
+    try {
+      const v = JSON.parse(storage?.getItem(STATE_KEY) ?? 'null');
+      return v && typeof v === 'object' ? v : null;
+    } catch { return null; }
+  }
+
+  /* ── painting ──────────────────────────────────────────────────────────────── */
 
   function paintTabs() {
     for (const b of tabs.children) {
@@ -86,7 +136,11 @@ reviewed (key V)">Review list (V)</button>
       b.setAttribute('aria-pressed', String(on));
       b.style.fontWeight = on ? '700' : '';
       b.style.backgroundColor = on ? '#ffe8a3' : '';
+      b.style.color = on ? '#222' : '';
     }
+    $('reviewnear').setAttribute('aria-pressed', String(near));
+    $('reviewnear').style.backgroundColor = near ? '#ffe8a3' : '';
+    $('reviewnear').style.color = near ? '#222' : '';
   }
 
   const current = () => items[at] ?? null;
@@ -96,23 +150,46 @@ reviewed (key V)">Review list (V)</button>
     const n = items.length;
     const total = counts[kind];
     $('reviewpos').textContent = n ? `${at + 1} of ${n} unreviewed`
-      + (total > n ? ` (first ${n} of ${total})` : '') : 'none unreviewed';
+      + (total > n ? ` (first ${n} of ${total})` : '') + (near ? ', nearest first' : '')
+      : 'none unreviewed';
+    const more = it ? extra.get(it.feature_id) : null;
     $('reviewitem').innerHTML = it
       ? `<b>${esc(it.name || 'unnamed')}</b> ${it.km != null ? `${Number(it.km).toFixed(1)} km` : ''}`
         + `${it.n_links ? `, ${it.n_links} links` : ''}`
-        + `<br>${esc(it.why || '')}${it.skipped ? '<br><i>skipped this session</i>' : ''}`
+        + `<br>${esc(it.why || '')}`
+        + (more ? `<br><span id="reviewextra">${esc(more)}</span>` : '')
+        + (it.skipped ? '<br><i>skipped this session</i>' : '')
       : 'Nothing left here.';
+    const cut = kind === 'cutoff';
+    showIf($('reviewproxy'), !cut);
+    showIf($('reviewremove'), !cut);
+    showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
-    for (const id of ['reviewproxy', 'reviewremove', 'reviewskip']) $(id).disabled = !it;
+    for (const id of ['reviewproxy', 'reviewremove', 'reviewbreak']) $(id).disabled = !it;
+    $('reviewbreak').disabled = !it?.break;
     $('reviewskip').disabled = n < 2 || !it;
     paintTabs();
   }
 
+  /** The item's links, exactly, in the selection's style (white casing, dark dashed core),
+   *  as layers of our own over network.js's source; and one thin neutral frame round them. */
   function hilite(it) {
     if (!map.getSource(HILITE)) {
       map.addSource(HILITE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({ id: HILITE, type: 'line', source: HILITE,
-        paint: { 'line-color': '#f08c00', 'line-width': 3, 'line-dasharray': [1.5, 1.5] } });
+        paint: { 'line-color': FRAME, 'line-width': 1, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } });
+    }
+    if (map.getSource(NET_SOURCE) && !map.getLayer(LINKS[0])) {
+      const none = ['in', ['get', 'link_id'], ['literal', []]];
+      map.addLayer({ id: LINKS[0], type: 'line', source: NET_SOURCE, filter: none,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9, 'line-blur': 0.5 } });
+      map.addLayer({ id: LINKS[1], type: 'line', source: NET_SOURCE, filter: none,
+        paint: { 'line-color': '#111', 'line-width': 2.4, 'line-dasharray': [2, 1] } });
+    }
+    if (map.getLayer(LINKS[0])) {
+      const f = ['in', ['get', 'link_id'], ['literal', it?.link_ids ?? []]];
+      for (const id of LINKS) map.setFilter(id, f);
     }
     const features = [];
     if (it?.bbox?.length === 4) {
@@ -123,12 +200,14 @@ reviewed (key V)">Review list (V)</button>
     map.getSource(HILITE).setData({ type: 'FeatureCollection', features });
   }
 
-  function select(fly = true) {
-    const it = current();
-    paintItem();
-    if (open) hilite(it);
-    document.dispatchEvent(new CustomEvent('review:select', { detail: { item: it, kind } }));
-    if (!it || !fly) return;
+  /** Flying away from a half-drawn line would leave it somewhere off the screen. */
+  function mayFly() {
+    if (!drafting()) return true;
+    say('Finish or abandon the line first: the map stays where the line is.');
+    return false;
+  }
+
+  function flyTo(it) {
     if (it.bbox?.length === 4) {
       const [w, s, e, n] = it.bbox;
       if (w === e && s === n) map.flyTo({ center: [it.lon, it.lat], zoom: 15 });
@@ -138,11 +217,25 @@ reviewed (key V)">Review list (V)</button>
     }
   }
 
-  async function fetchList(k) {
+  function select(fly = true) {
+    const it = current();
+    paintItem();
+    if (open) hilite(it);
+    save();
+    document.dispatchEvent(new CustomEvent('review:select', { detail: { item: it, kind } }));
+    if (!it || !fly) return;
+    if (drafting()) return;                        // never carry the view off a half-drawn line
+    flyTo(it);
+  }
+
+  /* ── the list ──────────────────────────────────────────────────────────────── */
+
+  async function fetchList(k, limit) {
     const log = (await events()).filter((e) => ACTS.includes(e.act));
     const r = await (fetchImpl ?? fetch)('/api/review', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: k, events: log, policy: policy() }),
+      body: JSON.stringify({ kind: k, events: log, policy: policy(),
+                             ...(limit !== undefined ? { limit } : {}) }),
     });
     if (!r.ok) throw new Error(String(r.status));
     const j = await r.json();
@@ -151,27 +244,46 @@ reviewed (key V)">Review list (V)</button>
     return list;
   }
 
-  /** Reload the list. Keeps the same feature selected if it is still unreviewed. */
-  async function refresh({ fly = false } = {}) {
+  /** Metres-ish distance from the view's centre, for sorting only. */
+  function fromHere(it, c = map.getCenter()) {
+    const k = Math.cos((c.lat * Math.PI) / 180);
+    return Math.hypot((it.lon - c.lng) * k, it.lat - c.lat);
+  }
+
+  function order(list) {
+    const fresh = list.filter((x) => !skipped.has(x.feature_id));
+    const sunk = list.filter((x) => skipped.has(x.feature_id)).map((x) => ({ ...x, skipped: true }));
+    if (near) {
+      const c = map.getCenter();
+      fresh.sort((a, b) => fromHere(a, c) - fromHere(b, c));
+    }
+    return [...fresh, ...sunk];
+  }
+
+  /** Reload the list. Keeps the same feature selected if it is still unreviewed; flies only
+   *  when asked (an edit made elsewhere must never carry the view away). `counts`: also ask
+   *  the other tabs how many are left, which is three requests, so only when it can change
+   *  what they say (a verdict, opening the panel, another tab). */
+  async function refresh({ fly = false, counts: recount = false } = {}) {
     const mine = ++asked;
-    const keep = current()?.feature_id;
+    const keep = want ?? current()?.feature_id;
     try {
       const list = await fetchList(kind);
       if (mine !== asked) return;
-      const fresh = list.filter((x) => !skipped.has(x.feature_id));
-      const sunk = list.filter((x) => skipped.has(x.feature_id)).map((x) => ({ ...x, skipped: true }));
-      items = [...fresh, ...sunk];
+      items = order(list);
       counts[kind] = list.total;
       const i = keep ? items.findIndex((x) => x.feature_id === keep) : -1;
+      const restoring = want !== null;
+      want = null;
       at = i >= 0 ? i : Math.min(at, Math.max(0, items.length - 1));
-      select(open && (fly || i < 0));
+      select(open && fly && !restoring);
     } catch (err) {
       if (mine !== asked) return;
       items = [];
       $('reviewpos').textContent = 'No answer. Start the page with bin/trace.';
       $('reviewitem').textContent = '';
     }
-    refreshCounts(mine);
+    if (recount) refreshCounts(mine);
   }
 
   /** The other tabs' counts, so the tabs say how much is left; best effort, no fly. */
@@ -179,7 +291,7 @@ reviewed (key V)">Review list (V)</button>
     for (const k of KINDS) {
       if (k.id === kind) continue;
       try {
-        const list = await fetchList(k.id);
+        const list = await fetchList(k.id, 0);
         if (mine !== asked) return;
         counts[k.id] = list.total;
       } catch { /* leave the old figure */ }
@@ -189,36 +301,76 @@ reviewed (key V)">Review list (V)</button>
 
   function setKind(k) {
     if (k === kind && open) return;
+    if (open && !mayFly()) return;
     kind = k;
     at = 0;
     items = [];
+    visited.length = 0;
     paintItem();
-    refresh({ fly: true });
+    save();
+    refresh({ fly: true, counts: true });
   }
 
-  function show(on) {
+  function show(on, { fly = true } = {}) {
+    if (on && fly && !mayFly()) return;
     open = on;
     $('reviewbody').hidden = !on;
     $('reviewtoggle').setAttribute('aria-pressed', String(on));
     $('reviewtoggle').style.backgroundColor = on ? '#ffe8a3' : '';
-    if (on) refresh({ fly: true });
+    $('reviewtoggle').style.color = on ? '#222' : '';
+    save();
+    if (on) refresh({ fly, counts: true });
     else {
       if (map.getSource(HILITE)) hilite(null);
       document.dispatchEvent(new CustomEvent('review:select', { detail: { item: null, kind } }));
     }
   }
 
-  const step = (d) => {
+  function step(d) {
     if (items.length < 2) return;
-    at = (at + d + items.length) % items.length;
+    if (!mayFly()) return;
+    if (near) {
+      const it = current();
+      if (d < 0) {
+        const back = visited.pop();
+        const i = back ? items.findIndex((x) => x.feature_id === back) : -1;
+        at = i >= 0 ? i : (at - 1 + items.length) % items.length;
+      } else {
+        /* Next near here: the nearest not yet seen on this walk, from the item on screen. */
+        if (it) visited.push(it.feature_id);
+        const seen = new Set(visited);
+        const from = it ? { lng: it.lon, lat: it.lat } : map.getCenter();
+        let best = -1;
+        let bd = Infinity;
+        items.forEach((x, i) => {
+          if (seen.has(x.feature_id) || x.skipped) return;
+          const dd = fromHere(x, from);
+          if (dd < bd) { bd = dd; best = i; }
+        });
+        if (best < 0) { visited.length = 0; best = (at + 1) % items.length; }
+        at = best;
+      }
+    } else {
+      at = (at + d + items.length) % items.length;
+    }
     select(true);
-  };
+  }
+
+  function setNear(on) {
+    near = Boolean(on);
+    visited.length = 0;
+    const keep = current()?.feature_id;
+    items = order(items.map(({ skipped: s, ...x }) => x));
+    const i = keep ? items.findIndex((x) => x.feature_id === keep) : -1;
+    at = near ? 0 : Math.max(0, i);
+    select(near);                                 // nearest first: go to it; else stay put
+  }
 
   async function verdict(v) {
     const it = current();
     if (!it) return;
-    if (!canEdit()) { say('Finish or cancel the current tool first.'); return; }
     if (v === 'skip') {
+      if (!mayFly()) return;
       skipped.add(it.feature_id);
       // Sink it now; the server's order is otherwise kept.
       const sunk = { ...it, skipped: true };
@@ -227,11 +379,22 @@ reviewed (key V)">Review list (V)</button>
       select(true);
       return;
     }
+    if (kind === 'cutoff') return;                  // a piece has no verdict (see the header)
+    if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
                              lon: it.lon, lat: it.lat, kind });
     if (ev === null) return;                      // refused (not signed in): nothing changed
     document.dispatchEvent(new CustomEvent('review:changed', { detail: { feature_id: it.feature_id } }));
-    await refresh({ fly: true });
+    /* The page's record() refreshes an open list after every edit; refresh here only if
+       nobody did (the list still holds what was just judged). Counts change: ask once. */
+    if (items.some((x) => x.feature_id === it.feature_id)) await refresh({ fly: true, counts: true });
+    else { select(true); refreshCounts(asked); }
+  }
+
+  function goBreak() {
+    const b = current()?.break;
+    if (!b || !mayFly()) return;
+    map.flyTo({ center: [b.lon, b.lat], zoom: Math.max(map.getZoom(), 15) });
   }
 
   $('reviewtoggle').onclick = () => show(!open);
@@ -240,11 +403,19 @@ reviewed (key V)">Review list (V)</button>
   $('reviewproxy').onclick = () => verdict('proxy');
   $('reviewremove').onclick = () => verdict('remove');
   $('reviewskip').onclick = () => verdict('skip');
+  $('reviewbreak').onclick = goBreak;
+  $('reviewnear').onclick = () => setNear(!near);
   document.addEventListener('review:changed', (e) => {
-    if (open && e.detail?.from === 'reservoir') refresh({ fly: true });
+    if (open && e.detail?.from === 'reservoir') refresh({ fly: true, counts: true });
   });
   document.addEventListener('review:skip', (e) => {
     if (open && current()?.feature_id === e.detail?.feature_id) verdict('skip');
+  });
+  document.addEventListener('reservoir:info', (e) => {
+    const { feature_id: id, text } = e.detail ?? {};
+    if (!id) return;
+    extra.set(id, text ?? '');
+    if (current()?.feature_id === id) paintItem();
   });
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingIn(e.target)) return;
@@ -254,8 +425,18 @@ reviewed (key V)">Review list (V)</button>
   });
   paintTabs();
 
+  /* Back where the last visit left it, without moving the map. */
+  const was = saved();
+  if (was) {
+    if (KINDS.some((k) => k.id === was.kind)) kind = was.kind;
+    near = Boolean(was.near);
+    if (was.feature_id) want = String(was.feature_id);
+    paintTabs();
+    if (was.open) show(true, { fly: false });
+  }
+
   return { refresh, show, select: (id) => {
     const i = items.findIndex((x) => x.feature_id === id);
     if (i >= 0) { at = i; select(true); }
-  }, current };
+  }, current, get open() { return open; }, get kind() { return kind; }, get near() { return near; } };
 }
