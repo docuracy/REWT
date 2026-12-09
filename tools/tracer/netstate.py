@@ -837,7 +837,7 @@ class State:
                           "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
                           "why": "cut off from every outlet", "flag": "", "state": "cutoff",
                           "n_links": int(len(rows)), "_c": float(nu.min())})
-        items.sort(key=lambda d: (d["_c"], d["feature_id"]))
+        items.sort(key=lambda d: (-d["km"], d["_c"], d["feature_id"]))
         for d in items:
             del d["_c"]
         return {"kind": "cutoff", "total": len(items), "items": items[:limit]}
