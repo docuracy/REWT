@@ -30,6 +30,12 @@ const TOOLS = {
   realign: { key: 'r', hint: 'Realign: click the link that is in the wrong place, then draw where '
     + 'it really runs. Recording replaces its geometry.' },
   split: { key: 's', hint: 'Split: click a link where it should be cut in two.' },
+  putback: { key: 'b', hint: 'Put back: click a removed link to restore it (a link you removed yourself '
+    + 'is simply un-removed).' },
+  standin: { key: 'i', hint: 'Stand in: click a canal or reservoir link to accept its whole stretch as '
+    + 'a stand-in for a lost channel.' },
+  remove: { key: 'k', hint: 'Remove: click a link to take it out; on a canal or reservoir the whole '
+    + 'stretch goes.' },
   delete: { key: 'd', hint: 'Delete: click a link to take it out; click a removed one to put it back.' },
 };
 
@@ -78,7 +84,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
       selection(null);
       if (mode === 'draw') tracer().start();
       net.quiet(mode === 'draw');
-      map.getCanvas().style.cursor = mode === 'split' || mode === 'delete' || mode === 'realign'
+      map.getCanvas().style.cursor = mode && mode !== 'draw'
         ? 'pointer' : '';
     } finally { switching = false; }
     paint();
@@ -182,6 +188,16 @@ export function createEditor({ map, tracer, net, record, say, undoLast }) {
       await record({ op: 'split', link_id: p.link_id, lon: ll[0], lat: ll[1], name: p.name });
     } else if (mode === 'delete') {
       await deleteLink(f, e);
+    } else if (mode === 'putback') {
+      if (p.state !== 'removed') { say('That link is already in the network.'); return; }
+      await deleteLink(f, e);
+    } else if (mode === 'standin') {
+      if (!p.flag || !p.feature_id) { say('That is not a canal or reservoir link.'); return; }
+      await verdict(f, 'proxy');
+    } else if (mode === 'remove') {
+      if (p.flag && p.feature_id && p.decision !== 'remove') await verdict(f, 'remove');
+      else if (p.state === 'removed') say('Already removed.');
+      else await deleteLink(f, e);
     } else if (mode === 'realign') {
       target = f;
       net.select(p.link_id);
