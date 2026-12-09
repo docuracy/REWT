@@ -35,7 +35,7 @@ check('a repeated vertex (zero-length segment) does not divide by zero',
 check('every state the contract names has a colour',
   ['water', 'cutoff', 'removed', 'new', 'join'].every((k) => /^#/.test(STATES[k]?.color)));
 check('both flags have a colour, and they differ', FLAGS.canal.color !== FLAGS.reservoir.color);
-check('the network is drawn from zoom 9.5; the sheet slots in below its first layer',
-  MIN_ZOOM === 9.5 && NET_FIRST === 'net-halo');
+check('the network is drawn from zoom 5.5; the sheet slots in below its first layer',
+  MIN_ZOOM === 5.5 && NET_FIRST === 'net-halo');
 
 process.exit(fails ? 1 : 0);
