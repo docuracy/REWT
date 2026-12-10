@@ -794,7 +794,13 @@ class State:
         cnt = np.bincount(self.feat[live], minlength=F)
         gone = np.bincount(self.feat[live & self.removed], minlength=F)
         items = []
-        reviewed = set(np.unique(self.feat[(self.dec != 0) & (self.feat >= 0)]).tolist())
+        # Reviewed: a verdict, or any hand on its links (put back, remove, delete, split, realign).
+        # (A split alone is not: its halves are the same feature, still to be reviewed.)
+        touched = (self.dec != 0) | (self.user != 0)
+        hand = {i for i, op in self.edited.items() if op not in ("split", "") and not i.startswith(("tr~", "ohm~"))}
+        if hand:
+            touched = touched | np.array([str(i) in hand for i in self.ids], bool)
+        reviewed = set(np.unique(self.feat[touched & (self.feat >= 0)]).tolist())
         rows = np.flatnonzero(live)
         rows = rows[np.argsort(self.feat[rows], kind="stable")]
         cut = np.searchsorted(self.feat[rows], np.arange(F + 1))

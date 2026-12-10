@@ -608,3 +608,10 @@ def test_the_diff_compares_a_realigned_link_by_id_not_by_row(model):
     now = NS.replay(model, [keep, r, delete("r1")])
     assert sorted(now.diff(then)["cut"]["link_ids"]) == ["b1", "c1", "c2", "r2", "r3"]
     assert sorted(then.diff(now)["joined"]["link_ids"]) == ["b1", "c1", "c2", "r1", "r2", "r3"]   # r1 back too
+
+
+def test_a_hand_on_a_canal_link_takes_its_item_off_the_review_list(model):
+    assert NS.replay(model, []).review("canal")["total"] == 1
+    assert NS.replay(model, [delete("c1")]).review("canal")["total"] == 0
+    assert NS.replay(model, [delete("c1", to="restore")]).review("canal")["total"] == 0
+    assert NS.replay(model, [split("c1", (500, 1000), n=900)]).review("canal")["total"] == 1
