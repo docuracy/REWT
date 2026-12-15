@@ -194,7 +194,8 @@ export function buildCourse(points, { splining = true,
 }
 
 export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
-  centring = false, snapping = false, splining = true, snapPx = SNAP_PX_DEFAULT }) {
+  centring = false, snapping = false, splining = true, snapPx = SNAP_PX_DEFAULT,
+  snapWhere = 'ends' }) {
   const state = {
     active: false,
     /* SNAPPING TO INK IS A SEPARATE SWITCH FROM TRACING: the ink runs out, forks, or is
@@ -206,6 +207,11 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
        invention, one that round a bend is simply false. */
     splining,
     snapPx,                       // snapping to the caller's lines and nodes; 0 is off
+    /* WHERE SNAPPING APPLIES. 'ends' (default): only the first point snaps when clicked, and the
+       last when the line is finished. A line drawn to replace a channel runs close to the old
+       links, and a middle vertex pulled onto their sparse nodes is a kink; the network joins
+       only at the ends anyway. 'all' is every click (beat's behaviour). Alt-click never snaps. */
+    snapWhere: snapWhere === 'all' ? 'all' : 'ends',
     /* SHARED WITH THE LIVEWIRE'S `simplifyM` ON PURPOSE. */
     splineToleranceM: SPLINE_DEFAULTS.toleranceM,
     points: [],                   // { ll, origin, flag, nosnap, snap, path, inkMode }
@@ -559,6 +565,11 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
 
   function finish() {
     if (state.points.length < 2) return;
+    const end = state.points[state.points.length - 1];
+    if (state.snapWhere === 'ends' && !end.nosnap && !end.snap) {
+      const snap = snapAt(map.project(end.ll));
+      if (snap) { end.ll = snap.ll; end.snap = snap.kind; }
+    }
     state.done = true;
     state.hover = null;
     changed({ finished: true });
@@ -575,6 +586,9 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
       box: [a.lng, a.lat, b.lng, b.lat] });
   }
 
+  /** Would the next click snap? Always in 'all'; in 'ends' only the first point. */
+  const snapsNext = () => state.snapWhere === 'all' || state.points.length === 0;
+
   let pointer = null;     // { point, ll, alt, shift }: the cursor, while over the map
 
   /* The preview. THE LIVEWIRE IS THROTTLED AND SYNCHRONOUS-OR-NOTHING: it is a Dijkstra
@@ -582,7 +596,7 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
      that awaited a tile fetch would lag the cursor by a network round trip. */
   function hover() {
     if (!state.active || !pointer) return;
-    const snap = pointer.alt ? null : snapAt(pointer.point);
+    const snap = pointer.alt || !snapsNext() ? null : snapAt(pointer.point);
     const ll = snap ? snap.ll : pointer.ll;
     const prev = state.points[state.points.length - 1];
     state.snapMark = snap;
@@ -619,11 +633,11 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
     const k = e.originalEvent || {};
     const nosnap = Boolean(k.altKey);
     const flag = k.ctrlKey || k.metaKey ? 'corner' : k.shiftKey ? 'smooth' : null;
-    const snap = nosnap ? null : snapAt(e.point);
-    const ll = snap ? snap.ll : [e.lngLat.lng, e.lngLat.lat];
     const at = e.point;
     enqueue(() => {
       const n = state.points.length;
+      const snap = nosnap || !snapsNext() ? null : snapAt(at);
+      const ll = snap ? snap.ll : [e.lngLat.lng, e.lngLat.lat];
       if (n >= 2) {
         const last = map.project(state.points[n - 1].ll);
         if (Math.hypot(last.x - at.x, last.y - at.y) < FINISH_PX) { finish(); return null; }
@@ -724,6 +738,7 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
     state.patch = null; state.patchKey = null;
     changed();
   }
+  function setSnapWhere(w) { state.snapWhere = w === 'all' ? 'all' : 'ends'; state.hover = null; changed(); }
   function setSnapPx(px) {
     state.snapPx = Number.isFinite(px) ? Math.max(0, Math.min(60, px)) : SNAP_PX_DEFAULT;
   }
@@ -734,7 +749,7 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
   function refresh() { if (ensureLayers()) redraw(); else retryLater(); }
 
   return {
-    start, stop, undo, cancel, setCentring, setSnapping, setSplining, setSnapPx, refresh,
+    start, stop, undo, cancel, setCentring, setSnapping, setSplining, setSnapPx, setSnapWhere, refresh,
     get active() { return state.active; },
     get centring() { return state.centring; },
     get snapping() { return state.snapping; },

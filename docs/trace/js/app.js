@@ -33,6 +33,7 @@ let COUNTIES = null;  // Historic Counties polygons, for masking the first editi
 let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `basemap`)
 
 const SNAP_KEY = 'rewt_tracer_snap_px';
+const SNAPALL_KEY = 'rewt_tracer_snap_all';
 const OHM_KEY = 'rewt_ohm_on';
 const CHANGE_MS = 10000;  // how long "−118 km connected, +117 km cut off" stays up
 const VIEW_KEY = 'rewt_net_view';
@@ -411,6 +412,25 @@ function paintWhen() {
       + 'the first; it decides per vertex, from the ink.';
 }
 
+/* The map's centre and zoom in the address, as #map=zoom/lat/lon (the order OpenStreetMap
+   uses), so a place can be sent as a link and found again exactly. It wins over the position
+   remembered from the last session. */
+function viewFromHash() {
+  const m = /(?:^|[#&])map=(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash);
+  if (!m) return null;
+  const [zoom, lat, lon] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return [zoom, lat, lon].every(Number.isFinite) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+    && zoom >= 0 && zoom <= 24 ? { lon, lat, zoom } : null;
+}
+
+function writeHash() {
+  if (!MAP) return;
+  const c = MAP.getCenter();
+  const map = `map=${MAP.getZoom().toFixed(2)}/${c.lat.toFixed(5)}/${c.lng.toFixed(5)}`;
+  const rest = location.hash.replace(/^#/, '').split('&').filter((x) => x && !x.startsWith('map='));
+  history.replaceState(null, '', '#' + [...rest, map].join('&'));
+}
+
 async function startMap() {
   BACKDROPS = (await (await fetch('./backdrops.json', { cache: 'no-store' })).json()).layers;
   BASEMAP = BACKDROPS.find((l) => l.basemap) ?? null;
@@ -421,6 +441,8 @@ async function startMap() {
   /* Where the last session left the map; else Ware, on the Lea (the calibration ground for
      the centring mode), at a zoom where the network is drawn. */
   const start = (() => {
+    const h = viewFromHash();
+    if (h) return h;
     try {
       const v = JSON.parse(localStorage.getItem(VIEW_KEY));
       if ([v.lon, v.lat, v.zoom].every(Number.isFinite)) return v;
@@ -482,6 +504,7 @@ async function startMap() {
       : null),
     snapTargets: () => NET.snapTargets(),
     snapPx: Number($('snappx').value),
+    snapWhere: $('snapall').checked ? 'all' : 'ends',
     splining: $('splining').checked,
     snapping: $('snapping').checked,
     centring: $('centring').checked,
@@ -530,7 +553,17 @@ async function startMap() {
     const c = MAP.getCenter();
     try { localStorage.setItem(VIEW_KEY, JSON.stringify({ lon: c.lng, lat: c.lat, zoom: MAP.getZoom() })); }
     catch { /* */ }
+    writeHash();
   });
+  addEventListener('hashchange', () => {
+    const v = viewFromHash();
+    if (!v) return;
+    const c = MAP.getCenter();
+    if (Math.abs(c.lng - v.lon) > 1e-5 || Math.abs(c.lat - v.lat) > 1e-5 || Math.abs(MAP.getZoom() - v.zoom) > 0.01) {
+      MAP.jumpTo({ center: [v.lon, v.lat], zoom: v.zoom });
+    }
+  });
+  writeHash();
   NET.refresh();
   if (!(NET.shown && MAP.getZoom() >= MIN_ZOOM)) summarise();   // else the channels reply carries it
   countStanding().then(() => paintSummary(LAST_SUM));
@@ -767,6 +800,11 @@ function boot() {
     const px = localStorage.getItem(SNAP_KEY);
     if (px !== null) $('snappx').value = px;
   } catch { /* */ }
+  try { $('snapall').checked = localStorage.getItem(SNAPALL_KEY) === '1'; } catch { /* */ }
+  $('snapall').onchange = () => {
+    TRACER?.setSnapWhere($('snapall').checked ? 'all' : 'ends');
+    try { localStorage.setItem(SNAPALL_KEY, $('snapall').checked ? '1' : '0'); } catch { /* */ }
+  };
   $('snappx').onchange = () => {
     const typed = $('snappx').value.trim();
     const px = Math.max(0, Math.min(60, typed === '' ? SNAP_PX_DEFAULT : Number(typed)));

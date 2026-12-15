@@ -102,7 +102,7 @@ with sync_playwright() as pw:
              and f['properties']['link_id'].startswith('os:') and 0.2 < f['properties']['km'] < 3 and onscreen(f)]
     cand = None
     evs = log()
-    for f in plain[:40]:
+    for f in plain:
         trial = {'uuid': 'trial-0000', 'act': 'edit', 'payload': {'op': 'delete', 'link_ids': [f['properties']['link_id']], 'to': 'remove'}}
         d = api('/api/diff', {'events': evs + [trial], 'policy': {'flagged': 'removed'}, 'without': ['trial-0000']})
         if d['cut']['km'] > 0.3:

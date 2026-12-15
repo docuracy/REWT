@@ -5121,3 +5121,12 @@ a near-the-view review sort and persisted panel state; the toolbar shrunk and do
 up to 800 px high; cut-off water drawn heavier with a dark edge (colour-blind safety); distinct
 marks for edited and stand-in links; OHM brown, under the network. The put-back, stand-in and
 remove modes stay (Stephen asked for them).
+
+**Tracer snapping and the address (15 Dec 2026).** A line drawn to replace a channel runs beside
+the old links, and every click within the snap distance was pulled onto their sparse nodes: the
+Dec 15 traces over mid-Wales kinked where middle points had snapped to nodes of links
+deleted a moment later. Now only the first point snaps when clicked and the last when the line
+is finished (the network joins only at the ends anyway); "Snap middle points too" restores
+beat's every-click snapping, Alt-click never snaps. The address carries the view as
+`#map=zoom/lat/lon` (OpenStreetMap's order), written on every move and obeyed on load and on
+change, so a place can be sent as a link. Test: `tools/tracer/check_review/snap_url.py`.

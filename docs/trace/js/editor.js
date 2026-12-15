@@ -38,8 +38,8 @@ import { nearestOn } from './network.js';
 
 const TOOLS = {
   draw: { key: 't', hint: 'Draw: click along the channel; Enter (or a click on the last point) '
-    + 'finishes and records it at once; Ctrl+Z withdraws it. Ends within the snap distance of '
-    + 'the network join it.' },
+    + 'finishes and records it at once; Ctrl+Z withdraws it. Only the first and last points snap '
+    + 'to the network (Alt-click: not even those).' },
   realign: { key: 'r', hint: 'Realign: click the link that is in the wrong place, then draw where '
     + 'it really runs; Enter finishes and records the new course (Ctrl+Z withdraws it).' },
   split: { key: 's', hint: 'Split: click a link where it should be cut in two.' },
@@ -74,7 +74,7 @@ export const KEYS = [
     ['Enter', 'finish AND record (one press)'],
     ['Ctrl+click', 'a sharp corner'],
     ['Shift+click', 'keep smooth'],
-    ['Alt+click', 'no snap'],
+    ['Alt+click', 'no snap (by default only the first and last points snap)'],
     ['L', 'spline or straight'],
     ['Backspace', 'drop the last point'],
     ['Esc', 'discard the line; again to stop drawing'],

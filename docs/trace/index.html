@@ -457,9 +457,10 @@
   <div class="pair">
     <label class="check"><input type="checkbox" id="splining" checked> Spline
       <em>(<kbd>L</kbd>)</em></label>
-    <label class="check" title="A click this close to the place's water, or to a recorded trace, lands on it. Alt-click does not snap.">Snap
+    <label class="check" title="A click this close to the place's water, or to a recorded trace, lands on it. Alt-click does not snap. Only the first and last points snap unless you tick Snap middle points too.">Snap
       within <input type="number" id="snappx" min="0" max="60" value="12"> px</label>
   </div>
+  <label class="check" title="Off (default): only the first point and the last snap, so a line drawn beside an old channel is not pulled onto its nodes. On: every click snaps. Alt-click never snaps."><input type="checkbox" id="snapall"> Snap middle points too</label>
   <label class="check"><input type="checkbox" id="snapping"> Follow the ink</label>
   <label class="check"><input type="checkbox" id="centring"> Centre on the channel
     <em>(experimental)</em></label>
