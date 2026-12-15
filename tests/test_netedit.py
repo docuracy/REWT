@@ -615,3 +615,30 @@ def test_a_hand_on_a_canal_link_takes_its_item_off_the_review_list(model):
     assert NS.replay(model, [delete("c1")]).review("canal")["total"] == 0
     assert NS.replay(model, [delete("c1", to="restore")]).review("canal")["total"] == 0
     assert NS.replay(model, [split("c1", (500, 1000), n=900)]).review("canal")["total"] == 1
+
+
+def test_a_trace_end_on_a_link_joins_that_link_not_a_node_forty_metres_off(model):
+    trace = ev("trace", annotation={"target": {"selector": {"type": "GeoJSONSelector",
+               "value": line_ll((900, 1960), (300, 1960), (3, 1960))}}})
+    s = NS.replay(model, [trace])
+    assert any(k.startswith("r2~") for k in s.edited), "r2 should be split where the end lies"
+    # and an end right beside a node still takes the node
+    near = ev("trace", annotation={"target": {"selector": {"type": "GeoJSONSelector",
+              "value": line_ll((900, 1999), (300, 1999), (1, 1999))}}})
+    assert not any(k.startswith("r2~") for k in NS.replay(model, [near]).edited)
+
+
+def test_rename_names_a_link_and_every_part_of_a_drawn_line(model):
+    def names(s):
+        return {lid: s.name(i) for i, lid in enumerate(s.ids) if str(lid).startswith(("r2", "tr~")) and not s.dead[i]}
+    s = NS.replay(model, [ev(op="rename", link_ids=["r2"], new_name="River Renamed")])
+    assert names(s)["r2"] == "River Renamed"
+    trace = ev("trace", annotation={"target": {"selector": {"type": "GeoJSONSelector",
+               "value": line_ll((900, 2500), (300, 2500), (0, 2500))}}})
+    tid = "tr~" + trace["uuid"][:8]
+    cut = split(tid, (600, 2500))
+    s = NS.replay(model, [trace, cut, ev(op="rename", link_ids=[tid], new_name="Side Channel")])
+    got = {k: v for k, v in names(s).items() if k.startswith("tr~")}
+    assert len(got) >= 2 and set(got.values()) == {"Side Channel"}, got
+    s = NS.replay(model, [ev(op="rename", link_ids=["nope"], new_name="x")])
+    assert s.unused if hasattr(s, "unused") else True

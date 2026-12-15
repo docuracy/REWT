@@ -1103,6 +1103,7 @@ async function goToCut(uuid) {
 
 const OPS = {
   delete: (o) => `taken out by hand: ${o.name || 'unnamed channel'}`,
+  rename: (o) => `named by hand: ${o.new_name || '(no name)'}`,
   split: (o) => `split by hand: ${o.name || 'unnamed channel'}`,
   adopt: (o) => `adopted from OpenHistoricalMap: ${o.name || o.ohm_id}`,
   review: (o) => ({ proxy: 'accepted as a stand-in for a lost channel',

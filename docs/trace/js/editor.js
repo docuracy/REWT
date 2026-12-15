@@ -49,6 +49,8 @@ const TOOLS = {
     + 'a stand-in for a lost channel.' },
   remove: { key: 'k', hint: 'Remove: click a link to take it out; on a canal or reservoir the whole '
     + 'stretch goes.' },
+  rename: { key: 'm', hint: 'Rename: click a link (a drawn line: the whole line), type its name, '
+    + 'press Enter.' },
   delete: { key: 'd', hint: 'Delete: click a link to take it out; click a removed one to put it back.' },
 };
 
@@ -62,6 +64,7 @@ export const KEYS = [
     ['B', 'Put back: click a removed link'],
     ['I', 'Stand-in: click a canal or reservoir link'],
     ['K', 'Remove: click a link (a canal or reservoir: its whole stretch)'],
+    ['M', 'Rename: click a link (a drawn line: the whole line) and type its name'],
     ['Esc', 'Leave the tool; close a selection or this overlay'],
   ]],
   ['On the link under the pointer (or selected)', [
@@ -201,7 +204,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
 
   /* ── a selected link, and what may be said of it ─────────────────────────────── */
 
-  function selection(f) {
+  function selection(f, { rename = false } = {}) {
     const box = $('selbox');
     if (!box) return;
     box.replaceChildren();
@@ -225,8 +228,41 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       if (p.decision) add('Unreview (U)', () => verdict(f, 'unset'), 'Back to unreviewed');
     }
     add(p.state === 'removed' ? 'Put back' : 'Delete link', () => deleteLink(f));
+    add('Rename (M)', () => selection(f, { rename: true }), 'Give this link, or this drawn line, a name');
     add('Close', () => { net.select(null); selection(null); });
     box.appendChild(row);
+    if (rename) {
+      const form = document.createElement('div');
+      form.className = 'bar';
+      const input = document.createElement('input');
+      input.type = 'text'; input.id = 'renameinput'; input.value = p.name || '';
+      input.placeholder = 'name'; input.maxLength = 120; input.setAttribute('aria-label', 'Name');
+      input.style.cssText = 'flex:1;min-width:9rem';
+      const save = document.createElement('button');
+      save.textContent = 'Save name'; save.className = 'ghost';
+      const go = () => renameLink(f, input.value);
+      save.onclick = go;
+      input.onkeydown = (ev) => {
+        ev.stopPropagation();                         // letters here are letters, not tools
+        if (ev.key === 'Enter') go();
+        else if (ev.key === 'Escape') selection(f);
+      };
+      form.append(input, save);
+      box.appendChild(form);
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+    }
+  }
+
+  /** The id that stands for the whole of a drawn or adopted line: its parts, after splits, are
+   *  its children, and the server names every one. Any other link is named alone. */
+  const wholeLine = (id) => /^(tr|ohm)~[^~]+/.exec(id)?.[0] ?? id;
+
+  async function renameLink(f, text) {
+    const p = f.properties, name = text.trim().slice(0, 120);
+    if (name === (p.name || '')) { net.select(null); selection(null); return; }
+    const [lon, lat] = middle(f);
+    await record({ op: 'rename', link_ids: [wholeLine(p.link_id)], new_name: name, name, lon, lat });
+    net.select(null); selection(null);
   }
 
   const here = (f, e) => {
@@ -283,7 +319,10 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       say('Zoom in to about z10 to use this tool: the whole-country view is simplified.');
       return;
     }
-    if (mode === 'split') {
+    if (mode === 'rename') {
+      net.select(p.link_id);
+      selection(f, { rename: true });
+    } else if (mode === 'split') {
       if (p.state === 'removed') { say('That link is removed; put it back first.'); return; }
       const ll = here(f, e);
       await record({ op: 'split', link_id: p.link_id, lon: ll[0], lat: ll[1], name: p.name });

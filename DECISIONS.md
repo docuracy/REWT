@@ -5130,3 +5130,11 @@ is finished (the network joins only at the ends anyway); "Snap middle points too
 beat's every-click snapping, Alt-click never snaps. The address carries the view as
 `#map=zoom/lat/lon` (OpenStreetMap's order), written on every move and obeyed on load and on
 change, so a place can be sent as a link. Test: `tools/tracer/check_review/snap_url.py`.
+
+**Joining a trace end, and Rename (15 Dec 2026).** The server joined a drawn end to the nearest
+kept NODE within `precanal.trace_snap_m` (50 m) before it considered any link, so an end placed
+exactly on the main channel was moved to a junction up to 50 m away, unseen. Now the nearer of
+node and link wins (a node still wins if within `NODE_BIAS_M`, 2 m, of the link). New op
+`edit` `rename` (`link_ids`, `new_name`): names a link, or every part of a drawn or adopted line
+(its root id, resolved through its splits); a trace's own `name` is now used too. Tool `M`
+and a Rename button in the selection box.

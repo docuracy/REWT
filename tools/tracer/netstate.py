@@ -43,6 +43,7 @@ import traces as TR  # noqa: E402
 from rewt import config  # noqa: E402
 
 DP = 5
+NODE_BIAS_M = 2.0        # a node this much farther than the nearest link still wins a join
 END_M = 1.0              # a cut this close to an end of a link is no cut: the end is used
 NOT_ONE_NODE = "both ends join one node"
 
@@ -285,6 +286,7 @@ class _Work:
         N = self.N = m.N
         self.dead = np.zeros(N, bool)
         self.user = np.zeros(N, np.int8)                  # 1 remove, 2 restore
+        self.renames: dict[int, str] = {}                 # base row -> the name the log gave it
         self.x: dict[str, list] = {k: [] for k in (
             "id", "u", "v", "line", "name", "form", "origin", "flag", "feat", "conn", "other",
             "counted", "today", "why", "dead", "user", "ohm")}
@@ -304,7 +306,7 @@ class _Work:
             return self.x[k][r - self.N]
         return {"u": lambda: int(m.net.u[r]), "v": lambda: int(m.net.v[r]),
                 "line": lambda: m.net.lines[r], "id": lambda: m.link_ids[r],
-                "name": lambda: m.names[r], "form": lambda: m.forms[r], "origin": lambda: "survey",
+                "name": lambda: self.renames.get(r, m.names[r]), "form": lambda: m.forms[r], "origin": lambda: "survey",
                 "flag": lambda: int(m.flag[r]), "feat": lambda: int(m.feat[r]),
                 "conn": lambda: bool(m.connector[r]), "other": lambda: bool(m.other[r]),
                 "counted": lambda: bool(m.net.counted[r]), "today": lambda: bool(m.today[r]),
@@ -318,6 +320,8 @@ class _Work:
             self.dead[r] = val
         elif k == "user":
             self.user[r] = val
+        elif k == "name":
+            self.renames[r] = val
         else:
             raise KeyError(k)
 
@@ -411,13 +415,17 @@ class _Work:
             if d <= snap and d < best[0] and any(self.kept(r) and r not in exclude
                                                  for r in self.touching(n)):
                 best = (d, n)
-        if best[1] >= 0 and best[0] <= snap:
-            return best[1]
         near = [(float(shapely.distance(m.net.lines[i], p)), int(i)) for i in
                 m.tree.query(p, predicate="dwithin", distance=snap)]
         near += [(float(shapely.distance(self.x["line"][j], p)), self.N + j)
                  for j in range(len(self.x["id"])) if shapely.dwithin(self.x["line"][j], p, snap)]
         near = [(d, r) for d, r in near if r not in exclude and self.kept(r)]
+        # THE NEARER OF A NODE AND A LINK, not a node before any line. An end drawn on a channel
+        # is on that channel; taking a node up to `snap` (50 m) away instead moved the end to
+        # somewhere else entirely, where nobody could see it. A node wins only if it is not
+        # appreciably farther than the line (NODE_BIAS_M), so a join near a junction still uses it.
+        if best[1] >= 0 and best[0] <= snap and (not near or best[0] <= min(near)[0] + NODE_BIAS_M):
+            return best[1]
         if near:
             d, r = min(near)
             line = self.get(r, "line")
@@ -473,13 +481,24 @@ class _Work:
             if c is None:
                 self.unused.append({"uuid": e.get("uuid"), "why": "a trace with no line"})
                 return False
-            return self.draw(e, c, "tr~" + _u8(e), "traced", op="trace") is not None
+            return self.draw(e, c, "tr~" + _u8(e), "traced",
+                             name=str(TR.field(e, "name", "") or ""), op="trace") is not None
         if act != "edit":
             return False
         p, op = TR.payload(e), TR.op_of(e)
         if op in ("", "delete"):
             ids = p.get("link_ids") or ([p["link_id"]] if p.get("link_id") else [])
             self.word([str(i) for i in ids], p.get("to") or ("remove" if op == "delete" else "unset"))
+            return True
+        if op == "rename":
+            name = str(p.get("new_name") or "").strip()
+            ids = p.get("link_ids") or ([p["link_id"]] if p.get("link_id") else [])
+            rows = [q for i in ids for q in self.resolve(str(i))]
+            if not rows:
+                self.unused.append({"uuid": e.get("uuid"), "why": "rename: no such link"})
+                return False
+            for r in rows:
+                self.set(r, "name", name)
             return True
         if op == "split":
             rows = self.resolve(str(TR.field(e, "link_id")))
@@ -592,6 +611,7 @@ class State:
         good[self.piece[net.outlets]] = True
         self.connected = self.alive & good[self.piece[U]]
         self.edited = w.edited
+        self.renames = w.renames
         self.x_lines = w.x["line"]
         self.x_why = w.x["why"]
         self.x_name = np.array(w.x["name"], object)
@@ -614,7 +634,7 @@ class State:
 
     # -- per-link text -----------------------------------------------------------------
     def name(self, i: int) -> str:
-        return str(self.m.names[i] if i < self.N else self.x_name[i - self.N])
+        return str(self.renames.get(i, self.m.names[i]) if i < self.N else self.x_name[i - self.N])
 
     def form(self, i: int) -> str:
         return str(self.m.forms[i] if i < self.N else self.x_form[i - self.N])
