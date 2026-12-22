@@ -55,6 +55,8 @@ import traces as TR  # noqa: E402
 OUT = ROOT / "data" / "interim" / "precanal"
 JUDGED = ROOT / "tools" / "precanal" / "waterways.csv"
 JOINS = ROOT / "tools" / "precanal" / "joins.csv"
+JOINS_RULE = ROOT / "tools" / "precanal" / "joins-isolated.csv"      # D-128
+OUTLETS_RULE = ROOT / "tools" / "precanal" / "outlets-isolated.csv"   # D-128
 EXPORTS = OUT / "traces"
 MODES = ("open", "full")
 
@@ -131,6 +133,16 @@ class Network:
         leaving[self.u] = True
         coastal = self.v[(self.e["sea"] & ~self.e["tidal"]).to_numpy()]
         self.outlets = np.union1d(ids.get_indexer(seeds), coastal[~leaving[coastal]])
+        if frames is None and OUTLETS_RULE.exists():
+            # Ends within the coast rule's reach (sea.max_coast_m) that the held sea stage never
+            # made outlets (D-128): found by the isolated-water analysis, kept as a list.
+            with OUTLETS_RULE.open(encoding="utf-8") as fh:
+                extra = []
+                for r in csv.DictReader(fh):
+                    d = np.hypot(*(self.xy - (float(r["e"]), float(r["n"]))).T)
+                    assert d.min() <= 5, "outlets-isolated.csv: no node within 5 m"
+                    extra.append(int(np.argmin(d)))
+            self.outlets = np.union1d(self.outlets, extra)
 
     def pieces(self, alive: np.ndarray, joins=()) -> np.ndarray:
         """The connected piece of every node, direction ignored."""
@@ -427,17 +439,18 @@ def rejoin(net: Network, alive: np.ndarray, removed: np.ndarray, within: float,
 def standing_joins(net: Network) -> list[tuple]:
     """Stand-in links written down in joins.csv (D-124), each a straight line between two
     nodes, for a lost course not yet traced. A row whose ends find no node is an error."""
-    if not JOINS.exists():
-        return []
     out = []
-    with JOINS.open(encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            ends = []
-            for k in ("from", "to"):
-                d = np.hypot(*(net.xy - (float(r[k + "_e"]), float(r[k + "_n"]))).T)
-                assert d.min() <= 5, f"joins.csv: no node within 5 m of its {k} end"
-                ends.append(int(np.argmin(d)))
-            out.append((*ends, float(np.hypot(*(net.xy[ends[0]] - net.xy[ends[1]])))))
+    for path in (JOINS, JOINS_RULE):
+        if not path.exists():
+            continue
+        with path.open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                ends = []
+                for k in ("from", "to"):
+                    d = np.hypot(*(net.xy - (float(r[k + "_e"]), float(r[k + "_n"]))).T)
+                    assert d.min() <= 5, f"{path.name}: no node within 5 m of its {k} end"
+                    ends.append(int(np.argmin(d)))
+                out.append((*ends, float(np.hypot(*(net.xy[ends[0]] - net.xy[ends[1]])))))
     return out
 
 

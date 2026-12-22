@@ -694,3 +694,10 @@ def test_the_rule_suggests_the_stand_in_that_reconnects_cut_off_water(model):
     assert after.summary["cutoff_km"] < s.summary["cutoff_km"]
     assert RL.suggest(NS.replay(model, [ev(op="review", feature_id="cn:test", verdict="remove")]), model,
                       gain_km=0.1, ratio=0.0) == []                             # a judged feature is left alone
+
+
+def test_the_isolated_queue_is_a_review_kind_and_disjoint_from_cut_off(model):
+    s = NS.replay(model, [])
+    iso, cut = s.review("isolated"), s.review("cutoff")
+    assert iso["kind"] == "isolated" and cut["kind"] == "cutoff"
+    assert not ({i["feature_id"] for i in iso["items"]} & {i["feature_id"] for i in cut["items"]})

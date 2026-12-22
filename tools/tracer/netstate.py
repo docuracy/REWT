@@ -651,7 +651,12 @@ class State:
         live_out[U[self.alive]] = live_out[V[self.alive]] = True
         ew = np.concatenate([m.ew, np.ones(X, bool)])
         self.ew = ew
-        lost = self.alive & ~self.connected & self.counted & ew & (self.today | (self.origin != "survey"))
+        # Cut off: a piece with no outlet that holds water the modern network had connected, or new
+        # lines; its never-connected links (a join or trace has tied them in) are part of it.
+        unc = self.alive & ~self.connected & self.counted & ew
+        hot = np.zeros(int(self.piece.max()) + 1, bool)
+        hot[self.piece[U[unc & (self.today | (self.origin != "survey"))]]] = True
+        lost = unc & hot[self.piece[U]]
         self.lost = lost
         self.summary = {
             "outlets": int(live_out[net.outlets].sum()),
@@ -836,8 +841,8 @@ class State:
 
     def review(self, kind: str, limit: int = 100000, min_km: float = 0.1) -> dict:
         m = self.m
-        if kind == "cutoff":
-            return self._cutoff(limit, min_km)
+        if kind in ("cutoff", "isolated"):
+            return self._cutoff(limit, min_km, kind)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -871,12 +876,18 @@ class State:
             del d["_c"]
         return {"kind": kind, "total": len(items), "items": items[:limit]}
 
-    def _cutoff(self, limit: int, min_km: float) -> dict:
+    def _cutoff(self, limit: int, min_km: float, kind: str = "cutoff") -> dict:
+        """Pieces with no outlet. "cutoff": water that had one in the modern network. "isolated"
+        (D-128): water OS Open Rivers never connected to the sea, in a piece with none of the
+        former, that the join rules could not repair: a gap to trace, or a real sink."""
         m = self.m
-        mask = self.alive & ~self.connected & self.ew & (self.today | (self.origin != "survey"))
+        unc = self.alive & ~self.connected & self.ew
+        hot = np.zeros(int(self.piece.max()) + 1, bool)
+        hot[self.piece[self.u[unc & (self.today | (self.origin != "survey"))]]] = True
+        mask = (unc & hot[self.piece[self.u]]) if kind == "cutoff" else (unc & ~hot[self.piece[self.u]] & self.counted)
         idx = np.flatnonzero(mask)
         if not len(idx):
-            return {"kind": "cutoff", "total": 0, "items": []}
+            return {"kind": kind, "total": 0, "items": []}
         pc = self.piece[self.u[idx]]
         order = np.argsort(pc, kind="stable")
         idx, pc = idx[order], pc[order]
@@ -912,18 +923,20 @@ class State:
             else:
                 brk = {"lon": round((w + e) / 2, DP), "lat": round((s + n) / 2, DP),
                        "where": "middle of the piece"}
-            items.append({"feature_id": "cut:" + hashlib.sha1(first.encode()).hexdigest()[:10],
+            items.append({"feature_id": ("cut:" if kind == "cutoff" else "iso:") + hashlib.sha1(first.encode()).hexdigest()[:10],
                           "name": next((self.name(int(q)) for q in rows if self.name(int(q))), ""),
                           "km": round(km, 2), "lon": round(lon, DP), "lat": round(lat, DP),
                           "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
-                          "why": "cut off from every outlet", "flag": "", "state": "cutoff",
+                          "why": ("cut off from every outlet" if kind == "cutoff" else
+                                  "never connected to the sea in OS Open Rivers: trace the missing link, or leave it if the water sinks"),
+                          "flag": "", "state": "cutoff",
                           "n_links": int(len(rows)), "break": brk,
                           "link_ids": [self.link_id(int(q)) for q in rows[:LINK_CAP]],
                           "_c": float(nu.min())})
         items.sort(key=lambda d: (-d["km"], d["_c"], d["feature_id"]))
         for d in items:
             del d["_c"]
-        return {"kind": "cutoff", "total": len(items), "items": items[:limit]}
+        return {"kind": kind, "total": len(items), "items": items[:limit]}
 
     def diff(self, before: "State") -> dict:
         """What changed from `before` to this state, link by link (by id, so split children and

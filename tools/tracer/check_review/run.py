@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     tabs = [p.inner_text(f'#reviewtab-{k}') for k in ('canal', 'reservoir', 'cutoff')]
     check('tabs carry counts', tabs == ['Canal 3', 'Reservoir 2', 'Cut off 2'], tabs)
     a = asked()
-    check('opening asks the list once and the other counts with limit 0', sorted(a) == sorted([['canal', None], ['reservoir', 0], ['cutoff', 0]]), a)
+    check('opening asks the list once and the other counts with limit 0', sorted(a) == sorted([['canal', None], ['reservoir', 0], ['cutoff', 0], ['isolated', 0]]), a)
     check('first item is Canal A', 'Canal A' in p.inner_text('#reviewitem'))
     check('buttons say Stand-in / Remove / Prev / Next', [p.inner_text(i).strip() for i in ('#reviewproxy', '#reviewremove')] == ['Stand-in', 'Remove']
           and 'Prev' in p.inner_text('#reviewprev') and 'Next' in p.inner_text('#reviewnext'))
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     L = log()
     check('Stand-in records op review/proxy for c2', len(L) == n0+1 and L[-1]['op'] == 'review' and L[-1]['verdict'] == 'proxy' and L[-1]['feature_id'] == 'c2', L[-1:])
     a = asked()
-    check('a verdict refreshes the list and the counts once', sorted(map(tuple, a)) == sorted([('canal', None), ('reservoir', 0), ('cutoff', 0)]), a)
+    check('a verdict refreshes the list and the counts once', sorted(map(tuple, a)) == sorted([('canal', None), ('reservoir', 0), ('cutoff', 0), ('isolated', 0)]), a)
     items_txt = p.inner_text('#reviewpos')
     check('list refreshed: 2 left, B gone', '2 unreviewed' in items_txt and 'Canal B' not in p.inner_text('#reviewitem'), items_txt)
     # skip sinks

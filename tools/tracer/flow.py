@@ -172,6 +172,8 @@ def export(out: Path | None = None) -> dict:
     B = build()
     s, model = B["s"], B["model"]
     N = s.N
+    lostpiece = np.zeros(int(s.piece.max()) + 1, bool)
+    lostpiece[s.piece[s.u[s.lost]]] = True      # a piece with any listed link is cut off, not isolated
     keep = np.flatnonzero(B["keep"])
     fu, fv = B["flowU"][keep], B["flowV"][keep]
     # re-index nodes to those used
@@ -195,7 +197,7 @@ def export(out: Path | None = None) -> dict:
             r = {"link_id": s.link_id(i), "name": s.name(i), "form": s.form(i),
                  "origin": ("OS Open Rivers (split)" if derived else "OS Open Rivers") if i < N or derived
                            else str(s.origin[i]), "connected": bool(s.connected[i]),
-                 "water": "drains" if s.connected[i] else ("cut off" if s.lost[i] else "isolated")}
+                 "water": "drains" if s.connected[i] else ("cut off" if lostpiece[s.piece[s.u[i]]] else "isolated")}
         sc = "free"
         if kind[j] == 0:
             sc = {"os": "os", "two-way": "two-way", "free": "assigned"}[str(src[j])]

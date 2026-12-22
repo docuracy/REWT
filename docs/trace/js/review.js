@@ -29,6 +29,7 @@ const KINDS = [
   { id: 'canal', label: 'Canal' },
   { id: 'reservoir', label: 'Reservoir' },
   { id: 'cutoff', label: 'Cut off' },
+  { id: 'isolated', label: 'Unconnected' },
 ];
 const ACTS = ['edit', 'trace', 'withdraw'];
 const HILITE = 'review-hilite';             // the one frame round the item's extent
@@ -162,7 +163,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
         + (more ? `<br><span id="reviewextra">${esc(more)}</span>` : '')
         + (it.skipped ? '<br><i>skipped this session</i>' : '')
       : 'Nothing left here.';
-    const cut = kind === 'cutoff';
+    const cut = kind === 'cutoff' || kind === 'isolated';
     showIf($('reviewproxy'), !cut);
     showIf($('reviewdone'), !cut);
     showIf($('reviewremove'), !cut);
@@ -382,7 +383,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       select(true);
       return;
     }
-    if (kind === 'cutoff') return;                  // a piece has no verdict (see the header)
+    if (kind === 'cutoff' || kind === 'isolated') return;                  // a piece has no verdict (see the header)
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
                              link_ids: (it.link_ids ?? []).slice(0, 3),

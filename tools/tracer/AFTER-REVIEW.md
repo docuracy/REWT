@@ -8,13 +8,14 @@ Goal (D-126): an open, fully connected c.1550 England-and-Wales network, then a 
 3. **Irwell piece, 432 km at Manchester**: cut off by Ship Canal and Bent Lanes Brook links you deleted. Restore, trace a connection, or accept.
 4. **Three old canal verdicts that no longer resolve**: Market Weighton (x2), Exeter Canal, Gloucester and Sharpness (x2). Re-enter them.
 5. **Licence of the 627 traced lines** (D-037, NLS terms): decide before release; the Pages `evidence.md` and the manifest must say the same thing.
-6. **Isolated water** (588.9 km, never connected in the modern network): classed `isolated`, not listed. Say if you want it listed instead.
+6. **Unconnected queue** (new tab, D-128): 242 pieces, 298 km that OS Open Rivers never connected and the rules could not repair. Trace the gap, delete a made channel, or leave a real sink (Mossdale Beck and a few karst or kettle-hole cases). What you leave is `water = isolated` in the flow file and stays out of the flow model.
+7. **The 130 rule joins and 15 coastal outlets** (`tools/precanal/joins-isolated.csv`, `outlets-isolated.csv`) are provisional: glance at any that look wrong and delete the row. Bulbourne/Gade (21 km) and the made channels (Hutchinson's Goit and others) were left to you.
 
 ## Then, in this order (repo root, `.venv/bin/python`)
 1. Export your tracer log from the UI; fold it into `data/interim/precanal/traces/rewt-tracer-docuracy.jsonl` (the browser log has reset before; the server replays what it is sent).
 2. `tools/tracer/release.py standins` (suggestions are regenerated; judged features are skipped), then `release.py export`.
 3. `tools/tracer/flow.py` writes `release/rewt-c1550-open-flow.gpkg` and `flow.json`.
-4. Read `flow.json`: `cut_off_to_review` should be 0; `rooted_links_without_a_path`, `rooted_sinks_not_outlets` and `rooted_links_in_directed_cycles` should be 0 (one 581 m OS self-loop is known); check `flipped_against_os_km` (99.5 km now) and list those links.
+4. Read `flow.json`: `cut_off_to_review` should be 0 (849 km now) and `isolated` is what you chose to leave; `rooted_links_without_a_path`, `rooted_sinks_not_outlets` and `rooted_links_in_directed_cycles` should be 0 (one 581 m OS self-loop is known); check `flipped_against_os_km` (99.5 km now) and list those links.
 5. `.venv/bin/python -m pytest -q` (about 7 minutes), then commit and push.
 
 ## For the flow model itself (not built; D-002 kept it out of Stage 1)
