@@ -278,6 +278,9 @@ export function traceAnnotation(o) {
       /* Parallel to the coordinate array, so a reader can tell position by position
          whether a person put the vertex there or an algorithm did. */
       vertex_origin: origins,
+      /* Metres of smoothing applied to the followed-ink runs as the line was drawn; 0 means it
+         was asked not to. Absent: drawn before it existed, and the server smooths it on replay. */
+      ...(o.inkSmoothedM != null ? { ink_smoothed_m: o.inkSmoothedM } : {}),
       traced_at_zoom: o.sheet?.zoom ?? null,
       /* WHAT THE ANNOTATION IS ENTITLED TO SAY. With snapping off no vertex came from a
          cost surface, so naming the sheet's colour mode would imply a machine read one

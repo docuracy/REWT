@@ -9,13 +9,14 @@ one waterway sharing a verdict and its evidence, and the rules are not touched. 
 chooses the mode; the editor uses FULL when `evidence.restricted_set_available()`, which makes the
 result restricted-set-derived: it stays on this machine (D-117, D-123), never under docs/.
 
-`feature_id` is `canal:<waterway slug>:<n>`. n counts the waterway's stretches in order of
-their lowest OS link id, so it does not depend on array positions or on the build, and it
-changes only if the evidence moves the stretch boundaries.
+`feature_id` is `canal:<waterway slug>:<8 hex of sha1 of the stretch's lowest OS link id>`: it
+does not depend on array positions, the build, the mode or the evidence, only on which link
+is the stretch's lowest. `keep` is true for an undetermined stretch: listed, not removed.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -31,7 +32,13 @@ def slug(waterway: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", waterway.lower()).strip("-") or "unnamed"
 
 
-def canal_features(net, key, v, made=("cut",)) -> list[dict]:
+def open_verdicts(net, key, st, on_edge):
+    """The open release's verdicts: `run.decide` in open mode with its release default."""
+    import run as P
+    return P.decide(net, key, "open", st, on_edge, release=True)
+
+
+def canal_features(net, key, v, made=("cut", "undetermined")) -> list[dict]:
     """One dict per stretch: feature_id, name, link_idx (np.ndarray, indices into
     net.lines / net.e), km, plus waterway, made, decided_by, why, restricted, opened,
     easting, northing (a point on the stretch). Ordered by waterway, then link id."""
@@ -46,10 +53,13 @@ def canal_features(net, key, v, made=("cut",)) -> list[dict]:
     out, count = [], {}
     for r in s.sort_values(["waterway", "stretch"], key=lambda c: c.astype(str)).itertuples():
         sl = slug(r.waterway)
-        count[sl] = count.get(sl, 0) + 1
         idx = np.sort(np.array([at[l] for l in r.link_ids.split(";")], dtype=int))
+        # Keyed by the stretch's lowest OS link id, so it means the same stretch whatever the
+        # evidence or the mode (a running number moved whenever a boundary did).
+        fid = f"canal:{sl}:" + hashlib.sha1(min(str(l) for l in r.link_ids.split(";")).encode()).hexdigest()[:8]
+        count[sl] = count.get(sl, 0) + 1
         out.append({
-            "feature_id": f"canal:{sl}:{count[sl]}",
+            "feature_id": fid, "keep": r.made == "undetermined",
             "name": "Unnamed canal" if r.waterway.startswith("unnamed ") else r.waterway,
             "link_idx": idx, "km": float(net.length[idx].sum()) / 1000,
             "waterway": r.waterway, "made": r.made, "decided_by": r.decided_by, "why": r.why,

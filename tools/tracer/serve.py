@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """The network editor, served from this machine (D-123, D-124, D-125).
 
-    bin/trace [port]
+    bin/trace [port] [--mode open|full]
+
+`open` (the default) decides the canals from open evidence only (OS form and name, structures,
+topology, OpenHistoricalMap, public gazetteers) with a stated default for what that leaves
+undetermined; `full` adds the restricted evidence and stays on this machine. The mode is
+printed at start and shown by /api/summary.
 
 Serves `docs/` and a JSON API, all `POST` (the contract is DESIGN-D125.md):
 
@@ -20,8 +25,9 @@ The page sends its own log with each request and the server replays it
 (`netstate.replay`, the function `bin/rewt precanal` uses too). Nothing is written: the
 page's log remains the record.
 
-Bound to 127.0.0.1 only. The answers rest on the restricted set's data (D-117) and are not to be
-served to anyone else.
+Bound to 127.0.0.1 only. In `full` mode the answers rest on restricted evidence (D-117) and are
+not to be served to anyone else; in `open` mode the restricted task queue under
+`docs/trace/tasks/restricted/` is not served at all.
 """
 
 from __future__ import annotations
@@ -53,12 +59,14 @@ ACTS = ("edit", "trace", "withdraw")
 class Channels:
     """The network and the rule's verdicts, loaded once; the state for a log, on request."""
 
-    def __init__(self) -> None:
+    def __init__(self, mode: str = "open") -> None:
         self.net = net = P.Network()
         self.key = P.waterways(net)
-        mode = "full" if P.EV.restricted_set_available()[0] else "open"
+        self.mode = mode
         self.v = P.decide(net, self.key, mode, P.stats(net, self.key),
-                          P.edge_structures(net, self.key))
+                          P.edge_structures(net, self.key), release=(mode == "open"))
+        if mode == "open":
+            assert not self.v["restricted"].any(), "open mode used restricted evidence"
         self.model = NS.Model(net, self.key, self.v)
         self.base = P.events_from(None)[0]
         self.lock = threading.Lock()
@@ -148,12 +156,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
+    def _closed(self) -> bool:
+        """In open mode nothing derived from restricted evidence is served, whatever the page asks."""
+        if getattr(self.channels, "mode", "open") == "open" and "/tasks/restricted/" in self.path:
+            self.send_error(404)
+            return True
+        return False
+
+    def do_GET(self) -> None:
+        if not self._closed():
+            super().do_GET()
+
+    def do_HEAD(self) -> None:
+        if not self._closed():
+            super().do_HEAD()
+
     def answer(self, path: str, ask: dict):
         c, ev, pol = self.channels, ask.get("events", []), ask.get("policy")
         if path == "/api/channels":
             return c.box(ask["bbox"], ev, pol)
         if path == "/api/summary":
-            return c.state(ev, pol).summary
+            return {**c.state(ev, pol).summary, "mode": c.mode}
         if path == "/api/review":
             return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 100000)))
         if path == "/api/ohm":
@@ -192,9 +215,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def main() -> None:
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    print("Reading the network; this takes a minute.", flush=True)
-    Handler.channels = Channels()
+    args = sys.argv[1:]
+    mode = "open"
+    if "--mode" in args:
+        i = args.index("--mode")
+        mode = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    if mode not in ("open", "full"):
+        sys.exit("--mode is open or full")
+    if mode == "full" and not P.EV.restricted_set_available()[0]:
+        sys.exit("full mode needs the restricted evidence on this machine: " + P.EV.restricted_set_available()[1])
+    port = int(args[0]) if args else 8765
+    print(f"Reading the network ({mode} mode); this takes a minute.", flush=True)
+    Handler.channels = Channels(mode)
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", port), functools.partial(Handler, directory=str(ROOT / "docs")))
     print(f"Tracer:  http://localhost:{port}/trace/#cls=canal\n"

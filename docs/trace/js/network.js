@@ -14,7 +14,7 @@
  *   removed             red, DASHED
  *   drawn or adopted    green, solid, white casing
  *   stand-in join       grey-green dots
- *   canal / reservoir   an orange / teal band under the line (the restricted set's flag, the water body)
+ *   canal / reservoir   an orange / teal band under the line (the rule's flag, the water body)
  *   accepted stand-in   gold dashes under the line, between two thin dark rails
  *   edited by you       a pair of dotted dark rails either side of the line; not another glow
  *
@@ -42,7 +42,7 @@ export const STATES = {
   join: { label: 'stand-in join', color: '#74a08a' },
 };
 export const FLAGS = {
-  canal: { label: 'canal (the restricted set)', color: '#f08c00' },
+  canal: { label: 'canal (flagged)', color: '#f08c00' },
   reservoir: { label: 'reservoir', color: '#099268' },
 };
 export const PROXY = '#fcc419';
@@ -262,7 +262,7 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
   function describe(p) {
     const bits = [`${p.name || 'unnamed channel'}: ${STATES[p.state]?.label ?? p.state}`];
     if (p.flag) bits.push(FLAGS[p.flag]?.label ?? p.flag);
-    if (p.decision) bits.push(p.decision === 'proxy' ? 'accepted as a stand-in' : 'marked for removal');
+    if (p.decision) bits.push(p.decision === 'proxy' ? 'accepted as a stand-in' : p.decision === 'done' ? 'reviewed, left as it was' : 'marked for removal');
     if (p.why) bits.push(p.why);
     if (p.km) bits.push(`${Number(p.km).toFixed(2)} km`);
     return bits.join(' - ');

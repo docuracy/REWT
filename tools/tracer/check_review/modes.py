@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     feat = lambda lid: p.evaluate("(id) => window.rewt.net.link(id)?.properties ?? null", lid)
     def px(lon, lat):
         return p.evaluate("([a,b]) => { const q = window.rewt.map.project([a,b]); const r = document.getElementById('map').getBoundingClientRect(); return [q.x + r.left, q.y + r.top]; }", [lon, lat])
-    def settle(): p.wait_for_timeout(900)
+    def settle(): p.wait_for_timeout(2500)
     def lastev(): return (ev() or [None])[-1] if False else sorted(ev(), key=lambda e: (e['created'], e['seq']))[-1]
 
     def click_link(f):

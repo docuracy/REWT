@@ -7,6 +7,8 @@ from __future__ import annotations
 import importlib.util
 import sys
 
+import re
+
 import numpy as np
 import pytest
 
@@ -80,7 +82,7 @@ def test_canal_features_are_the_cut_links_and_stable(P, net):
     import features
     key = P.waterways(net)
     v = P.decide(net, key, "full", P.stats(net, key), P.edge_structures(net, key))
-    f = features.canal_features(net, key, v)
+    f = features.canal_features(net, key, v, made=("cut",))
     assert len(f) > 100
     ids = [x["feature_id"] for x in f]
     assert len(set(ids)) == len(ids) and all(i.startswith("canal:") for i in ids)
@@ -89,6 +91,44 @@ def test_canal_features_are_the_cut_links_and_stable(P, net):
     # Every cut edge is in exactly one feature, and nothing else is.
     assert sorted(every) == sorted(cut)
     assert abs(sum(x["km"] for x in f) - net.length[cut].sum() / 1000) < 1e-6
-    again = features.canal_features(net, key, v)
+    again = features.canal_features(net, key, v, made=("cut",))
     assert ids == [x["feature_id"] for x in again]
     assert all((a["link_idx"] == b["link_idx"]).all() for a, b in zip(f, again))
+
+
+def test_the_open_release_defaults_use_only_open_evidence_and_keep_the_rest_listed(P, net):
+    import features
+    key = P.waterways(net)
+    st, oe = P.stats(net, key), P.edge_structures(net, key)
+    v0 = P.decide(net, key, "open", st, oe)
+    v = features.open_verdicts(net, key, st, oe)
+    assert not v["restricted"].any()
+    moved = v.index[(v0["made"] == "undetermined") & (v["made"] == "cut")]
+    assert len(moved) > 100 and (v.loc[moved, "decided_by"] == "open-default").all()
+    forms = net.e["form"].astype(str).to_numpy()
+    assert (forms[moved.to_numpy()] == "canal").all()          # only what OS draws as canal
+    left = v[v["made"] == "undetermined"]
+    assert len(left) > 0
+    f = features.canal_features(net, key, v)
+    keep = [x for x in f if x["keep"]]
+    assert keep and all(re.fullmatch(r"[0-9a-f]{8}", x["feature_id"].rsplit(":", 1)[1]) for x in f)
+    assert (v.loc[v["decided_by"] == "together", "made"] == "undetermined").all()   # the safeguard holds
+    assert [x["feature_id"] for x in f] == [x["feature_id"] for x in features.canal_features(net, key, v)]
+    ids = [x["feature_id"] for x in f]
+    assert len(set(ids)) == len(ids)
+    assert sorted(np.concatenate([x["link_idx"] for x in keep])) == sorted(left.index.to_numpy())
+
+
+def test_the_open_release_export_is_the_open_network_and_says_so(P, tmp_path):
+    import geopandas as gpd
+    import json
+    import release as RL
+    man = RL.export(tmp_path)
+    assert man["mode"] == "open" and man["restricted_evidence_used"] is False
+    g = gpd.read_file(tmp_path / "rewt-c1550-open.gpkg", layer="links")
+    assert len(g) == man["links"] and g.crs.to_epsg() == 27700
+    assert abs(g.loc[g["connected"], "length_m"].sum() / 1000 + man["adopted_left_out"]["connected_km"] - man["connected_km"]) < 0.5
+    assert not g["origin"].str.contains("adopted|OpenHistoricalMap", case=False).any()
+    assert g["link_id"].is_unique
+    assert json.loads((tmp_path / "manifest.json").read_text())["cutoff_pieces"] == man["cutoff_pieces"]
+    assert man["cutoff_km"] < 1500        # a stand-in suggestion file, when present, has done its work

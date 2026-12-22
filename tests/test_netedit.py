@@ -389,6 +389,7 @@ def test_the_pipeline_reports_what_the_server_shows(model, tmp_path, monkeypatch
 def server(model):
     ch = SV.Channels.__new__(SV.Channels)
     ch.net, ch.key, ch.v, ch.model, ch.base = model.net, model.key, model.v, model, []
+    ch.mode = "open"
     ch.lock, ch.cache, ch._ohm, ch._rv = threading.Lock(), {}, None, None
     SV.Handler.channels = ch
     httpd = SV.http.server.ThreadingHTTPServer(("127.0.0.1", 0), SV.functools.partial(
@@ -642,3 +643,54 @@ def test_rename_names_a_link_and_every_part_of_a_drawn_line(model):
     assert len(got) >= 2 and set(got.values()) == {"Side Channel"}, got
     s = NS.replay(model, [ev(op="rename", link_ids=["nope"], new_name="x")])
     assert s.unused if hasattr(s, "unused") else True
+
+
+def test_reviewed_takes_an_item_off_the_list_and_changes_nothing_else(model):
+    base = NS.replay(model, [])
+    done = NS.replay(model, [ev(op="review", feature_id="cn:test", verdict="done")])
+    assert base.review("canal")["total"] == 1 and done.review("canal")["total"] == 0
+    assert (done.removed == base.removed).all() and (done.connected == base.connected).all()
+    undone = NS.replay(model, [ev(op="review", feature_id="cn:test", verdict="done"),
+                               ev(op="review", feature_id="cn:test", verdict="unset")])
+    assert undone.review("canal")["total"] == 1
+
+
+def test_a_kept_feature_is_listed_but_not_removed_by_the_rule(model):
+    """`keep` (an undetermined stretch in the open release): on the list, in the network, until a verdict."""
+    feats = [{"feature_id": "k:1", "name": "Kept", "kind": "canal", "link_idx": [model.idx["c1"]],
+              "keep": True}]
+    m = NS.Model(model.net, model.key, model.v, feats)
+    s = NS.replay(m, [], "removed")
+    assert s.review("canal")["total"] == 1 and not s.removed[m.idx["c1"]]
+    s = NS.replay(m, [ev(op="review", feature_id="k:1", verdict="remove")], "removed")
+    assert s.removed[m.idx["c1"]] and s.review("canal")["total"] == 0
+
+
+def test_a_suggested_stand_in_keeps_the_link_but_stays_on_the_list_until_a_person_decides(model):
+    base = NS.replay(model, [])
+    sug = ev(op="review", feature_id="cn:test", verdict="proxy", auto=True, why="restores 3 km")
+    s = NS.replay(model, [sug])
+    assert not s.removed[model.idx["c1"]] and base.removed[model.idx["c1"]]      # kept, though the rule removed it
+    assert s.review("canal")["total"] == 1                                       # still to be reviewed
+    assert "suggested stand-in" in s.why(model.idx["c1"])
+    s = NS.replay(model, [sug, ev(op="review", feature_id="cn:test", verdict="remove")])
+    assert s.removed[model.idx["c1"]] and s.review("canal")["total"] == 0
+    s = NS.replay(model, [sug, ev(op="review", feature_id="cn:test", verdict="done")])
+    assert s.review("canal")["total"] == 0
+
+
+def test_a_review_whose_id_has_moved_is_found_by_its_links(model):
+    s = NS.replay(model, [ev(op="review", feature_id="canal:gone:deadbeef", link_ids=["c1"], verdict="proxy")])
+    assert not s.removed[model.idx["c1"]] and not s.unused
+
+
+def test_the_rule_suggests_the_stand_in_that_reconnects_cut_off_water(model):
+    import release as RL
+    s = NS.replay(model, [])
+    assert s.summary["cutoff_km"] > 0
+    got = RL.suggest(s, model, gain_km=0.1, ratio=0.0)
+    assert [g["feature_id"] for g in got] == ["cn:test"] and got[0]["gain_km"] > 0
+    after = NS.replay(model, [ev(op="review", feature_id="cn:test", verdict="proxy", auto=True)])
+    assert after.summary["cutoff_km"] < s.summary["cutoff_km"]
+    assert RL.suggest(NS.replay(model, [ev(op="review", feature_id="cn:test", verdict="remove")]), model,
+                      gain_km=0.1, ratio=0.0) == []                             # a judged feature is left alone

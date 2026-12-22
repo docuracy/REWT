@@ -87,6 +87,8 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       <div style="display:flex;gap:2px;margin-top:3px">
         <button id="reviewproxy" type="button" title="Keep as a stand-in for a lost channel"
           style="${BTN};flex:1 1 auto">Stand-in</button>
+        <button id="reviewdone" type="button" title="Reviewed: leave it as it is (or as you have edited it) and take it off the list"
+          style="${BTN};flex:1 1 auto">Reviewed</button>
         <button id="reviewremove" type="button" title="Take it out of the network"
           style="${BTN};flex:1 1 auto;color:var(--bad,#c92a2a);border-color:var(--bad,#c92a2a)">Remove</button>
         <button id="reviewbreak" type="button" hidden title="Fly to where this piece was cut from the network"
@@ -162,10 +164,11 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       : 'Nothing left here.';
     const cut = kind === 'cutoff';
     showIf($('reviewproxy'), !cut);
+    showIf($('reviewdone'), !cut);
     showIf($('reviewremove'), !cut);
     showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
-    for (const id of ['reviewproxy', 'reviewremove', 'reviewbreak']) $(id).disabled = !it;
+    for (const id of ['reviewproxy', 'reviewremove', 'reviewdone', 'reviewbreak']) $(id).disabled = !it;
     $('reviewbreak').disabled = !it?.break;
     $('reviewskip').disabled = n < 2 || !it;
     paintTabs();
@@ -382,6 +385,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
     if (kind === 'cutoff') return;                  // a piece has no verdict (see the header)
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
+                             link_ids: (it.link_ids ?? []).slice(0, 3),
                              lon: it.lon, lat: it.lat, kind });
     if (ev === null) return;                      // refused (not signed in): nothing changed
     document.dispatchEvent(new CustomEvent('review:changed', { detail: { feature_id: it.feature_id } }));
@@ -402,6 +406,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
   $('reviewnext').onclick = () => step(1);
   $('reviewproxy').onclick = () => verdict('proxy');
   $('reviewremove').onclick = () => verdict('remove');
+  $('reviewdone').onclick = () => verdict('done');
   $('reviewskip').onclick = () => verdict('skip');
   $('reviewbreak').onclick = goBreak;
   $('reviewnear').onclick = () => setNear(!near);

@@ -33,6 +33,7 @@
  * coordinates and provenance. What a trace MEANS belongs to the caller.
  */
 
+import { smoothRun, SMOOTH_DEFAULTS } from './smooth.js';
 import { loadPatch, patchPixel, patchLonLat, centreOnTransect, metresPerPixel } from './ink.js';
 import { snapSegment, LIVEWIRE_DEFAULTS } from './livewire.js';
 import { splineThrough, splineCorners, maxDeviationM, CORNER_DEG, SPLINE_DEFAULTS }
@@ -195,9 +196,10 @@ export function buildCourse(points, { splining = true,
 
 export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
   centring = false, snapping = false, splining = true, snapPx = SNAP_PX_DEFAULT,
-  snapWhere = 'ends' }) {
+  snapWhere = 'ends', smoothInkM = SMOOTH_DEFAULTS.sigmaM }) {
   const state = {
     active: false,
+    smoothInkM,                   // metres of smoothing on followed-ink runs; 0 is off
     /* SNAPPING TO INK IS A SEPARATE SWITCH FROM TRACING: the ink runs out, forks, or is
        crossed by a road, and there the only honest line is the one a person draws. */
     snapping,
@@ -552,7 +554,10 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
         const snap = snapSegment(patch, prev.ll, p.ll);
         state.lastSnap = snap;
         if (snap.snapped && snap.coordinates.length > 2) {
-          push({ ...p, path: snap.coordinates.slice(1, -1), inkMode: snap.mode });
+          /* The run the ink-follow placed is smoothed here, so the line drawn is the line
+             recorded; the clicked points either side stay where they were put. */
+          const run = state.smoothInkM ? smoothRun(snap.coordinates, { sigmaM: state.smoothInkM }) : snap.coordinates;
+          push({ ...p, path: run.slice(1, -1), inkMode: snap.mode });
           return;
         }
       }
@@ -738,6 +743,7 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
     state.patch = null; state.patchKey = null;
     changed();
   }
+  function setSmoothInk(m) { state.smoothInkM = Number(m) > 0 ? Number(m) : 0; }
   function setSnapWhere(w) { state.snapWhere = w === 'all' ? 'all' : 'ends'; state.hover = null; changed(); }
   function setSnapPx(px) {
     state.snapPx = Number.isFinite(px) ? Math.max(0, Math.min(60, px)) : SNAP_PX_DEFAULT;
@@ -749,7 +755,7 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
   function refresh() { if (ensureLayers()) redraw(); else retryLater(); }
 
   return {
-    start, stop, undo, cancel, setCentring, setSnapping, setSplining, setSnapPx, setSnapWhere, refresh,
+    start, stop, undo, cancel, setCentring, setSnapping, setSplining, setSnapPx, setSnapWhere, setSmoothInk, refresh,
     get active() { return state.active; },
     get centring() { return state.centring; },
     get snapping() { return state.snapping; },
@@ -778,6 +784,7 @@ export function createTracer({ map, backdrop, tileSource, snapTargets, onChange,
           snapped_to: pts.map((p) => p.snap),
           ink_segments: where((p) => p.path),
         },
+        inkSmoothedM: pts.some((p) => p.path) ? state.smoothInkM : null,
         /* The tolerance ASKED FOR and the deviation MEASURED, because they are different
            claims and only the second is evidence. */
         splineToleranceM: curved ? state.splineToleranceM : null,

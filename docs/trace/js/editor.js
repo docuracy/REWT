@@ -70,6 +70,7 @@ export const KEYS = [
   ['On the link under the pointer (or selected)', [
     ['P', 'Stand-in for a lost channel'],
     ['X', 'Remove'],
+    ['E', 'Reviewed: leave it as it is and take it off the list'],
     ['U', 'Back to unreviewed'],
   ]],
   ['Drawing', [
@@ -225,6 +226,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     if (p.flag && p.feature_id) {
       add('Stand-in (P)', () => verdict(f, 'proxy'), 'Keep as a stand-in for a lost channel');
       add('Remove (X)', () => verdict(f, 'remove'), 'Take it out of the network');
+      add('Reviewed', () => verdict(f, 'done'), 'Leave it as it is and take it off the review list');
       if (p.decision) add('Unreview (U)', () => verdict(f, 'unset'), 'Back to unreviewed');
     }
     add(p.state === 'removed' ? 'Put back' : 'Delete link', () => deleteLink(f));
@@ -279,7 +281,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     if (!p.flag || !p.feature_id) { say('That link is not a canal or reservoir to review.'); return; }
     const [lon, lat] = middle(f);
     await record({ op: 'review', feature_id: p.feature_id, verdict: v, name: p.name, flag: p.flag,
-                   lon, lat });
+                   link_ids: [p.link_id], lon, lat });
     net.select(null); selection(null);
   }
 
@@ -436,12 +438,12 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     }
     if (key === 'n') { net.show(!net.shown); return; }
     if (e.key === '?') { e.preventDefault(); keyHelp(); return; }
-    if (['p', 'x', 'u'].includes(key) && !tracer().active) {
+    if (['p', 'x', 'u', 'e'].includes(key) && !tracer().active) {
       const f = (hovered?.properties.flag ? hovered : null)
         ?? (net.selected ? net.link(net.selected) : null);
       if (!f) { say('Point at a canal or reservoir link first (or click one).'); return; }
       e.preventDefault();
-      await verdict(f, { p: 'proxy', x: 'remove', u: 'unset' }[key]);
+      await verdict(f, { p: 'proxy', x: 'remove', u: 'unset', e: 'done' }[key]);
     }
   });
 

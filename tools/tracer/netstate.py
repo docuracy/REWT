@@ -40,6 +40,7 @@ for _p in (ROOT, ROOT / "tools" / "precanal", ROOT / "tools" / "tracer"):
 
 import run as P  # noqa: E402
 import traces as TR  # noqa: E402
+from inksmooth import smooth_trace  # noqa: E402
 from rewt import config  # noqa: E402
 
 DP = 5
@@ -168,10 +169,12 @@ class Model:
             kind = RESERVOIR if f.get("kind") == "reservoir" else CANAL
             j = len(self.features)
             self.features.append({"feature_id": f["feature_id"], "name": f.get("name", ""),
-                                  "kind": kind, "idx": idx, "why": f.get("why", "")})
+                                  "kind": kind, "idx": idx, "why": f.get("why", ""),
+                                  "keep": bool(f.get("keep", False))})
             self.feat[idx] = j
             self.flag[idx] = kind
         self.feature_no = {f["feature_id"]: j for j, f in enumerate(self.features)}
+        self.keepf = np.array([f["keep"] for f in self.features] or [False], bool)
         self._info = None
 
     def coast(self) -> np.ndarray:
@@ -294,7 +297,8 @@ class _Work:
         self.alias: dict[str, int] = {}                   # live id -> row, where not the base row
         self.children: dict[str, list[str]] = {}
         self.at_node: dict[int, list[int]] = defaultdict(list)    # extra node -> extra rows
-        self.decision: dict[int, str] = {}                # feature -> proxy | remove
+        self.decision: dict[int, str] = {}                # feature -> proxy | remove | done
+        self.auto: dict[int, str] = {}                    # feature -> why, where the verdict is the rule's suggestion
         self.edited: dict[str, str] = {}
         self.unused: list[dict] = []
         self.count = 0
@@ -364,7 +368,8 @@ class _Work:
         dec = self.decision.get(f) if f >= 0 else None
         if dec == "remove":
             return True
-        return self.policy == "removed" and self.get(r, "flag") > 0 and dec != "proxy"
+        keep = f >= 0 and bool(self.m.keepf[f])         # listed but not removed by the rule
+        return self.policy == "removed" and self.get(r, "flag") > 0 and dec != "proxy" and not keep
 
     def kept(self, r: int) -> bool:
         return not self.get(r, "dead") and not self.removed(r)
@@ -417,8 +422,11 @@ class _Work:
                 best = (d, n)
         near = [(float(shapely.distance(m.net.lines[i], p)), int(i)) for i in
                 m.tree.query(p, predicate="dwithin", distance=snap)]
-        near += [(float(shapely.distance(self.x["line"][j], p)), self.N + j)
-                 for j in range(len(self.x["id"])) if shapely.dwithin(self.x["line"][j], p, snap)]
+        if self.x["line"]:                       # the drawn lines, in one vectorised test
+            drawn = np.empty(len(self.x["line"]), object)
+            drawn[:] = self.x["line"]
+            near += [(float(shapely.distance(drawn[j], p)), self.N + int(j))
+                     for j in np.flatnonzero(shapely.dwithin(drawn, p, snap))]
         near = [(d, r) for d, r in near if r not in exclude and self.kept(r)]
         # THE NEARER OF A NODE AND A LINK, not a node before any line. An end drawn on a channel
         # is on that channel; taking a node up to `snap` (50 m) away instead moved the end to
@@ -481,6 +489,7 @@ class _Work:
             if c is None:
                 self.unused.append({"uuid": e.get("uuid"), "why": "a trace with no line"})
                 return False
+            c = smooth_trace(e, c)        # a trace drawn before the smoothing existed
             return self.draw(e, c, "tr~" + _u8(e), "traced",
                              name=str(TR.field(e, "name", "") or ""), op="trace") is not None
         if act != "edit":
@@ -550,13 +559,25 @@ class _Work:
         if op == "review":
             fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
             j = m.feature_no.get(fid)
+            if j is None:                       # the id has moved: the links it was made on say where
+                for lid in TR.field(e, "link_ids", None) or []:
+                    k = m.idx.get(str(lid))
+                    if k is not None and m.feat[k] >= 0:
+                        j = int(m.feat[k])
+                        break
             if j is None:
                 self.unused.append({"uuid": e.get("uuid"), "why": f"review: no feature {fid}"})
                 return False
-            if verdict in ("proxy", "remove"):
+            if verdict in ("proxy", "remove", "done"):   # done: looked at, left as the rule has it
                 self.decision[j] = verdict
             else:
                 self.decision.pop(j, None)
+            # A suggestion by the rule (`auto`) stands in until a person says something else; it
+            # does not count as reviewed. Any later verdict replaces it.
+            if TR.field(e, "auto", False) and verdict == "proxy":
+                self.auto[j] = str(TR.field(e, "why", "") or "suggested stand-in")
+            else:
+                self.auto.pop(j, None)
             return True
         self.unused.append({"uuid": e.get("uuid"), "why": f"unknown op {op!r}"})
         return False
@@ -590,10 +611,16 @@ class State:
         self.length = np.concatenate([net.length, np.array([ln.length for ln in w.x["line"]], float)])
         code = np.zeros(max(len(m.features), 1), np.int8)
         for j, d in w.decision.items():
-            code[j] = {"proxy": 1, "remove": 2}[d]
+            code[j] = {"proxy": 1, "remove": 2, "done": 3}[d]
         dec = np.where(feat >= 0, code[np.maximum(feat, 0)], 0)
+        autof = np.zeros(max(len(m.features), 1), bool)
+        for j in w.auto:
+            autof[j] = True
+        self.auto_why = dict(w.auto)
+        self.autol = np.where(feat >= 0, autof[np.maximum(feat, 0)], False)
         self.dec, self.feat, self.flag = dec, feat, flag
-        rule = (flag > 0) & (dec != 1) if w.policy == "removed" else np.zeros_like(dec, bool)
+        keepl = np.where(feat >= 0, m.keepf[np.maximum(feat, 0)], False)
+        rule = (flag > 0) & (dec != 1) & ~keepl if w.policy == "removed" else np.zeros_like(dec, bool)
         self.user_removed = user == 1
         removed = (user == 1) | ((user != 2) & ((dec == 2) | rule))
         removed &= ~self.dead
@@ -659,7 +686,12 @@ class State:
         if self.user[i] == 2:
             return "put back by you"
         if self.dec[i] == 1:
+            if self.autol[i]:
+                return "suggested stand-in: " + self.auto_why.get(int(self.feat[i]), "")
             return "kept as a proxy for a lost channel"
+        f = int(self.feat[i])
+        if f >= 0 and self.m.keepf[f] and self.dec[i] == 0:
+            return "no open evidence settles it: kept, listed for review"
         return ""
 
     def link_id(self, i: int) -> str:
@@ -688,7 +720,7 @@ class State:
                 "link_id": lid, "name": self.name(i), "form": self.form(i),
                 "state": self.state(i), "flag": FLAG_NAME[int(self.flag[i])],
                 "feature_id": names[j]["feature_id"] if j >= 0 else "",
-                "decision": {0: "", 1: "proxy", 2: "remove"}[int(self.dec[i])],
+                "decision": {0: "", 1: "proxy", 2: "remove", 3: "done"}[int(self.dec[i])],
                 "why": self.why(i), "edited": self.edited.get(lid, ""),
                 "km": round(float(self.length[i]) / 1000, 3),
                 "connected": bool(self.connected[i])},
@@ -794,7 +826,7 @@ class State:
         p = {"link_id": lid, "state": st, "km": round(float(self.length[i]) / 1000, 2)}
         for k, val in (("name", self.name(i)), ("flag", FLAG_NAME[int(self.flag[i])]),
                        ("feature_id", names[j]["feature_id"] if j >= 0 else ""),
-                       ("decision", {0: "", 1: "proxy", 2: "remove"}[int(self.dec[i])]),
+                       ("decision", {0: "", 1: "proxy", 2: "remove", 3: "done"}[int(self.dec[i])]),
                        ("edited", self.edited.get(lid, "")),
                        ("why", self.why(i) if st != "water" else "")):
             if val:
@@ -816,7 +848,7 @@ class State:
         items = []
         # Reviewed: a verdict, or any hand on its links (put back, remove, delete, split, realign).
         # (A split alone is not: its halves are the same feature, still to be reviewed.)
-        touched = (self.dec != 0) | (self.user != 0)
+        touched = ((self.dec != 0) & ~self.autol) | (self.user != 0)
         hand = {i for i, op in self.edited.items() if op not in ("split", "") and not i.startswith(("tr~", "ohm~"))}
         if hand:
             touched = touched | np.array([str(i) in hand for i in self.ids], bool)

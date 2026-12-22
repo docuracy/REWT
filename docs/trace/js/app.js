@@ -34,6 +34,7 @@ let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `b
 
 const SNAP_KEY = 'rewt_tracer_snap_px';
 const SNAPALL_KEY = 'rewt_tracer_snap_all';
+const SMOOTH_KEY = 'rewt_tracer_smooth_ink';
 const OHM_KEY = 'rewt_ohm_on';
 const CHANGE_MS = 10000;  // how long "−118 km connected, +117 km cut off" stays up
 const VIEW_KEY = 'rewt_net_view';
@@ -505,6 +506,7 @@ async function startMap() {
     snapTargets: () => NET.snapTargets(),
     snapPx: Number($('snappx').value),
     snapWhere: $('snapall').checked ? 'all' : 'ends',
+    smoothInkM: $('smoothink').checked ? Number($('smoothm').value) || 0 : 0,
     splining: $('splining').checked,
     snapping: $('snapping').checked,
     centring: $('centring').checked,
@@ -801,6 +803,15 @@ function boot() {
     if (px !== null) $('snappx').value = px;
   } catch { /* */ }
   try { $('snapall').checked = localStorage.getItem(SNAPALL_KEY) === '1'; } catch { /* */ }
+  const applySmooth = () => TRACER?.setSmoothInk($('smoothink').checked ? Number($('smoothm').value) || 0 : 0);
+  try {
+    const sv = JSON.parse(localStorage.getItem(SMOOTH_KEY) || 'null');
+    if (sv) { $('smoothink').checked = !!sv.on; if (sv.m) $('smoothm').value = sv.m; }
+  } catch { /* */ }
+  $('smoothink').onchange = $('smoothm').onchange = () => {
+    applySmooth();
+    try { localStorage.setItem(SMOOTH_KEY, JSON.stringify({ on: $('smoothink').checked, m: $('smoothm').value })); } catch { /* */ }
+  };
   $('snapall').onchange = () => {
     TRACER?.setSnapWhere($('snapall').checked ? 'all' : 'ends');
     try { localStorage.setItem(SNAPALL_KEY, $('snapall').checked ? '1' : '0'); } catch { /* */ }
@@ -1107,7 +1118,7 @@ const OPS = {
   split: (o) => `split by hand: ${o.name || 'unnamed channel'}`,
   adopt: (o) => `adopted from OpenHistoricalMap: ${o.name || o.ohm_id}`,
   review: (o) => ({ proxy: 'accepted as a stand-in for a lost channel',
-                    remove: 'marked for removal', unset: 'review withdrawn' }[o.verdict]
+                    remove: 'marked for removal', done: 'reviewed, left as it was', unset: 'review withdrawn' }[o.verdict]
                     ?? 'reviewed') + `: ${o.name || o.feature_id}`,
 };
 

@@ -250,9 +250,12 @@ _RESTRICTED_SET = {
 
 
 def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
-           on_edge: np.ndarray, ev: pd.DataFrame | None = None) -> pd.DataFrame:
+           on_edge: np.ndarray, ev: pd.DataFrame | None = None,
+           release: bool = False) -> pd.DataFrame:
     """A verdict per canal-set edge, the evidence that decided it, and a date where one
-    is known (D-116). Indexed by edge."""
+    is known (D-116). Indexed by edge. With `release` (open mode only), what open evidence
+    leaves undetermined gets the release default (`open_default`) before dates are filled,
+    so the default is dated and tested against `precanal.built_before` like any other."""
     assert mode in MODES
     ev = gather(net, key, mode) if ev is None else ev
     judged = {}
@@ -302,6 +305,9 @@ def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
     v = pd.DataFrame(rows, columns=["edge", "waterway", "made", "decided_by", "why"]
                      ).set_index("edge")
     together(net, key, v)
+    if release:
+        assert mode == "open", "the release default is for open mode"
+        v = open_default(net, v)
 
     # Dates, for what was made (D-116): the restricted set, then OHM, then the gazetteers.
     v["opened"], v["opened_source"] = np.nan, ""
@@ -611,6 +617,24 @@ def waterway_table(net: Network, v: pd.DataFrame, st: pd.DataFrame) -> pd.DataFr
     return t.reset_index().sort_values(["cuts_off_km", "km"], ascending=False)
 
 
+def open_default(net: Network, v: pd.DataFrame) -> pd.DataFrame:
+    """The open release's default for what open evidence leaves undetermined (D-126). An edge
+    OS draws as canal form, whose waterway is named as a canal or a navigation, and that
+    `together` did not hold back (removing it does not cut off 1 km or more), is taken as made:
+    `cut`, decided_by `open-default`. Everything else undetermined stays so (kept in the
+    network, listed for review by the tracer). Uses OS form and name only."""
+    forms = net.e["form"].astype(str).to_numpy()
+    v = v.copy()
+    named = v["waterway"].astype(str).str.contains("Canal|Navigation", regex=True) \
+        & ~v["waterway"].astype(str).str.startswith("unnamed ")
+    hit = ((v["made"] == "undetermined") & (v["decided_by"] != "together")
+           & named.to_numpy() & (forms[v.index.to_numpy()] == "canal"))
+    v.loc[hit, "decided_by"] = "open-default"
+    v.loc[hit, "why"] = "canal form, named as a canal or navigation: taken as made by default"
+    v.loc[hit, "made"] = "cut"
+    return v
+
+
 def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge: np.ndarray,
              read: TR.Read | None, tasks: list[dict], quiet: bool = False,
              said: dict[str, str] | None = None, events: list[dict] | None = None,
@@ -627,7 +651,7 @@ def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge:
     other = net.other(key)
     everything = np.ones(len(net.e), bool)
 
-    v = decide(net, key, mode, st, on_edge)
+    v = decide(net, key, mode, st, on_edge, release=(mode == "open"))
     s = stretches(net, key, v)
     t = waterway_table(net, v, st)
     f = {"mode": mode, "today_km": net.km(other & ~net.connected(everything))}
@@ -657,6 +681,7 @@ def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge:
     f["after_traces_km"] = net.km(other & alive & ~net.connected(alive, joins + traced))
     f["traced"] = len(traced)
     if events is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tracer"))
         import netstate as NS                       # the editor's replay (D-125)
         model = model or NS.Model(net, key, v)
         under = []
@@ -668,6 +693,10 @@ def run_mode(net: Network, key: pd.Series, mode: str, st: pd.DataFrame, on_edge:
         f["traced"] = shown.summary["edits"]
         f["replay"] = shown.summary
     say(f"with {f['traced']} {'edit(s) and traced link(s)' if events is not None else 'traced link(s)'} as well: {f['after_traces_km']:,.0f} km unconnected")
+    if events is not None:       # the editor's own measure (England and Wales, water connected today), which differs
+        r = f["replay"]
+        say(f"  the editor's figure for the same log: {r['connected_km']:,.1f} km connected, "
+            f"{r['cutoff_km']:,.1f} km cut off")
 
     t["left_unconnected_km"] = t["waterway"].map(
         left_behind(net, key, alive, joins + traced, other)).round(1)
@@ -744,7 +773,7 @@ def main(argv: list[str] | None = None) -> None:
 
     # The canal tasks are the ones the tracer's list was made from: the fullest evidence,
     # rule joins only. Their ids resolve a skip to the places where the canal cut the water.
-    v_tasks = decide(net, key, modes[-1], st, on_edge)
+    v_tasks = decide(net, key, modes[-1], st, on_edge, release=(modes[-1] == "open"))
     events, where = ([], "") if a.no_traces else events_from(a.traces, a.fetch)
     said = TR.edits(events)
     alive, removed = without(net, cut_mask(net, v_tasks, edits=said))
