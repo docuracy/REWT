@@ -30,5 +30,7 @@ should admit as much. Each region below has a literature that answers it properl
 that region, and the work is to bring those answers into the dataset one region at a
 time.
 
-Which is also why [phased release](../epochs) matters: no edition need wait for all of
-them.
+Which is also why [phased release](../aims#in-what-order) matters: no release need wait for
+all of them. The first, the c.1550 network, waits for none: it takes out the canals and
+reservoirs and leaves the drainage of these landscapes as the modern survey draws it, to be
+undone a region at a time.

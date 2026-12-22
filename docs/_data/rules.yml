@@ -383,12 +383,11 @@ rules:
   statement: Given two points, return the shortest route through the river network and the
     coastal grid together, as a chain of links and cells. Distance first; cost and season
     deferred with the weights they depend on.
-  why: 'Stephen, on what Leigh Shaw-Taylor and Max the restricted set should see the first time they
-    open the viewer: its routing potential. The traversable network is the deliverable and
-    a reachability percentage does not show what it is FOR — a route between two places does,
-    in one gesture. It also tests the network harder than the audit does: a route that cannot
-    be found is a defect AT A PLACE, which is what PLAN.md §6 asks for and what a national
-    share conceals.'
+  why: 'Stephen, on what a historian should see the first time they open the viewer: its routing
+    potential. The traversable network is the deliverable and a reachability percentage does
+    not show what it is FOR — a route between two places does, in one gesture. It also tests
+    the network harder than the audit does: a route that cannot be found is a defect AT A
+    PLACE, which is what PLAN.md §6 asks for and what a national share conceals.'
   status: proposed
   stage: router
   needs:

@@ -1,7 +1,13 @@
-# Temporality: which dates get published
+# Temporality: the dated series, proposed
 
-A reconstruction "between Domesday and 1900" has to say which years it actually draws, and
-why not all of them. This page is that decision and its reasoning.
+**This is later work, and it is not being built now.** The first release is a single
+cross-section, [the network c.1550](aims#in-what-order), before the canals and the
+reservoirs. A series of dated cross-sections between Domesday and 1900 — what the
+project's name promises — is proposed as an extension of that network, in due course.
+
+A series like that has to say which years it would draw, and why not all of them. This page
+is the proposal and its reasoning, kept so that the first release is built in a way that
+does not close it off.
 
 ## Why a continuum is not publishable
 
@@ -51,7 +57,10 @@ rather than a moment mid-transformation.
 served as [`epochs.json`]({{ '/epochs.json' | relative_url }}) for anything outside this
 site.</small>
 
-**And one that is not in the list.** The **modern network** is the datum the whole series is
+**And two that are not in the list.** The **c.1550 network** of the first release is not one
+of these epochs: it takes out the canals and reservoirs and leaves the great drainage
+schemes as the modern survey draws them, so it is a pre-canal network rather than a full
+cross-section at any one date. The **modern network** is the datum the whole series is
 worked back from, and it is published as the first edition. It is not an epoch in the sense
 used here — it draws no historical claim and needs no evidence beyond the survey — but it is
 the cross-section every other one is measured against, and it is dated by the issue of the
@@ -92,20 +101,22 @@ transition.
 independent, and confusing them means either waiting for the research before publishing any
 date, or publishing seven dates of a network that is not yet sound.
 
-**The first edition publishes one epoch. Later editions add both evidence and dates.**
+**The first edition publishes no epoch. Later editions, if the series is taken up, add both
+evidence and dates.**
 
 | edition | what it adds | epochs it supports |
 |---|---|---|
-| **First** | the modern survey repaired into a working drainage network. No historical claim. | the modern network itself |
-| **Second** | old courses from map evidence: the labelled channels, the drowned valleys. [Bounded and countable](scale). | 1900, then 1830 and 1700 |
-| **Third and after** | documentary and cartographic research, released a course at a time. **Never completes.** | + 1600, then 1300 and 1086 |
+| **First** | the modern survey repaired into a working drainage network, and from it the c.1550 network with the canals and reservoirs taken out. | the modern network; c.1550 as a pre-canal network, not as an epoch |
+| **Second** *(proposed)* | old courses from map evidence: the labelled channels, and dates for the canals and drowned valleys the first edition takes out. [Bounded and countable](scale). | 1900, then 1830 and 1700 |
+| **Third and after** *(proposed)* | documentary and cartographic research, released a course at a time. **Never completes.** | + 1600, then 1300 and 1086 |
 
 **An epoch is published when its evidence supports it and not before.** An empty medieval
 map is worse than no medieval map, because it looks like a finding.
 
-**The first edition is not a historical epoch at all**, and labelling it as one would be the
+**The modern network is not a historical epoch at all**, and labelling it as one would be the
 first misreading to invite. It is the modern survey repaired, so the honest date for it is the
-survey's own issue and not a year in the past. 1900 is the earliest date the *map* record
+survey's own issue and not a year in the past. The c.1550 network built from it is dated by
+what it takes out, not by a full reconstruction at that year. 1900 is the earliest date the *map* record
 reaches and the first cross-section that has to be reconstructed — which makes it second-edition
 work, not first.
 
@@ -150,17 +161,12 @@ knows one and not the other:
 | a reservoir completed in 1869 | `start: {in: 1869}` — and the drowned channel's `end: {in: 1869}` |
 | a valley drawn as river on the 1st edition and water on the 2nd | `end: {earliest: 1854, latest: 1894}` |
 | a declared year built that is visibly rounded | `start: {earliest: 1870, latest: 1880}`, `certainty: less-certain` |
-| a waterway already navigable when a survey window opens in 1600 | `start: {latest: 1600}` |
-| navigable at some point, no year given at all | `start: {latest: 1600}` — *the same encoding, honestly* |
 | an attestation with no start date at all | `end` only, **`start` absent** |
 
-The last two rows are the argument for the whole scheme. **A model that requires a start date
+The last row is the argument for the whole scheme. **A model that requires a start date
 forces every source to invent the half it does not have** — which is precisely how a datum
 can come to be fixed by the weakest constraint in the evidence. An absent `start` says
-*nobody knows when this began*, which is true and is a publishable fact. And where a source
-records "already open at the start of my window" and "known to have been navigable once, no
-year", those two carry **identical information**: a plain year column would make one look like
-a date and the other like a hole in the data.
+*nobody knows when this began*, which is true and is a publishable fact.
 
 **It also puts a finding into the data instead of a footnote.** The whole point about the
 pre-Ordnance-Survey mill mapping is that its year is the *map's* year and not the mill's — a
@@ -215,7 +221,8 @@ DOI that looks like a dataset and is not.
 
 ## One consequence worth accepting
 
-The first edition will be a **modern** network, and some readers will take it for a
-historical one whatever the documentation says. The defence is the same as everywhere else
+The c.1550 network is the modern survey with the canals and reservoirs taken out, and some
+readers will take it for a full reconstruction of 1550 whatever the documentation says. The
+defence is the same as everywhere else
 here: every stretch carries what it is and what it rests on, and the map draws the
 difference rather than describing it in a paragraph nobody reads.

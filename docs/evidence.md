@@ -196,7 +196,7 @@ undercount by whatever sits in the Scottish parts of the Tweed and the Border Es
 
 **Some 274 outright assertions** where *Old Course* and *New Cut* are taken together and
 counted by place, which is a small enough number to work through completely, against some
-4,068 judgements, which is not. That difference drives the [release plan](epochs), and
+4,068 judgements, which is not. That difference drives the [release plan](aims#in-what-order), and
 [the scale page](scale) sets out what follows from it.
 
 **And the labels are a lower bound on the sheets.** A surveyor captioned a superseded
@@ -444,21 +444,18 @@ once, which is worth knowing before either is costed separately.
 
 ### Take the method, not the data
 
-Twice now the same answer has come out of a licence problem, and it is worth naming because it
-will come up again. A source that cannot be republished may still be **followed**: its citations
-lead to material that can be retraced independently, and its *method* is not its data.
+One answer keeps coming out of licence problems, and it is worth naming because it will come
+up again. A source that cannot be republished may still have a **method** that can: its method
+is not its data.
 
-- A dated navigation corpus that cannot be redistributed names, section by section, where each
-  course came from. Follow the citation, get the map or the book, and trace it here at
-  six-inch resolution. **The finding travels; the geometry does not.**
-- A sea-routing graph inherits the terms of the coastline it is built over — a derived
-  database of share-alike data is share-alike whatever anyone intends. But the *routing method*
-  carries nothing, and coastlines are interchangeable: several open ones exist, and
-  [Boundary-Line's `high_water`](#terrain) is Open Government Licence and already in hand.
+A sea-routing graph inherits the terms of the coastline it is built over — a derived database
+of share-alike data is share-alike whatever anyone intends. But the *routing method* carries
+nothing, and coastlines are interchangeable: several open ones exist, and [Boundary-Line's
+`high_water`](#terrain) is Open Government Licence and already in hand.
 
 **An author's willingness is not the binding constraint when an input already imposed one**,
-which is the same lesson as the share-alike gazetteers and the safeguarded deposit, arriving
-from a third direction. The corollary is the useful part: **ask what a dataset is made of
+which is the same lesson as the share-alike gazetteers, arriving from another direction. The
+corollary is the useful part: **ask what a dataset is made of
 before asking who owns it.** Sometimes the answer is that the constraint does not bind at all —
 a component can be swapped for an open equivalent, or the encumbered layer covers ground this
 project never enters.
@@ -501,9 +498,8 @@ it is wanted:
   Testable on a single reservoir.
 - **Whether a catalogued deposited plan is the plan for the scheme** — the index finds
   records naming a place; only the document says what it draws.
-- **An openly redistributable dated navigability layer.** The best one that exists is
-  safeguarded, so the project can consult it and cannot publish from it; the towing-path
-  labels are open but undated. Nothing yet fills the gap between them.
+- **An openly licensed, dated navigability layer.** None has been found. The towing-path
+  labels are open but undated.
 
 **And one deliberately deferred.** The *Victoria County History* will often date a mill or a
 reservoir where the maps only locate one, and it is noted here as a fallback rather than
@@ -526,11 +522,10 @@ covering **1539–1720** are open (CC BY) and already declared to this project �
 [seventeenth-century patents for river improvement](https://doi.org/10.6084/m9.figshare.6509855){:target="_blank"} — each recording the Act or patent,
 the undertakers, the tenure taken and a citation per row.
 
-That is the half of the navigation record that is **dated at its start**, which is exactly
-what the attested corpora are not: [Oksanen's records carry no start date and the restricted set's
-window is censored at 1600](#navigation). A grant of powers in 1662 is a firm bound on when
-work *could* have begun, and a firm bound is what the [date model](epochs#how-a-date-is-recorded)
-is built to carry.
+That is the half of the navigation record that is **dated at its start**, which the
+medieval synthesis is not: [Oksanen's records carry no start date](#before-1348). A grant of
+powers in 1662 is a firm bound on when work *could* have begun, and a firm bound is what the
+proposed [date model](epochs#how-a-date-is-recorded) is built to carry.
 
 Their under-used value is different: a compulsory purchase is a legal act over **specific
 ground**, and a new cut had to be located relative to the channel it replaced — so the
@@ -553,25 +548,26 @@ were carried out, and the sources that record what was there before.
 
 ## Navigation
 
-**This is a strand, not an attribute.** The project's name is a pun on *route*, and that is
-not decoration: a great deal of what the modern network looks like was done to make water
-carry things. River improvement in the late seventeenth century was driven above all by the
-need to get **coal** to towns where hauling it overland made it dear — so where a river ran,
-and from when it could be worked, is an input to questions about commerce and
-industrialisation as much as to questions about landscape. A dated navigable network is a
-different object from a dated hydrography, and it is one this project is unusually well
-placed to produce, because navigability is a property of a **route** and this is the only
-open historical river dataset built to be routable at all.
+**This is a strand of the proposed later work, not of the first release.** The c.1550
+network carries no navigability, and nothing in it is dated beyond the cross-section it
+draws. But the project's name is a pun on *route*, and that is not decoration: a great deal
+of what the modern network looks like was done to make water carry things. River
+improvement in the late seventeenth century was driven above all by the need to get
+**coal** to towns where hauling it overland made it dear — so where a river ran, and from
+when it could be worked, is an input to questions about commerce and industrialisation as
+much as to questions about landscape. A dated navigable network is a different object from
+a dated hydrography, and navigability is a property of a **route**: it needs a network that
+can be routed before it can be carried at all.
 
-Three bodies of evidence bear on it, and they fail in complementary ways.
+What follows is the open evidence that bears on it.
 
 ### Before 1348
 
 [Oksanen's *Inland Navigation in England and Wales before 1348*](https://doi.org/10.5284/1057497){:target="_blank"} — the
-scholarly GIS of pre-1348 navigation, deposited with the Archaeology Data Service — is used
-as an **index and a check**: where to look, and whether a trace is corroborated — and **not** as geometry. Merging a
-national synthesis with a traced line means reconciling two orders of accuracy at every
-junction, silently, in exactly the places nobody is looking.
+scholarly GIS of pre-1348 navigation, deposited with the Archaeology Data Service — is to be
+used as an **index and a check**: where to look, and whether a trace is corroborated — and
+**not** as geometry. Merging a national synthesis with a traced line means reconciling two
+orders of accuracy at every junction, silently, in exactly the places nobody is looking.
 
 The numbers behind that judgement: **652 records**, a median continuous part of **3.6 km**,
 and where a course is boundary-derived it sits a median **236 m** from the modern channel.
@@ -579,131 +575,24 @@ That 236 m is the historical signal rather than an error — the boundary rememb
 river was — which is exactly why it should be sharpened by retracing the underlying
 material, not resampled from the synthesis.
 
-One further limitation shapes the whole project's temporality: the corpus carries **no start
-date on any of its 652 records**. A reconstruction leaning on it can only honestly be drawn
-at its terminus, which is how an earlier datum of 1348 came to be fixed by the weakest
-constraint in the evidence. [Escaping that is what frees the date](epochs).
-
-### 1600 to 1948, and the problem with it
-
-Max the restricted set and Leigh Shaw-Taylor's **dynamic GIS of the navigable waterways of England and
-Wales, 1600–1948** ([its owner](https://www.cam.ac.uk/){:target="_blank"}, Cambridge) is the source that does what Oksanen cannot, and
-it is a great deal more substantial than a date field. It carries, per waterway, **the range
-of years for which it is known to be navigable or in commercial use**, distinguishes **natural
-river from improved river from canal**, and broad canal from narrow, and can generate a slice
-for any year in the range. Versions edited for network analysis exist for 1680, 1830 and 1911.
-
-**Measured, rather than taken from its documentation**, it holds some **20,247 km** of
-navigable water, of which **82.6% is engineered** — canal or improved river; a temporal model
-covering roughly **2,801 waterways across 349 years**, in optimistic and pessimistic scenarios,
-of which only **0.3%** fails as bad data; and a vertex spacing of about **82 m**, which is not
-a coarse sketch but essentially the resolution of the modern national product. Navigability in
-it is **testimony, not inference**: there is no flow model, no depth, gradient or lock
-dimension anywhere in it, and each section's status is cited to the navigation literature row
-by row.
-
-**And it has already done, for the Fens, the thing [this project's second edition](scale)
-proposes to do.** In the Great Level it carries 244 sections over 1,590 km, with the medieval
-channels as *separate features on their own courses* rather than as attributes of the modern
-one. The Well Stream — the medieval outfall of the Great Ouse to Wisbech — sits a median
-**1.4 km from any modern watercourse**; Morton's Leam, cut about 1490, sits **1.2 km** away.
-That those are not digitising error is settled by the same dataset: the New Bedford River of
-1652, which still exists, sits **4.3 m** from the modern channel. The pre-drainage courses were
-traced, and they were traced from eighteenth-century and early Ordnance Survey mapping and from
-the Fenland literature.
-
-Two further things in it are unused by anyone. A **craft-capacity grading per section** is an
-independent, evidenced check on modelled channel capacity — the nearest thing to a validation
-set this project's flow model could have. And **665 sections flagged as navigable at some
-earlier point** are a work queue pointing into the pre-1600 period from the other side.
-
-**That is precisely the dated navigability layer this project lacks**, and the terms on which
-it can be had are unresolved rather than closed.
-
-Two routes exist and they say different things about the same data. The **year slices**
-deposited with the UK Data Service — 1820, 1851, 1861, 1881 — are **safeguarded data under
-the End User Licence**, downloadable by registered users, and that licence says in terms that
-*"nothing in this Agreement confers any right to share Data Collections or Dataset(s) derived
-from them"*. **Derived** is the word that matters: it catches a REWT layer built on it as
-surely as a copy, which is disqualifying under [this project's licence rule](#licensing-and-why-this-repository-is-structured-as-it-is).
-
-By the other route, its owner's own catalogue describes those same year slices as *"freely
-available to other researchers"* — but **an access statement is not a redistribution grant**.
-It says who may have the data, not what they may do with it, and no licence is named anywhere
-on the page.
-
-And the dataset that actually carries the dates never reached the UK Data Service at all. The
-catalogue offers a rule for what is shareable — *"datasets with filenames specified are
-available for sharing with others, while datasets without file names are not"* — but as the
-page stands **it lists no filenames for anything**, so by its own criterion nothing is
-offered, and the four year slices are exempt only because their entries say so in words. The
-dynamic 1600–1948 GIS and the three network-analysis layers carry no such sentence. Whether
-the filenames were once there and have been stripped, or the rule describes a practice never
-implemented, it points the same way: **ask, rather than infer.**
-
-**So this is unlike every other negative on this page, because asking would settle it.**
-Domesday fails on licence *and* would not answer the question, so permission buys nothing.
-Here permission buys everything: the source matches the need better than anything else found,
-the depositor is named and contactable, and the work is publicly funded academic output. The
-honest position is **exists, matches precisely, not publishable on the deposited terms, and
-the depositor has not been approached** — with the caveat that its owner records having had no
-funding since 2019 to handle enquiries or distribute data, so an approach should not be
-assumed to be cheap for them.
-
-Until that is resolved it sits with the [*Victoria County History*](#what-has-been-looked-for-and-not-yet-found) in the category this page
-had no room for until recently — **consultable, citable, not republishable**. Consultable in
-fact and not merely in principle: it can be read, measured and allowed to inform a judgement,
-which is why this page can describe what is in it. It can
-corroborate a trace, tell a tracer which reaches were worked in which decades, and settle
-whether a channel is an improvement or a cut. Its lines cannot travel into an export.
-
-**And the framing this project brings to it is not novel, which is worth admitting.** The
-waterways GIS is one item in a corpus built for exactly the commerce-and-industrialisation
-question: multi-modal transport models integrating road, water and coastal routes with
-transhipment costs for c.1680, c.1830 and 1911; the canal returns of 1838; port tonnages and
-flows; a railway GIS. The economic reading of river improvement is an established research
-programme with published GIS behind it. This project's contribution is not the question but
-the **channel**: a traced, dated, routable watercourse network that such work has had to
-approximate.
-
-The distinction it draws between improved river and artificial cut is worth dwelling on: it
-is the same distinction the six-inch surveyors were making with *Old Course* and *New Cut*,
-recorded two centuries earlier and from the legal and commercial record rather than from the
-ground.
-
-### The hole between them
-
-**Neither corpus reaches the sixteenth century, and the gap is structural rather than
-accidental.** Oksanen stops at 1348. The waterways GIS opens its window at 1600 and is
-**left-censored** there: a reach recorded as open in 1600 was *already* open, and the dataset
-says nothing about when. Its flag for reaches known to have been navigable at some earlier
-point carries no year at all.
-
-So **1350 to 1600 is unattested by either**, which covers the late-medieval retreat, the
-Dissolution, and the beginning of the statutory record — three of this project's seven
-epochs. The temporal model must **expose that hole rather than interpolate across it**, which
-is what an absent start date is for: a stretch known to be navigable in 1600 and attested in
-1348 has not thereby been shown to be navigable in 1500.
-
-Filling it is a documentary problem rather than a cartographic one, and the open material
-that speaks to it — customs and port records with years on them — fixes **tidal termini and
-navigation heads** rather than inland courses. That is a real and unmet need, and it is not
-the same as reconstructing sixteenth-century inland navigation.
+One further limitation matters for any dated model: the corpus carries **no start date on
+any of its 652 records**. A reconstruction leaning on it can only honestly be drawn at its
+terminus, which is how an earlier datum of 1348 came to be fixed by the weakest constraint
+in the evidence. [Escaping that is what frees the date](epochs).
 
 ### c.1900, and the one that can be published
 
-The **towing-path labels** in GB1900 are the navigability evidence this project can actually
-redistribute, and this page has until now undersold them by treating them only as a
-tie-breaker between an old course and a new cut. They are more than that. **2,169 labels at
-some 1,724 distinct places in England and Wales** are a direct statement, made on the ground
-by a surveyor, that *this* channel carried traffic — positional, traceable, CC0, and
-attaching to a specific bank of a specific reach.
+The **towing-path labels** in GB1900 are navigability evidence this project can
+redistribute, and they are more than a tie-breaker between an old course and a new cut.
+**2,169 labels at some 1,724 distinct places in England and Wales** are a direct statement,
+made on the ground by a surveyor, that *this* channel carried traffic — positional,
+traceable, CC0, and attaching to a specific bank of a specific reach.
 
 They date nothing on their own: a towpath in 1900 says a channel was worked in 1900 and
-nothing about 1600. What they do is anchor the other two. A reach with a towing path, an
-Oksanen attestation and a the restricted set navigability range is corroborated three ways from three
-independent kinds of record — and a reach with a towpath and nothing else is a question worth
-asking.
+nothing about 1600. What they offer a dated model is an anchor at its latest end, and a
+check on any other record: a reach with a towing path and a medieval attestation is
+corroborated by two independent kinds of record, and a reach with a towpath and nothing else
+is a question worth asking.
 
 ## Terrain
 
@@ -717,10 +606,10 @@ not evidence of any historical course.
 
 ## Licensing, and why this repository is structured as it is
 
-Some material this project can read is **not redistributable** — data derived from
-licensed terrain products, and safeguarded research datasets available under
-end-user agreements. Those can inform a measurement and can never travel in a published
-file.
+Some material is **not redistributable** — data derived from licensed terrain products,
+for instance, and maps or datasets available only under end-user agreements. None of it
+may travel in a published file, and **the c.1550 release is built from open evidence
+only**.
 
 The rule is simple and enforced in code rather than remembered: **a feature whose source
 is not openly licensed cannot reach the published site or any exported product.** The
@@ -731,16 +620,9 @@ its licence, and the exact attribution its publisher requires. That page is gene
 from the manifest the code reads, so it cannot credit something this project has stopped
 using or omit something it has started.
 
-**This repository is now public, and it opened without anything having to be removed from
-it** — which was the point of the rule rather than a happy outcome. The history was scanned
-before it opened: **167 commits and every branch, clean** — no value from an environment file
-ever added or removed, no credential-shaped string ever committed. That cost nothing to
-achieve precisely because the rule had been kept from the first commit; the same scan on a
-repository where it had not been would have been the beginning of the work rather than the
-end of it. Nothing was carried
-across from earlier work except deliberately and after checking, and the check was the
-cheaper of the two possible orders: deciding what a source permits before reading it costs
-an hour, and deciding afterwards costs the work built on it.
+Nothing was carried across from earlier work except deliberately and after checking, and
+the check was the cheaper of the two possible orders: deciding what a source permits before
+reading it costs an hour, and deciding afterwards costs the work built on it.
 
 **One question this project has had to answer rather than dodge: is a traced line a
 derivative of the sheet it was traced from?** A contributor working in the [tracing
@@ -771,4 +653,4 @@ provenance.
 |---|---|
 | [The rebuilt landscapes](regions/) | region by region: the schemes, their dates, and the records behind them |
 | [The scale of the work](scale) | what these counts imply about who can do the work |
-| [Temporality](epochs) | which dates the evidence can support |
+| [Temporality](epochs) | the dated series proposed as later work |

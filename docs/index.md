@@ -2,16 +2,28 @@
 
 **Rivers of England and Wales, Temporally.**
 
-A reconstruction of the river network of England and Wales as it stood at a series of
-dated cross-sections between Domesday and 1900 — built so that the water in it can
-actually get to the sea.
+An openly licensed river network of England and Wales as it stood **about 1550**, before
+the canals and the reservoirs, built so that the water in it can actually get to the sea.
 
 It starts from the river as it is **today**. The base network is the current Ordnance
 Survey product, reissued twice a year, and the first thing built from it is a modern
 network in which water can be followed from any stretch to the tide. That carries no
-historical claim whatever. The historic cross-sections are then worked *backwards* from
-it against dated evidence — so 1900 is where the map record begins, not where the
-dataset stops.
+historical claim whatever. The c.1550 network is then worked *backwards* from it: the
+canals are taken out, the valleys drowned by reservoirs are traced from maps made before
+the dams, and wherever that leaves water with no way out, the older course is traced from
+the sheets or, where a canal took over a river's line, the canal's line is kept to stand in
+for it, so that every stretch still reaches the sea.
+
+**One simplification is deliberate.** The drainage of the Fens and the Levels is
+mostly later than 1550 and is not yet undone: those channels stand as the modern survey
+draws them, and [the rebuilt landscapes](regions/) explain why that is a separate and much
+larger task.
+
+**The first release is that one cross-section, and it uses open evidence only.** A dated
+series of cross-sections, the network at several dates between Domesday and 1900, is what
+the name promises and is [proposed as later work](epochs), not built now. Max the restricted set's
+dataset of the navigable waterways of England and Wales exists, and extending this network
+into a temporal model, in due course, is the proposal.
 
 ---
 
@@ -23,17 +35,18 @@ any headwater to the tide. That distinction turns out to matter more than it sou
 [the methodology](methodology) explains why.
 
 A network rather than a set of lines is what makes the interesting questions askable at
-all. Because every reach carries a modelled flow, a fall and — where the evidence allows — a
-[dated navigability](evidence#navigation), the same dataset answers *where could water be made
-to work* and *what could be carried, from where, at what cost*. Those are questions about
+all. A network the water can be followed through can carry a modelled flow and a fall on
+every reach, and from those the questions become *where could water be made to work* and,
+later, *what could be carried, from where, at what cost*. Those are questions about
 milling, settlement and industrialisation rather than about rivers, and no open dataset has
 been able to put them on the same lines.
 
-It is assembled from open, evidenced sources — the modern [Ordnance Survey](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}
-network, [GB1900](https://maps.nls.uk/projects/gb1900/){:target="_blank"} volunteer transcriptions of Victorian map labels, [historic sheets](https://maps.nls.uk/os/6inch-england-and-wales/){:target="_blank"}
-traced by hand, and the documentary record of drainage and navigation works — with **every
-line carrying what it rests on**. Where the evidence runs out, the map is meant to show that it has run
-out.
+It is assembled from open sources only — the modern [Ordnance Survey](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}
+network with its names and its forms of watercourse, the [UK reservoir
+inventory](https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38){:target="_blank"}, [GB1900](https://maps.nls.uk/projects/gb1900/){:target="_blank"} volunteer transcriptions of Victorian map labels,
+[OpenHistoricalMap](https://www.openhistoricalmap.org/){:target="_blank"} where an element's licence allows, public gazetteers, and
+[historic sheets](https://maps.nls.uk/os/6inch-england-and-wales/){:target="_blank"} traced by hand — with **every line carrying what it rests on**.
+Where the evidence runs out, the map is meant to show that it has run out.
 
 ## Why it is difficult
 
@@ -52,7 +65,7 @@ changed.
 | [Methodology](methodology) | how the network is built, and why the order of work is the finding |
 | [Evidence](evidence) | the sources, what each can and cannot say, and their licences |
 | [The rebuilt landscapes](regions/) | the Fens, the Humber, Somerset and the rest — where the modern channel is worthless, and what records survive |
-| [Temporality](epochs) | which dates get published, and why an epoch is a build rather than a filter |
+| [Temporality](epochs) | the dated series proposed as later work, and how a date would be recorded |
 | [The scale of the work](scale) | how much can be done in house, and where volunteers become necessary |
 | [The tracer](tracer) | the tool contributors will draw with, and why it is built that way |
 | [Sources](sources) | every dataset used, its licence, and the credit it requires |
@@ -62,9 +75,10 @@ changed.
 
 **What exists is recorded with the releases**, on [the repository](https://github.com/docuracy/REWT){:target="_blank"}, and not restated here — a
 page that describes the state of a thing is wrong from the first time the thing changes, and
-goes on looking authoritative while it is. The shape of the plan is [editions and
-epochs](epochs): the first edition is the modern survey repaired into a network water can be
-followed through, and it makes no historical claim at all.
+goes on looking authoritative while it is. The shape of the plan is in [the aims](aims): the
+modern survey repaired into a network water can be followed through, which makes no
+historical claim at all; then the c.1550 network built from it; and only after that, if it is
+taken up, a dated series.
 
 **The same applies to every figure on these pages.** Each is of the build it was taken from
 and says so; the audit published with the data is the authority. A number written into a page

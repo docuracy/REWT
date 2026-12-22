@@ -233,6 +233,16 @@ exception is named with a reason.
 
 Only once the modern network is sound, because a traced course must attach to something.
 
+**The first use of this phase is the c.1550 network.** Each canal and reservoir is identified
+from open evidence — the survey's own names and forms of watercourse, the reservoir
+inventory, public gazetteers — and marked rather than deleted, so the modern network can
+still be had. What the marks leave is then tested the same way the modern network was: can
+every stretch still reach the sea? Where it cannot, the course the water took before the
+canal or the dam is traced from the earliest sheet that shows it, or, where a canal took
+over a river's bed, the canal's line is kept to stand in for the river. Each removal and each
+stand-in is a judgement on the record, open to review, and the release marks every stand-in
+and every traced line as such.
+
 **From the maps.** [Victorian six-inch sheets](https://maps.nls.uk/os/6inch-england-and-wales/){:target="_blank"} label some channels outright as
 superseded — *Old Course*, *New Cut* — and [GB1900](https://maps.nls.uk/projects/gb1900/){:target="_blank"}, a volunteer transcription of every label on
 them, has made those statements searchable.
@@ -398,19 +408,20 @@ killed. And the model's fall comes from a national terrain surface that cannot s
 a leat, so it under-reads exactly the sites where a modest stream was engineered into a usable
 head.
 
-### The comparison this makes possible for the first time
+### The comparison a later, dated network would make possible
 
 Water power and navigable water are usually studied apart, because no dataset has carried
-both. This one is built to: the same network holds a modelled discharge, a fall, and a
-[dated navigability](evidence#navigation), reach by reach.
+both. A routable network is the precondition: it can hold a modelled discharge and a fall
+reach by reach, and the proposed [dated extension](epochs) would add
+[navigability](evidence#navigation) to the same lines. The first release does not carry it.
 
-That allows a question worth asking directly. **Before coal, the determinant of a settlement's
+That would allow a question worth asking directly. **Before coal, the determinant of a settlement's
 success may have been the power available to it rather than the water route out of it** —
 grinding, fulling, forging and sawing are things a place did for itself, while navigation
 mattered most once there was bulk to move and, above all, coal to bring in. Which of the two
 better explains where places grew, and when the answer changes, is an empirical question that
-has wanted a dataset rather than an argument. This project does not settle it; it is the first
-thing to put both variables on the same lines.
+has wanted a dataset rather than an argument. This project would not settle it; it would put
+both variables on the same lines.
 
 ---
 
@@ -441,5 +452,5 @@ committed text file with its evidence, not in code.
 | [The rules](rules) | every general rule the build works to, in the order they apply, with what each one waits on |
 | [The rebuilt landscapes](regions/) | the regions where the modern channel is worthless, and the sources that record what was there before |
 | [The scale of the work](scale) | how much is bounded, how much is not, and who does it |
-| [Temporality](epochs) | which dates get published, and why an epoch is a build rather than a filter |
+| [Temporality](epochs) | the dated series proposed as later work, and how a date would be recorded |
 | [Evidence](evidence) | what each source can and cannot say |
