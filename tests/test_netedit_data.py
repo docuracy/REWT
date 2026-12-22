@@ -119,7 +119,7 @@ def test_the_open_release_defaults_use_only_open_evidence_and_keep_the_rest_list
     assert sorted(np.concatenate([x["link_idx"] for x in keep])) == sorted(left.index.to_numpy())
 
 
-def test_the_open_release_export_is_the_open_network_and_says_so(P, tmp_path):
+def test_the_open_release_export_is_the_open_network_and_says_so(P, net, tmp_path):
     import geopandas as gpd
     import json
     import release as RL
