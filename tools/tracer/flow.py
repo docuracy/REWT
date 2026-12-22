@@ -10,6 +10,9 @@
     node pairs that only the editor knows;
   * the estuary and cross-border links that the England-and-Wales clip drops, but which the water
     needs to reach an outlet, are written and marked `context`;
+  * `water` says whether a link drains, is cut off (on the review list: it was connected in the modern
+    network) or is isolated (it never was: lakes and streams OS draws with no outlet; not a defect of
+    this work, not on the review list, and the flow model should leave it out);
   * each link names the outlet its water leaves by, and how its direction was decided.
 
 DIRECTION. OS's direction (with the repair stage's reversals) is kept wherever it works. Links with
@@ -183,7 +186,7 @@ def export(out: Path | None = None) -> dict:
         if kind[j] == 1:
             line = shapely.LineString([s.xy[int(fu[k])], s.xy[int(fv[k])]])
             r = {"link_id": "join:" + ids.line(list(line.coords), "join"), "name": "", "form": "join",
-                 "origin": "join (stands for a gap of the survey)", "connected": True}
+                 "origin": "join (stands for a gap of the survey)", "connected": True, "water": "drains"}
         else:
             line = model.net.lines[i] if i < N else s.x_lines[i - N]
             if B["flip"][j]:
@@ -191,7 +194,8 @@ def export(out: Path | None = None) -> dict:
             derived = i >= N and str(s.origin[i]) == "survey"
             r = {"link_id": s.link_id(i), "name": s.name(i), "form": s.form(i),
                  "origin": ("OS Open Rivers (split)" if derived else "OS Open Rivers") if i < N or derived
-                           else str(s.origin[i]), "connected": bool(s.connected[i])}
+                           else str(s.origin[i]), "connected": bool(s.connected[i]),
+                 "water": "drains" if s.connected[i] else ("cut off" if s.lost[i] else "isolated")}
         sc = "free"
         if kind[j] == 0:
             sc = {"os": "os", "two-way": "two-way", "free": "assigned"}[str(src[j])]
@@ -237,7 +241,8 @@ def export(out: Path | None = None) -> dict:
                                                           np.concatenate([gl.from_node[rooted], gl.to_node[rooted]])).sum()),
                    "rooted_self_loops": int(((gl["from_node"] == gl["to_node"]).to_numpy() & rooted).sum()),
                    "unrooted_links_in_directed_cycles": int((ck["cycle"] & ~rooted).sum())},
-        "unlisted_unconnected_km": round(float(gl.loc[~gl["connected"] & ew_m, "length_m"].sum()) / 1000, 1),
+        "isolated": [int((gl["water"] == "isolated").sum()), km((gl["water"] == "isolated").to_numpy())],
+        "cut_off_to_review": [int((gl["water"] == "cut off").sum()), km((gl["water"] == "cut off").to_numpy())],
         "events_replayed": len(B["events"]),
     }
     (out / "flow.json").write_text(json.dumps(man, indent=2), encoding="utf-8")

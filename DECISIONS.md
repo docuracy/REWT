@@ -5177,9 +5177,9 @@ broken toward the nearer outlet. The DEM is not consulted (D-007). Result on the
 flipped against OS, no rooted link without a path to an outlet, no rooted sink, one rooted self-loop
 (an OS link 581 m long whose ends coincide). `tests/test_flow.py` has fixtures that make each check fail.
 
-**What is still open before it is a flow model:** (1) 1,404 km is unconnected, of which only 815 km is on
-the review list: the other 589 km was never connected in the modern network either (lakes, isolated
-streams) and needs a decision, list it or class it isolated; (2) 44 basin systems have more than one
+**What is still open before it is a flow model:** (1) 1,404 km is unconnected, of which 815 km is on
+the review list; the other 589 km was never connected in the modern network either, and is classed
+`water = isolated` in the flow file (Stephen, 22 Dec 2026), not listed and left out of the flow model; (2) 44 basin systems have more than one
 outlet (Humber, Severn/Wye/Avon, Thames), so a flow model needs a per-basin terminal rule; (3) 1,006
 nodes divide the flow (braids, distributaries), and a main-stem or split rule belongs to the flow
 model; (4) traced and level-canal directions are assigned from the network, not surveyed; (5) the Fens
