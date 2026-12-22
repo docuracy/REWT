@@ -63,7 +63,7 @@ MODES = ("open", "full")
 _NOT_COUNTED = tuple(config.param("inland.excluded_basins"))
 
 _EDGES = """
-SELECT e.edge_id, e.link_id, e.from_node, e.to_node, e.length_m, e.form, e.origin,
+SELECT e.edge_id, e.link_id, e.from_node, e.to_node, e.length_m, e.form, e.origin, e.mode,
        coalesce(l.name, '') AS name, ST_AsWKB(l.geom) AS wkb,
        coalesce(s.in_scope, false) AS in_scope, s.basin_id,
        coalesce(r.reaches_tidal, false) AS tidal,

@@ -5160,3 +5160,28 @@ Done in the tool (`docs/trace/js/smooth.js`, the "Smooth followed ink" option, r
 **Suggested stand-ins and the export (22 Dec 2026).** The release default alone left 2,049.8 km cut off (the old open run, which left 548 km of canal in unlisted, had 686 km). `tools/tracer/release.py standins` finds, greedily, the removable canal and reservoir features whose restoring reconnects cut-off water (at least 1 km of water per km kept, 1 km minimum), 65 of them, 154 km kept (a chain of removed stretches counts as one choice: Dijkstra over their km), and writes them as `review` events with `auto: true` to `data/interim/precanal/traces/rule-standins.jsonl`. They keep the link in the network, show as "suggested stand-in: restores N km of cut-off water for M km kept", and stay on the review list until a person gives a verdict, which replaces them. Cut-off falls to 815.4 km in 170 pieces. Looser limits buy little: at 0.5 km of water per km kept, 191 km kept gives 784 km; at 0.1, 329 km kept gives 743 km. The largest remaining piece (432 km, the Irwell basin) is cut off by Manchester Ship Canal links the user removed by hand, which the rule does not undo; the rest are 168 small pieces that need a trace or a verdict. `release.py export` writes `data/interim/precanal/release/rewt-c1550-open.gpkg` and `manifest.json` (open mode only; three adopted OpenHistoricalMap lines, 5.6 km, are left out unless asked for). `tools/precanal/run.py --open` and the server give the same replay. The pipeline's own "unconnected" figure counts all other water, not England and Wales alone, so it is larger; the editor's figure is printed beside it.
 
 Review events now carry `link_ids`, and a review whose feature id has moved is found by them. `open_default` runs before dating and honours the `together` safeguard.
+
+**D-127 — The flow-ready export, and what "linked to the sea" means (22 Dec 2026).**
+Two audits (Opus; Fable, independently) of whether finishing the review yields a network a flow model
+can use. Both said no, for reasons the editor's "connected" figure hides: it is an *undirected* test, it
+counts 86 joins that exist only as node pairs (median 105 m, up to 1.4 km), and the release file carried
+no node ids and no direction. Opus also corrected a figure of mine: 12,310 km that "could not drain" was
+almost all an artefact of clipping to England and Wales; the real direction faults in connected water are
+about 355 km, 204 km of them in OS as built. `tools/tracer/flow.py` (D-127) now writes
+`rewt-c1550-open-flow.gpkg` (links and nodes) and `flow.json`: every link has `from_node`/`to_node`
+and its line runs downstream; joins are explicit `join` links; a link carries its `outlet_node` and a
+`direction_source` (os, os-flipped, two-way, assigned); estuary links outside the England-and-Wales
+clip that the water needs are written and marked `context`. Direction is one Dijkstra from the outlets
+(a step against a fixed link costs 1,000, so the fewest OS directions are flipped), then loops are
+broken toward the nearer outlet. The DEM is not consulted (D-007). Result on the current log: 99.5 km
+flipped against OS, no rooted link without a path to an outlet, no rooted sink, one rooted self-loop
+(an OS link 581 m long whose ends coincide). `tests/test_flow.py` has fixtures that make each check fail.
+
+**What is still open before it is a flow model:** (1) 1,404 km is unconnected, of which only 815 km is on
+the review list: the other 589 km was never connected in the modern network either (lakes, isolated
+streams) and needs a decision, list it or class it isolated; (2) 44 basin systems have more than one
+outlet (Humber, Severn/Wye/Avon, Thames), so a flow model needs a per-basin terminal rule; (3) 1,006
+nodes divide the flow (braids, distributaries), and a main-stem or split rule belongs to the flow
+model; (4) traced and level-canal directions are assigned from the network, not surveyed; (5) the Fens
+and Levels stay as modern; (6) Till/Tweed/Liddel Water reach the sea only through Scotland; (7) all
+suggested stand-ins and undetermined canal features must be judged first.
