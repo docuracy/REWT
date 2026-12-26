@@ -37,3 +37,9 @@ Files: `data/interim/precanal/release/rewt-c1550-open-flow.gpkg` (+ `flow.json`)
 - Tidal links (4,231 km) and lakes (1,579 km) need a rule: flow passes through, not accumulates.
 - The 1,347 traced and assigned-direction links (1,073 km) and 215 joins have a plausible, not surveyed,
   direction.
+
+## Re-run after the second review (export 87, 3,189 events replayed)
+115,336 links, 94,779 km, 892 outlets. Every link has a path to an outlet: links without a path 0, cut off 0,
+isolated 0, rooted sinks 0, directed cycles 0, self-loops 0. Direction faults 1 and the loose ends are closed.
+Still open from above: uphill links (2), missing elevation (3), divergences (4), and the whole of the
+flow-model list. The loop at Ray Gut was deleted.
