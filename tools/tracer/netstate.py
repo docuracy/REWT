@@ -938,6 +938,24 @@ class State:
             del d["_c"]
         return {"kind": kind, "total": len(items), "items": items[:limit]}
 
+    def patch(self, link_id: str) -> dict:
+        """The water this link is part of, for the editor's Wipe: every link of its piece still in
+        the network, but only when the piece reaches no outlet. A piece that does is a river system,
+        and wiping it is refused. Hand-drawn and adopted lines stay (they are the user's work)."""
+        at = np.flatnonzero(self.ids == str(link_id))
+        if not len(at):
+            return {"error": "no such link"}
+        r = int(at[0])
+        if not self.alive[r]:
+            return {"removed": True, "link_ids": [], "km": 0.0}
+        if self.connected[r]:
+            return {"connected": True, "link_ids": [], "km": 0.0}
+        mine = self.alive & (self.piece[self.u] == self.piece[self.u[r]])
+        take = mine & (self.origin == "survey")
+        return {"link_ids": [str(i) for i in self.ids[take]],
+                "km": round(float(self.length[take].sum()) / 1000, 2),
+                "kept_drawn": int((mine & ~take).sum())}
+
     def diff(self, before: "State") -> dict:
         """What changed from `before` to this state, link by link (by id, so split children and
         drawn lines compare too): water newly cut off, and water newly reaching an outlet. Each

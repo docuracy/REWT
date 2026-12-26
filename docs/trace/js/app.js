@@ -516,6 +516,12 @@ async function startMap() {
   EDITOR = createEditor({
     map: MAP, tracer: () => TRACER, net: NET,
     record, undoLast, say: refuse,
+    piece: async (linkId) => {
+      const r = await fetch('/api/piece', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link_id: linkId, events: await netEvents(), policy: { flagged: $('policy').value } }) });
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    },
     ohmShown: () => Boolean(OHM?.shown?.()),
     onMode: () => clearRefusal(),
   });

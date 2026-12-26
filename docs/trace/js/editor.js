@@ -51,6 +51,8 @@ const TOOLS = {
     + 'stretch goes.' },
   rename: { key: 'm', hint: 'Rename: click a link (a drawn line: the whole line), type its name, '
     + 'press Enter.' },
+  wipe: { key: 'w', hint: 'Wipe: click a link of water cut off from the sea to take out it AND every link '
+    + 'connected to it that is still in the network (one edit; Ctrl+Z withdraws it). Refused on water that reaches the sea.' },
   delete: { key: 'd', hint: 'Delete: click a link to take it out; click a removed one to put it back.' },
 };
 
@@ -61,6 +63,7 @@ export const KEYS = [
     ['R', 'Realign: click a link, then draw where it really runs'],
     ['S', 'Split a link where you click'],
     ['D', 'Delete: click a link to take it out, a removed one to put it back'],
+    ['W', 'Wipe: a link of cut-off water, and all the water connected to it'],
     ['B', 'Put back: click a removed link'],
     ['I', 'Stand-in: click a canal or reservoir link'],
     ['K', 'Remove: click a link (a canal or reservoir: its whole stretch)'],
@@ -99,7 +102,7 @@ export const KEYS = [
 const NOTICE_MS = 5000;
 
 export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown = () => false,
-                               onMode = () => {} }) {
+                               onMode = () => {}, piece = null }) {
   const $ = (id) => document.getElementById(id);
   let mode = null;
   let target = null;        // Realign: the link being redrawn (a feature)
@@ -297,6 +300,23 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     net.select(null); selection(null);
   }
 
+  /** Wipe: this link and the rest of its cut-off water, in one recorded edit. */
+  async function wipe(f, e) {
+    const p = f.properties;
+    if (p.state === 'removed') { tell('Already removed.'); return; }
+    if (!piece) { say('Wipe needs the network server.'); return; }
+    let j;
+    try { j = await piece(p.link_id); } catch { say('No answer from the network server.'); return; }
+    if (j.connected) { say('That link reaches the sea. Wipe takes out water cut off from it, not a river system.'); return; }
+    if (!j.link_ids?.length) { tell('Nothing left there to wipe.'); return; }
+    const [lon, lat] = here(f, e) ?? middle(f);
+    await record({ op: 'delete', link_ids: j.link_ids, to: 'remove',
+                   name: `${j.link_ids.length} links, ${j.km} km of cut-off water`, lon, lat });
+    net.select(null); selection(null);
+    tell(`Wiped ${j.link_ids.length} links (${j.km} km)`
+      + (j.kept_drawn ? `; ${j.kept_drawn} drawn line${j.kept_drawn > 1 ? 's' : ''} kept` : '') + '.');
+  }
+
   /* ── clicks ──────────────────────────────────────────────────────────────────── */
 
   /** An OHM line under this point, while the OHM layer is shown: that click is ohm.js's. */
@@ -315,7 +335,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     const f = net.at(e.point, { removed: mode !== 'realign' });
     if (!f) { if (!mode) { net.select(null); selection(null); } return; }
     const p = f.properties;
-    const needsDetail = ['split', 'delete', 'realign'].includes(mode)
+    const needsDetail = ['split', 'delete', 'realign', 'wipe'].includes(mode)
       || (mode === 'remove' && !(p.flag && p.feature_id && p.decision !== 'remove'));
     if (needsDetail && !net.detailed) {
       say('Zoom in to about z10 to use this tool: the whole-country view is simplified.');
@@ -328,6 +348,8 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       if (p.state === 'removed') { say('That link is removed; put it back first.'); return; }
       const ll = here(f, e);
       await record({ op: 'split', link_id: p.link_id, lon: ll[0], lat: ll[1], name: p.name });
+    } else if (mode === 'wipe') {
+      await wipe(f, e);
     } else if (mode === 'delete') {
       await deleteLink(f, e);
     } else if (mode === 'putback') {

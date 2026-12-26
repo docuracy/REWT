@@ -14,6 +14,7 @@ Serves `docs/` and a JSON API, all `POST` (the contract is DESIGN-D125.md):
                                              60 km gets the overview (`overview: true`): the larger
                                              rivers and every cut-off piece, simplified
     /api/summary    {events, policy}         connected / cut-off km after the log
+    /api/piece      {link_id, events, policy}   the cut-off water a link is part of (Wipe)
     /api/review     {kind, events, policy}   unreviewed canal / reservoir / cut-off features
     /api/ohm        {bbox, events}           OpenHistoricalMap channels, unlinked, adoptable
     /api/reservoir  {feature_id}             a reservoir's outline
@@ -179,6 +180,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return {**c.state(ev, pol).summary, "mode": c.mode}
         if path == "/api/review":
             return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 100000)))
+        if path == "/api/piece":
+            return c.state(ev, pol).patch(str(ask["link_id"]))
         if path == "/api/ohm":
             return c.ohm(ask["bbox"], ev, pol)
         if path == "/api/reservoir":
@@ -198,7 +201,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_error(403)
             return
         if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm",
-                             "/api/reservoir", "/api/diff"):
+                             "/api/reservoir", "/api/diff", "/api/piece"):
             self.send_error(404)
             return
         try:

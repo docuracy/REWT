@@ -701,3 +701,16 @@ def test_the_isolated_queue_is_a_review_kind_and_disjoint_from_cut_off(model):
     iso, cut = s.review("isolated"), s.review("cutoff")
     assert iso["kind"] == "isolated" and cut["kind"] == "cutoff"
     assert not ({i["feature_id"] for i in iso["items"]} & {i["feature_id"] for i in cut["items"]})
+
+
+def test_wipe_names_the_cut_off_patch_and_refuses_water_that_reaches_the_sea(model):
+    s = NS.replay(model, [])
+    j = s.patch("b1")
+    assert "b1" in j["link_ids"] and not j.get("connected") and j["km"] == pytest.approx(1.0, abs=0.01)
+    assert s.patch("r1").get("connected") is True and s.patch("r1")["link_ids"] == []
+    assert s.patch("c1").get("removed") is True
+    assert s.patch("no-such").get("error")
+    # one delete of the patch takes it all out in one event, and nothing is cut off any more
+    after = NS.replay(model, [ev(op="delete", link_ids=j["link_ids"], to="remove")])
+    assert states(after)["b1"] == "removed" and after.summary["cutoff_km"] == 0.0
+    assert after.patch("b1").get("removed") is True
