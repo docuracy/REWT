@@ -92,6 +92,18 @@ def main() -> None:
     final = jump.reshape(shape)
     lab = np.where(ground, chan.ravel()[final.ravel()].reshape(shape), 0)       # 0: no channel reached
     del final, jump, nxt, idx
+    # Land whose water reaches the sea within 250 m of a tidal link drains to that link: the estuaries are
+    # not ground, so their channels were dropped above and the cells beside them were left unrouted
+    from scipy import ndimage
+    tidal = links.form.to_numpy() == "tidalRiver"
+    tid = rasterize(((g, i + 1) for i, (g, t) in enumerate(zip(links.geometry, tidal)) if t),
+                    out_shape=shape, transform=tr, fill=0, dtype="int32")
+    dist, near = ndimage.distance_transform_edt(tid == 0, return_distances=True, return_indices=True)
+    take = ground & (lab == 0) & (dist <= 5.0)
+    lab[take] = tid[near[0][take], near[1][take]]
+    tidal_taken = float(take.sum()) * 2500.0 / 1e6
+    del dist, near, tid
+    print(f"{tidal_taken:,.0f} km2 beside tidal links given to them", flush=True)
     np.save(OUT / "label.npy", lab.astype(np.int32))
     # rainfall and runoff per cell
     P1, info = rainfall_mm()
@@ -139,7 +151,7 @@ def main() -> None:
     out["channel_cells"] = np.bincount(chan[isch], minlength=m + 1)[1:]
     out.to_parquet(OUT / "local.parquet")
     man = {"rain": info, "ground_km2": ground_area / 1e6, "labelled_km2": float(area[1:].sum()) / 1e6,
-           "unrouted_km2": unrouted / 1e6, "ew_ground_km2": ew_ground / 1e6, "ew_unrouted_km2": ew_unrouted / 1e6, "nonfinite_rain_cells": nan_rain,
+           "tidal_edge_km2": tidal_taken, "unrouted_km2": unrouted / 1e6, "ew_ground_km2": ew_ground / 1e6, "ew_unrouted_km2": ew_unrouted / 1e6, "nonfinite_rain_cells": nan_rain,
            "links_with_no_cell": int((out.channel_cells == 0).sum()),
            "links_with_area": int((out.local_area_km2 > 0).sum())}
     (OUT / "catchments.json").write_text(json.dumps(man, indent=2))

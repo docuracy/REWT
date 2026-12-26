@@ -199,7 +199,8 @@ def build(model=None, events=None):
     tid = np.zeros(s.n, bool)
     tid[U[form == "tidalRiver"]] = tid[V[form == "tidalRiver"]] = True
     tid[net.outlets] = True
-    z, zsrc, zsig = EL.fill(s.xy, z0, tid, U, V)
+    isout = np.zeros(s.n, bool); isout[net.outlets] = True
+    z, zsrc, zsig = EL.fill(s.xy, z0, tid, U, V, isout)
     # a chain's heights tilt the price of turning a link: cheap where they contradict it (3 sigma), dear
     # where they agree. They never turn a link by themselves.
     usable = np.isin(form, ["inlandRiver"]) & fixed
@@ -270,6 +271,12 @@ def export(out: Path | None = None) -> dict:
         else:
             line = model.net.lines[i] if i < N else s.x_lines[i - N]
             if B["flip"][j]:
+                line = shapely.reverse(line)
+            # the line RUNS from `from_node` to `to_node`: some survey lines are drawn against their own
+            # node order (the repair stage swapped the nodes and kept the line), so check the ends
+            a0 = np.hypot(*(np.array(line.coords[0]) - s.xy[int(fu[k])]))
+            a1 = np.hypot(*(np.array(line.coords[-1]) - s.xy[int(fu[k])]))
+            if a1 < a0:
                 line = shapely.reverse(line)
             derived = i >= N and str(s.origin[i]) == "survey"
             r = {"link_id": s.link_id(i), "name": s.name(i), "form": s.form(i),

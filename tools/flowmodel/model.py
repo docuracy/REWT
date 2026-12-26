@@ -40,14 +40,20 @@ OUT = ROOT / "data/interim/flow"
 BDL = ROOT / "data/raw/os_boundary_line/extracted/Data/bdline_gb.gpkg"
 IDD = next((ROOT / "data/raw/ada_idd").glob("*.gpkg"), None)
 YEAR = 365.25 * 86400
+STUB_M = 100.0                      # a branch this short from its outlet carries no share of a split
+DRAINS = r"Hundred Foot|Bedford River|Sixteen Foot|Forty Foot|Middle Level|Counter Drain|Hobhole|Welland Outfall|Sutton Gault|Vermuyden|Sixteen-Foot|Forty-Foot|New Cut|Nene Washes|Ouse Washes"
 GWENT = shapely.box(300000, 170000, 350000, 200000)          # the Gwent Levels, E and N (m)
 
 
-def accumulate(n, fu, fv, local):
+def accumulate(n, fu, fv, local, share=None):
     """Order nodes by the directed graph and pass `local` (per link) down: returns (flow per link,
-    split_above per link). `fu`, `fv` index nodes. Links in cycles (none expected) are not reached."""
+    split_above per link, nodes ordered). `fu`, `fv` index nodes. Links in cycles (none expected) are not
+    reached. At a node that divides, the flow goes to the links leaving it in proportion to `share`."""
     m = len(fu)
     out = np.bincount(fu, minlength=n)
+    # each link's share of what reaches its upstream node: even unless `share` (weights per link) says
+    w = np.ones(m) if share is None else np.asarray(share, float)
+    wsum = np.bincount(fu, weights=w, minlength=n)
     indeg = np.bincount(fv, minlength=n).astype(int)
     order_l = np.argsort(fu, kind="stable")
     start = np.searchsorted(fu[order_l], np.arange(n + 1))
@@ -60,7 +66,7 @@ def accumulate(n, fu, fv, local):
         a = dq.popleft(); done += 1
         ks = order_l[start[a]:start[a + 1]]
         for k in ks:
-            q[k] = local[k] + inflow[a] / out[a]
+            q[k] = local[k] + inflow[a] * w[k] / wsum[a]
             split[k] = splitin[a] or out[a] > 1
             b = fv[k]
             inflow[b] += q[k]; splitin[b] |= split[k]
@@ -103,18 +109,34 @@ def main() -> dict:
         managed |= shapely.contains(u, mid)
     zf = N.z_m.to_numpy()[fu]
     managed |= shapely.contains(GWENT, mid) & (zf < 8)
-    stand_in = (L.form.isin(["join"]) | L.origin.isin(["traced", "adopted"]) | (L.form == "canal")).to_numpy()
+    # connectors the survey made to join stranded water (form None), joins, traced and adopted lines, canal proxies
+    stand_in = (L.form.isin(["join"]) | L.form.isna() | (L.form == "None") | L.origin.isin(["traced", "adopted"]) | (L.form == "canal")).to_numpy()
+    # the big drained-fen cuts are 17th-century or later, in land the districts do not cover
+    managed |= L.name.fillna("").str.contains(DRAINS, case=False, regex=True).to_numpy()
+    # ---- the split rule: no water down a stub ----
+    # An outlet can stand a few metres down a side branch (a tidal stub at Richmond on the Thames). A branch
+    # that reaches an outlet within STUB_M and has a sibling that goes further gets no share (as premodern
+    # rivers had it: "no water into a branch that does not drain"); the sibling takes it all.
+    from scipy.sparse.csgraph import dijkstra
+    lens = L.length_m.to_numpy()
+    rev = coo_matrix((lens + 1e-6, (fv, fu)), shape=(n, n)).tocsr()
+    to_out = dijkstra(rev, directed=True, indices=np.flatnonzero(outl_all := N.outlet.to_numpy()), min_only=True)
+    reach = lens + to_out[fv]                                    # from the link's start to the nearest outlet
+    outdeg = np.bincount(fu, minlength=n)
+    stub = (reach < STUB_M) & (outdeg[fu] > 1)
+    longest = np.zeros(n); np.maximum.at(longest, fu, np.where(stub, 0.0, reach))
+    stub &= longest[fu] >= STUB_M                                # a node whose every branch is short keeps them all
+    share = np.where(stub, 0.0, 1.0)
     # ---- accumulate ----
     local_m3s = loc.local_runoff_m3yr.to_numpy() / YEAR
     local_area = loc.local_area_km2.to_numpy()
     local_scot = loc.local_area_scotland_km2.to_numpy()
-    q, split, done = accumulate(n, fu, fv, local_m3s)
-    A, _, _ = accumulate(n, fu, fv, local_area)
-    S, _, _ = accumulate(n, fu, fv, local_scot)
+    q, split, done = accumulate(n, fu, fv, local_m3s, share)
+    A, _, _ = accumulate(n, fu, fv, local_area, share)
+    S, _, _ = accumulate(n, fu, fv, local_scot, share)
     tidal = (L.form == "tidalRiver").to_numpy()
-    rain = np.where(loc.local_area_km2 > 0, loc.local_rain_cells_mm_sum / np.maximum(loc.local_area_km2 * 1e6 / 2500, 1), np.nan)
     out = L.copy()
-    ok = ~via
+    ok = np.ones(len(L), bool)          # values are kept for every link; `flow_scope` / `confidence` say which to ignore
     out["flow_scope"] = np.where(via, "via_scotland", "england_wales")
     out["area_km2"] = np.where(ok, np.round(A, 3), np.nan)
     out["area_scotland_km2"] = np.where(ok, np.round(S, 3), np.nan)
@@ -123,6 +145,7 @@ def main() -> dict:
     out["local_q_m3s"] = np.round(local_m3s, 5)
     out["runoff_mm"] = np.where(ok & (A > 0), np.round(q * YEAR / np.maximum(A * 1e6, 1) * 1000, 0), np.nan)
     out["tidal"] = tidal
+    out["stub_branch"] = stub
     out["split_above"] = split
     out["managed"] = managed
     out["stand_in"] = stand_in
@@ -137,7 +160,7 @@ def main() -> dict:
     # an independent route to the same flows: solve (I - P^T) x = local on the link graph (P = even split)
     from scipy.sparse import identity
     from scipy.sparse.linalg import spsolve
-    outdeg = np.bincount(fu, minlength=n)
+    wsum_nodes = np.bincount(fu, weights=share, minlength=n)
     starts = {}
     for k in range(len(L)):
         starts.setdefault(int(fu[k]), []).append(k)
@@ -146,7 +169,7 @@ def main() -> dict:
     for k in range(len(L)):                 # link k feeds every link leaving its to-node, 1/outdeg each
         b = int(fv[k])
         for j in starts.get(b, ()):
-            rows.append(j); cols.append(k); vals.append(1.0 / outdeg[b])
+            rows.append(j); cols.append(k); vals.append(share[j] / wsum_nodes[b])
     M = identity(len(L), format="csc") - coo_matrix((vals, (rows, cols)), shape=(len(L), len(L))).tocsc()
     q2 = spsolve(M, local_m3s)
     solver_gap = float(np.max(np.abs(q2 - q) / np.maximum(np.abs(q), 1e-9)))
@@ -163,6 +186,7 @@ def main() -> dict:
         "second_solver_max_relative_gap": solver_gap,
         "england_wales_ground_km2": round(cm["ew_ground_km2"], 1),
         "england_wales_unrouted_km2": round(cm["ew_unrouted_km2"], 1),
+        "stub_branches": int(stub.sum()),
         "unrouted_share_pct": round(100 * cm["ew_unrouted_km2"] / cm["ew_ground_km2"], 2),
         "links_with_no_channel_cell": cm["links_with_no_cell"],
         "links_flow_below_own_local": int((q[ok] < local_m3s[ok] - 1e-9).sum()),

@@ -5272,3 +5272,16 @@ and 85% within a factor 1.5. With the rainfall shuffled over the links the media
 the c.1550 climate and land cover are not modelled; tidal compensation is not computed; the per-link
 runoff constant of Turc has not been tested against independent gauges in near-natural basins beyond the 27;
 `premodern-rivers` held a width-based split we have not re-derived.
+
+**D-130 amendments after a Fable review (26 Dec 2026).** (1) A tidal stub at Richmond (an outlet 44 m down a
+side branch) took half the Thames under an even split: a branch that reaches an outlet within 100 m, with a
+longer sibling, now takes no share (`stub_branch`, 9 links); the Thames mouth is 13,210 km2 and 101 m3/s.
+(2) Land draining to the sea within 250 m of a tidal link is given to that link (703 km2); 5,535 km2 (3.7% of
+England and Wales) still reaches the sea beside no mapped channel. (3) Link lines now run from `from_node` to
+`to_node` (360 ran backwards). (4) Heights: outlets and tidal nodes with no LiDAR are 0 m (`sea-assumed`,
+1,701 nodes), applied before Terrain 50, which has values over some tidal water. (5) Links that drain through
+Scotland keep their values; `flow_scope` and `confidence = excluded` say they are to be ignored (584 links,
+501 km; the Till system is wholly English but joins the border Tweed, whose context links lie in Scotland: a
+judgement for the user). (6) Connectors with form `None` and the post-1600 fen cuts are `stand_in` / `managed`.
+(7) The NRFA area figure that counts is the distance-only match (57% within 5% of 408 gauges); the 92% was
+obtained by choosing the link nearest the gauge's area and is optimistic.
