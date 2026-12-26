@@ -5285,3 +5285,9 @@ Scotland keep their values; `flow_scope` and `confidence = excluded` say they ar
 judgement for the user). (6) Connectors with form `None` and the post-1600 fen cuts are `stand_in` / `managed`.
 (7) The NRFA area figure that counts is the distance-only match (57% within 5% of 408 gauges); the 92% was
 obtained by choosing the link nearest the gauge's area and is optimistic.
+
+**Tidal extent (26 Dec 2026).** OS Open Rivers' `tidalRiver` form is not the whole tidal reach. OpenMap Local
+(OGL, held) draws `tidal_water` polygons, a `tidal_boundary` and `foreshore`: 865 links (135 km) it puts in tidal
+water OS calls inland, and 17 of OS's tidal links it does not. The flow-model file now carries `tidal` (OS's
+label) and `tidal_extent` (OS's or inside OpenMap Local's tidal water, 30 m): 7,604 links. A flag only; flows
+are unchanged. Not done: an upstream tidal limit from heights against mean high water (no open MHW surface held).

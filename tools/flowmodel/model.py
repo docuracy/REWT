@@ -135,6 +135,12 @@ def main() -> dict:
     A, _, _ = accumulate(n, fu, fv, local_area, share)
     S, _, _ = accumulate(n, fu, fv, local_scot, share)
     tidal = (L.form == "tidalRiver").to_numpy()
+    # the tidal extent as OS draws it elsewhere: OpenMap Local `tidal_water` (OGL), 30 m tolerance. OS Open
+    # Rivers calls some of this water inland (865 links, 135 km, mostly the top of estuaries and tidal creeks)
+    tw = gpd.read_file(ROOT / "data/raw/os_open_map_local/extracted/Data/opmplc_gb.gpkg", layer="tidal_water")
+    twb = shapely.buffer(shapely.union_all(tw.geometry.values), 30.0)
+    shapely.prepare(twb)
+    tidal_mapped = shapely.contains(twb, mid)
     out = L.copy()
     ok = np.ones(len(L), bool)          # values are kept for every link; `flow_scope` / `confidence` say which to ignore
     out["flow_scope"] = np.where(via, "via_scotland", "england_wales")
@@ -144,7 +150,8 @@ def main() -> dict:
     out["local_area_km2"] = np.round(local_area, 4)
     out["local_q_m3s"] = np.round(local_m3s, 5)
     out["runoff_mm"] = np.where(ok & (A > 0), np.round(q * YEAR / np.maximum(A * 1e6, 1) * 1000, 0), np.nan)
-    out["tidal"] = tidal
+    out["tidal"] = tidal                             # OS Open Rivers' own label
+    out["tidal_extent"] = tidal | tidal_mapped       # OS's label or inside OpenMap Local's tidal water
     out["stub_branch"] = stub
     out["split_above"] = split
     out["managed"] = managed
@@ -187,6 +194,8 @@ def main() -> dict:
         "england_wales_ground_km2": round(cm["ew_ground_km2"], 1),
         "england_wales_unrouted_km2": round(cm["ew_unrouted_km2"], 1),
         "stub_branches": int(stub.sum()),
+        "tidal_links_os": int(tidal.sum()), "tidal_extent_links": int((tidal | tidal_mapped).sum()),
+        "tidal_extent_added_by_openmap_km": round(float(L.length_m[tidal_mapped & ~tidal].sum()) / 1000, 1),
         "unrouted_share_pct": round(100 * cm["ew_unrouted_km2"] / cm["ew_ground_km2"], 2),
         "links_with_no_channel_cell": cm["links_with_no_cell"],
         "links_flow_below_own_local": int((q[ok] < local_m3s[ok] - 1e-9).sum()),
