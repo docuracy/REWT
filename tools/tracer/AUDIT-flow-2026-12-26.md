@@ -43,3 +43,11 @@ Files: `data/interim/precanal/release/rewt-c1550-open-flow.gpkg` (+ `flow.json`)
 isolated 0, rooted sinks 0, directed cycles 0, self-loops 0. Direction faults 1 and the loose ends are closed.
 Still open from above: uphill links (2), missing elevation (3), divergences (4), and the whole of the
 flow-model list. The loop at Ray Gut was deleted.
+
+## The flow model built on it (D-130)
+Elevation filled (no -9999; 14,254 nodes from Terrain 50), seaward orientation with reversal flags, catchments
+re-burned with this network, rainfall and Turc runoff, even-split accumulation, Scotland, drainage districts
+and tidal flags. Conservation exact, second solver agrees. NRFA plausibility: area within 5% at 92% (matched by
+area) or 57% (matched by distance only); flow median ratio 0.91 at 27 uninfluenced gauges. See D-130.
+Run order: `tools/tracer/flow.py`, `tools/flowmodel/condition.py`, `catchments.py`, `model.py`, `validate.py`.
+Outputs: `release/rewt-c1550-open-flowmodel.gpkg` and `flowmodel.json`.

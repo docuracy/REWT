@@ -50,3 +50,25 @@ def test_checks_can_fail():
 def test_water_with_no_outlet_is_left_unrooted_not_invented():
     flip, root, fu, fv = _chain([0, 3], [1, 4], [True, True], [4], 5)
     assert root[0] == -1 and root[1] == 4
+
+
+def test_a_bifurcation_that_closes_no_loop_keeps_its_direction():
+    # 0 -> 1, then 1 -> 2 and 1 -> 3 (a split), both on to outlets 2 and 3: nothing is flipped
+    u, v = np.array([0, 1, 1]), np.array([1, 2, 3])
+    flip, root, tree, dist = F.orient(4, u, v, np.array([True] * 3), np.array([2, 3]))
+    assert not flip.any()
+    fu, fv = np.where(flip, v, u), np.where(flip, u, v)
+    assert not F.check(4, fu, fv, np.array([2, 3]))["no_drain"].any()
+
+
+def test_a_loop_of_fixed_links_is_broken_at_a_link_that_runs_uphill_and_the_reason_is_recorded():
+    # outlet 0; 0<-1<-2 is the way down; 2 -> 3 -> 1 is a side path that rejoins above and closes a loop
+    # 1 -> 2 is fixed AGAINST the way down, so it must turn; the loop 2->3->1->2 is then broken too
+    u, v = np.array([1, 2, 2, 3, 1]), np.array([0, 1, 3, 1, 2])
+    why = np.empty(5, object)
+    flip, root, tree, dist = F.orient(4, u, v, np.array([True] * 5), np.array([0]), why=why)
+    fu, fv = np.where(flip, v, u), np.where(flip, u, v)
+    ck = F.check(4, fu, fv, np.array([0]))
+    assert not ck["cycle"].any() and not ck["no_drain"].any()
+    assert (why[flip] != "").all() and set(why[flip]) <= {"topology", "cycle"}
+

@@ -43,15 +43,20 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools" / "precanal"), str(ROOT / "tools" 
 FLIP_COST = 1000.0
 
 
-def orient(n, u, v, fixed, outlets):
+def orient(n, u, v, fixed, outlets, flip_cost=None, why=None):
     """For links (u→v) with `fixed` direction flags, the flow direction that drains to `outlets`.
     Returns (flip, root, tree): flip[i] True when link i should run v→u; root[i] the outlet node its
-    water leaves by (-1 if none reachable); tree[i] True when the link is on the outlet tree."""
+    water leaves by (-1 if none reachable); tree[i] True when the link is on the outlet tree.
+    `flip_cost` (per link, default FLIP_COST) is what flipping a fixed link costs: lower where a height
+    series contradicts it, higher where it agrees. The DEM only ever tilts the choice between routes
+    (D-007): a link is not turned on height alone. `why`, if given, is filled in as a str array:
+    'topology' for a fixed link flipped to drain, 'cycle' for one flipped to break a loop."""
     m = len(u)
     # Arcs of the search, from the node nearer the outlet to the one further: a link traversed WITH
     # its flow costs 1, against it FLIP_COST (a free link: 1 either way).
     a = np.concatenate([v, u]); b = np.concatenate([u, v])
-    w = np.concatenate([np.ones(m), np.where(fixed, FLIP_COST, 1.0)])
+    fc = np.full(m, FLIP_COST) if flip_cost is None else np.asarray(flip_cost, float)
+    w = np.concatenate([np.ones(m), np.where(fixed, fc, 1.0)])
     lid = np.concatenate([np.arange(m), np.arange(m)])
     df = pd.DataFrame({"a": a, "b": b, "w": w, "l": lid})
     df = df[df.a != df.b].sort_values("w").drop_duplicates(["a", "b"])
@@ -71,13 +76,25 @@ def orient(n, u, v, fixed, outlets):
     du, dv = dist[u], dist[v]
     flip[off] = (dv[off] > du[off]) & np.isfinite(du[off])
     root = np.where(np.isfinite(dist[u]) & np.isfinite(dist[v]), srcs[u], -1)
-    # A braid can close a loop of fixed links. Break each off the tree, toward the nearer outlet.
-    for _ in range(8):
-        cyc = check(n, np.where(flip, v, u), np.where(flip, u, v), src)["cycle"] & ~tree
+    if why is not None:
+        why[:] = ""
+        why[tree & fixed & flip] = "topology"
+    # A braid can close a loop. Water runs down `dist` (its cost to an outlet, which falls strictly along
+    # every tree link), so a cycle must contain a link that runs UP it. Turn the off-tree links that do,
+    # inside the cycles only, and repeat: this ends, each pass removing the uphill links of the loops, and
+    # it leaves every bifurcation that does not close a loop as the survey drew it.
+    for _ in range(m + 1):
+        fu, fv = np.where(flip, v, u), np.where(flip, u, v)
+        cyc = check(n, fu, fv, src)["cycle"] & ~tree
         if not cyc.any():
             break
-        toward = np.isfinite(dist[u]) & (dist[v] > dist[u])        # stored u→v runs away from an outlet
-        flip = np.where(cyc, toward, flip)
+        up = (dist[fu] < dist[fv]) | ((dist[fu] == dist[fv]) & (fu < fv))
+        turn = cyc & up
+        if not turn.any():                       # every link of the loop is level: break the lowest-numbered
+            turn = np.zeros(m, bool); turn[np.flatnonzero(cyc)[0]] = True
+        if why is not None:
+            why[turn & fixed] = "cycle"
+        flip = flip ^ turn
     return flip, root, tree, dist
 
 
@@ -99,6 +116,50 @@ def check(n, u, v, outlets, nlinks=None):
     size = np.bincount(lab, minlength=ncomp)
     cyc = (size[lab[u]] > 1) | (u == v)
     return {"no_drain": ~drains, "sinks": sinks, "cycle": cyc}
+
+
+def chains(n, u, v):
+    """Chains of links joined at nodes where exactly two links meet: (chain id, sign) per link, sign +1
+    when the link is stored in the direction of walking from the chain's first end, and the two end
+    nodes of each chain. A closed ring has no end and is left at -1."""
+    m = len(u)
+    deg = np.bincount(np.concatenate([u, v]), minlength=n)
+    at = [[] for _ in range(n)]
+    for i in range(m):
+        at[int(u[i])].append(i); at[int(v[i])].append(i)
+    cid = np.full(m, -1); sign = np.zeros(m, int); ends = []
+    for start in np.flatnonzero(deg != 2).tolist():
+        for i0 in at[start]:
+            if cid[i0] >= 0:
+                continue
+            c = len(ends); node = start; i = i0
+            while True:
+                cid[i] = c
+                fwd = int(u[i]) == node
+                sign[i] = 1 if fwd else -1
+                nxt = int(v[i]) if fwd else int(u[i])
+                if deg[nxt] != 2 or u[i] == v[i]:
+                    ends.append((start, nxt)); break
+                node = nxt
+                i = next(j for j in at[node] if j != i)
+                if cid[i] >= 0:
+                    ends.append((start, nxt)); break
+    return cid, sign, ends
+
+
+def height_evidence(n, u, v, z, sigma, usable):
+    """Per link, the fall a chain's heights give along the link's STORED direction (u -> v), in metres, and
+    the chain's sigma: positive means the heights agree with the stored direction. NaN where the link is not
+    on a chain, or not `usable` (lakes, tidal water, canals, joins carry no height evidence)."""
+    cid, sign, ends = chains(n, u, v)
+    fall = np.full(len(u), np.nan); sig = np.full(len(u), np.nan)
+    for c, (a, b) in enumerate(ends):
+        rows = np.flatnonzero(cid == c)
+        if not len(rows) or not usable[rows].all() or not np.isfinite(z[a]) or not np.isfinite(z[b]):
+            continue
+        d = z[a] - z[b]; sg = float(np.hypot(sigma[a], sigma[b]))
+        fall[rows] = d * sign[rows]; sig[rows] = sg
+    return fall, sig
 
 
 def build(model=None, events=None):
@@ -131,7 +192,23 @@ def build(model=None, events=None):
         src = np.concatenate([src, np.full(len(J), "free")])
     kind = np.concatenate([np.zeros(len(idx), int), np.ones(len(J), int)])
     rowid = np.concatenate([idx, np.full(len(J), -1)])
-    flip, root, tree, dist = orient(s.n, U, V, fixed, net.outlets)
+    # heights: LiDAR where the sweep has them, then Terrain 50, the sea at 0 m, then the neighbours
+    from tools.flowmodel import elevation as EL
+    z0 = np.concatenate([net.z, np.full(max(s.n - net.n, 0), np.nan)])
+    form = np.array([s.form(int(i)) if k == 0 else "join" for i, k in zip(rowid, kind)], object)
+    tid = np.zeros(s.n, bool)
+    tid[U[form == "tidalRiver"]] = tid[V[form == "tidalRiver"]] = True
+    tid[net.outlets] = True
+    z, zsrc, zsig = EL.fill(s.xy, z0, tid, U, V)
+    # a chain's heights tilt the price of turning a link: cheap where they contradict it (3 sigma), dear
+    # where they agree. They never turn a link by themselves.
+    usable = np.isin(form, ["inlandRiver"]) & fixed
+    fall, fsig = height_evidence(s.n, U, V, z, zsig, usable)
+    cost = np.full(len(U), FLIP_COST)
+    cost[np.isfinite(fall) & (fall < -3 * fsig)] = FLIP_COST * 0.2
+    cost[np.isfinite(fall) & (fall > 3 * fsig)] = FLIP_COST * 3.0
+    why = np.empty(len(U), object)
+    flip, root, tree, dist = orient(s.n, U, V, fixed, net.outlets, cost, why)
     flowU = np.where(flip, V, U); flowV = np.where(flip, U, V)
     # which links are exported: England and Wales, plus the tree path to the outlet of each
     ew = np.concatenate([s.ew[idx], np.zeros(len(J), bool)])
@@ -159,6 +236,7 @@ def build(model=None, events=None):
     keep = (keep & (kind == 0)) | jk
     return dict(model=model, s=s, events=events, idx=idx, U=U, V=V, fixed=fixed, src=src, kind=kind,
                 rowid=rowid, flip=flip, root=root, tree=tree, flowU=flowU, flowV=flowV, keep=keep,
+                z=z, zsrc=zsrc, zsig=zsig, fall=fall, fsig=fsig, why=why, form=form,
                 ew=ew & (kind == 0))
 
 
@@ -205,15 +283,24 @@ def export(out: Path | None = None) -> dict:
             sc = "os-flipped"
         elif flip[j] and not fixed[j]:
             sc = "assigned" if sc == "free" else sc
+        stored = float(B["fall"][j]) if np.isfinite(B["fall"][j]) else np.nan
+        along = -stored if flip[j] else stored                       # the chain's fall along the FINAL direction
+        zf, zt = B["z"][fu[k]], B["z"][fv[k]]
         r.update({"from_node": nid[remap[fu[k]]], "to_node": nid[remap[fv[k]]],
                   "direction_source": sc,
+                  "reversed": bool(flip[j] and fixed[j]),
+                  "reversal_reason": str(B["why"][j] or "") if (flip[j] and fixed[j]) else "",
+                  "uphill_m": round(float(max(0.0, zt - zf)), 1) if np.isfinite(zf) and np.isfinite(zt) else None,
+                  "dem_flag": bool(np.isfinite(along) and along < -3 * B["fsig"][j]),
+                  "direction_confidence": ("low" if (flip[j] and fixed[j]) or sc in ("free", "assigned")
+                                           else "medium" if (np.isfinite(along) and along < -3 * B["fsig"][j]) else "high"),
                   "context": bool(not B["ew"][j]) and kind[j] == 0,
                   "outlet_node": (ids.point(*s.xy[int(B["root"][j])]) if B["root"][j] >= 0 else ""),
                   "length_m": round(float(line.length), 1)})
         rows.append(r); geoms.append(line)
     gl = gpd.GeoDataFrame(rows, geometry=geoms, crs="EPSG:27700")
     ng = gpd.GeoDataFrame({"node_id": nid, "outlet": outl[used],
-                           "z_m": np.round(np.nan_to_num(np.concatenate([model.net.z, np.full(max(s.n - model.net.n, 0), np.nan)])[used], nan=-9999.0), 1)},
+                           "z_m": np.round(B["z"][used], 1), "z_source": B["zsrc"][used], "z_sigma_m": B["zsig"][used]},
                           geometry=[shapely.Point(*s.xy[k]) for k in used], crs="EPSG:27700")
     oi = remap[model.net.outlets]
     ck = check(len(used), remap[fu], remap[fv], oi[oi >= 0])

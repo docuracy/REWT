@@ -1080,3 +1080,25 @@ sources:
       A first request returned HTTP 403 from the Azure gateway and every request since has
       returned 200 across four User-Agents. The user-agent theory was tested and was wrong;
       it was transient. Retry rather than conclude.
+
+  - id: haduk_grid_rainfall
+    title: "HadUK-Grid Gridded Climate Observations on a 1 km grid over the UK, v1: annual rainfall"
+    publisher: Met Office, via CEDA
+    url: https://doi.org/10.1002/gdj3.78
+    stage: 2
+    licence: Open Government Licence v3
+    attribution: >-
+      Met Office; Hollis, D., McCarthy, M., Kendon, M., Legg, T., Simpson, I. (2019) HadUK-Grid - A new UK
+      dataset of gridded climate observations. Geoscience Data Journal, doi:10.1002/gdj3.78. Contains Met
+      Office data (c) Crown copyright.
+    access: open
+    redistribution: permitted
+    format: ["netcdf"]
+    crs: EPSG:27700
+    cache_path: data/raw/haduk_grid/
+    note: >-
+      Thirty annual files, 1961-1990 (rainfall_hadukgrid_uk_1km_ann_YYYY01-YYYY12.nc), the baseline of the
+      flow model (D-130). Not the rainfall of c.1550. The files were copied from a sibling checkout's
+      download (public CEDA data under OGL; the user authorised that, 26 Dec 2026); the data paper's DOI above is the
+      record; the CEDA catalogue entry (CEDA login) is where to re-download, and its address is not
+      recorded here because it was not verified.

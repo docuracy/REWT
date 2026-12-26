@@ -7,7 +7,7 @@
 # `notes` is not projected: it is written for the implementer. See /evidence.
 generated_from: conf/sources.yml
 generator: tools/docs/sources_page.py
-count: 16
+count: 17
 unsettled_count: 1
 unsettled:
 - &id001
@@ -98,6 +98,21 @@ sources:
   checksum: e29eca60885b5cc896a5d3ccdfd127dea3317b2d0bf7edc84a0be629b7dc61ae
   redistribution_label: permitted
   link: https://www.visionofbritain.org.uk/downloads/GB1900_final_raw_dump_july_2018.zip
+- id: haduk_grid_rainfall
+  title: 'HadUK-Grid Gridded Climate Observations on a 1 km grid over the UK, v1: annual rainfall'
+  publisher: Met Office, via CEDA
+  url: https://doi.org/10.1002/gdj3.78
+  licence: Open Government Licence v3
+  attribution: Met Office; Hollis, D., McCarthy, M., Kendon, M., Legg, T., Simpson, I. (2019)
+    HadUK-Grid - A new UK dataset of gridded climate observations. Geoscience Data Journal,
+    doi:10.1002/gdj3.78. Contains Met Office data (c) Crown copyright.
+  access: open
+  redistribution: permitted
+  stage: 2
+  format: netcdf
+  crs: EPSG:27700
+  redistribution_label: permitted
+  link: https://doi.org/10.1002/gdj3.78
 - id: hct_historic_counties
   title: Historic County Borders Project — UK Definition A, simplified
   publisher: Historic Counties Trust

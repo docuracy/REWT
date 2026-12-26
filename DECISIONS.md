@@ -5225,3 +5225,50 @@ the review (3.8 km) were never listed, and the Ray Gut OS self-loop (581 m) was 
 "Loose ends" (`review("loose")`), lists every piece with no outlet of either class at any size, and every
 self-loop: 82 items, exactly the 92 links the flow file reports. It takes no verdict. Reprocess only
 after it is empty or what is left is accepted.
+
+## D-130 — The flow stage opens: mean annual flow at every link (26 Dec 2026)
+The user opened it ("proceed with everything else"; D-002 and CLAUDE.md say Stage 1 only, so this is the
+recorded exception, for the open release's flow file). Code: `tools/flowmodel/` and `tools/tracer/flow.py`.
+
+**Directions** (`flow.py orient`): the fewest-flips tree from the outlets as before, but a fixed link's flip
+price is tilted by its chain's heights (a chain of links between junctions): a fifth where the chain's fall
+contradicts OS by more than 3 sigma, three times where it agrees. Heights never turn a link alone (D-007).
+Loops are now broken by a rule that ends: a cycle must contain a link running UP the cost-to-outlet, so those
+off-tree links are turned, inside cycles only, until none is left; bifurcations that close no loop are
+untouched. New link columns: `reversed`, `reversal_reason` (topology | cycle), `uphill_m`, `dem_flag`,
+`direction_confidence`. 279 links (116.8 km) are reversed against OS: 272 for topology, 7 for cycles.
+**Heights** (`elevation.py`): LiDAR where the sweep had it, then Terrain 50 (unconditioned) for 14,254 nodes,
+nodes with none are null, not -9999; `z_source`, `z_sigma_m` on every node.
+**Catchments** (`condition.py`, `catchments.py`): Terrain 50 burned 5 m with every non-tidal link of THIS
+network (not the modern one), breached, D8; each ground cell is labelled with the first channel its path
+reaches. 150,220 of 151,247 km2 of England and Wales ground are routed; 6,235 km2 (4.1%) drain straight to the
+sea past every mapped channel (coastal strips), counted and reported.
+**Rainfall and runoff**: HadUK-Grid 1 km annual rainfall, 1961-1990 mean (OGL v3; the 30 files are public CEDA
+downloads copied from the premodern-rivers checkout at the user's say-so; `conf/sources.yml`, `stage: 2`).
+That is the only baseline held, not c.1550's climate. Runoff = P - E with Turc's E = P/sqrt(0.9+(P/L)^2),
+L = 300+25T+0.05T^3, T = 10.3 - 0.0065 z. Nothing is fitted to gauges: NRFA measures the modern, abstracted,
+regulated network, and this is a different network. NRFA is a plausibility check only (`validate.py`).
+**Accumulation** (`model.py`): topological order, even split at every divergence (a placeholder: shares are
+not surveyed; every link below a split carries `split_above` and `confidence = low`).
+**Scope**: a link whose downstream path continues by an inland link outside England and Wales that lies in
+Scotland is `flow_scope = via_scotland` and its figures are null (584 links, 501 km: the Tweed and Till,
+Liddel Water, Breamish...). Tidal water (the Solway) and border-hugging links do not count. Scottish ground
+draining INTO England and Wales is counted by area (`area_scotland_km2`) but those basins are not trusted.
+**Managed land**: `managed` inside an Internal Drainage District (England, ADA) or the Gwent Levels (a box, Wales,
+below 8 m); `stand_in` for joins, traced and adopted lines and canal proxies. Both are `confidence = low`:
+totals are conserved there, per-link values are not to be trusted.
+**Tidal**: freshwater throughflow only, assuming permanent low water at every outlet. Tidal links are flagged
+`tidal`; nothing tidal is computed and a later layer can be laid over the same links.
+
+**Checks**: area and runoff reaching the outlets equal the sum of the local ones (error 0.0%); a second solver
+((I - P^T)x = local) agrees to 1e-15; no link carries less than its own local flow; every node is ordered (no
+cycle). Against NRFA (plausibility only; 830 gauges of 100 km2 or more, 408 within 400 m of a link):
+accumulated area is within 5% at 92% of them (the link chosen by nearest area) and at 57% when the nearest
+link is taken regardless of area; mean flow at 27 gauges with no recorded influences has median ratio 0.91
+and 85% within a factor 1.5. With the rainfall shuffled over the links the median error is 0.43-0.47 against
+0.19, so the control fails as it should.
+
+**Open**: the 447 divergence nodes need a split rule; Fens and Levels values are not trustworthy per link;
+the c.1550 climate and land cover are not modelled; tidal compensation is not computed; the per-link
+runoff constant of Turc has not been tested against independent gauges in near-natural basins beyond the 27;
+`premodern-rivers` held a width-based split we have not re-derived.
