@@ -75,5 +75,7 @@ confident number carried down a channel that did not yet exist.
 They are the medieval outfall of the Great Ouse, the reason the seventeenth-century cuts
 have to be excluded, and the single largest hole in the reconstruction.
 
-**The c.1550 network does not do this yet.** Its first release leaves the Fen drainage as
-the modern survey draws it, so here it shows channels later than its date. Undoing that is the work this page describes.
+**The c.1550 network does not do this.** It leaves the Fen drainage largely as the modern
+survey draws it, so here it shows channels later than its label, and the flow it gives for any
+one of them [should not be trusted](../limitations). Undoing that is the work this page
+describes.

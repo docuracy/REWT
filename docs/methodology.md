@@ -145,7 +145,8 @@ Every rule above ends in the same place — *and then it reaches the tide* — a
 tide was not modelled at all. A river mouth terminated in a patch of nowhere, each basin in
 its own separate patch, and **"reaches the sea" was true by definition rather than by test.**
 That is also why an estuary is the hardest thing here: the survey draws a river mouth as an
-**area** and offers the network no line to end on. Measured against this build, **511 of the
+**area** and offers the network no line to end on. In the modern network as built in early
+September 2026, **511 of the
 1,281 outstanding in-scope dead ends** sit within 250 m of mean high water and more than
 250 m from any `tidalRiver` link — they arrive at the coast and stop, because there is
 nothing there for them to join.
@@ -190,8 +191,8 @@ on sight of land, which is geometry rather than history and can be re-derived by
 height and one formula.
 
 **And it changes what a published number means, so both readings go out together — but they
-are not two grades of one test.** Measured against this build, **93.58% of in-scope length
-reaches tidal water and 96.26% reaches the sea**, and the second is the larger because
+are not two grades of one test.** In the modern network as built on 4 September 2026, **93.58%
+of in-scope length reaches tidal water and 96.26% reaches the sea**, and the second is the larger because
 **2,890 km drains to the coast without ever touching a watercourse the survey calls tidal.** A
 mouth discharging through a sea wall is not a defect. The readings cross rather than nest: 58 km
 reaches tidal water that the sea will not take, and **3,894 km reaches neither, which is the
@@ -233,15 +234,17 @@ exception is named with a reason.
 
 Only once the modern network is sound, because a traced course must attach to something.
 
-**The first use of this phase is the c.1550 network.** Each canal and reservoir is identified
-from open evidence — the survey's own names and forms of watercourse, the reservoir
-inventory, public gazetteers — and marked rather than deleted, so the modern network can
-still be had. What the marks leave is then tested the same way the modern network was: can
-every stretch still reach the sea? Where it cannot, the course the water took before the
-canal or the dam is traced from the earliest sheet that shows it, or, where a canal took
-over a river's bed, the canal's line is kept to stand in for the river. Each removal and each
-stand-in is a judgement on the record, open to review, and the release marks every stand-in
-and every traced line as such.
+**What has been done so far is the c.1550 network.** Canals and the larger reservoirs were
+identified from open evidence — the survey's own names and forms of watercourse, the reservoir
+inventory, public gazetteers — and taken out. What was left was tested the same way as the
+modern network: can every stretch still reach the sea? Where it could not, a course was traced
+by hand from historic maps, or the artificial channel was kept to stand in for the lost river,
+or a short join was made across a gap in the survey. In the network as built on 26 December
+2026 every link reaches the sea. Traced lines, joins and lines the survey draws as canal are
+marked as such.
+
+**This removes later channels; it does not recover medieval ones.** The rest of this section is
+the method for recovering old courses systematically, and it has not been carried out.
 
 **From the maps.** [Victorian six-inch sheets](https://maps.nls.uk/os/6inch-england-and-wales/){:target="_blank"} label some channels outright as
 superseded — *Old Course*, *New Cut* — and [GB1900](https://maps.nls.uk/projects/gb1900/){:target="_blank"}, a volunteer transcription of every label on
@@ -345,21 +348,27 @@ more finely than the synthesis needed** — not the synthesis resampled.
 
 ## 3 · Model the flow
 
-Last, because it is cheap to re-run and meaningless on an unsound network. A per-cell
-water balance routed over the network burned into a terrain model ([OS Terrain 50](https://www.ordnancesurvey.co.uk/products/os-terrain-50){:target="_blank"}), validated against
-modern gauged flow — and reported as a **relative index of channel capacity**, never as a
-reconstruction of premodern discharge.
+Last, because it is cheap to re-run and meaningless on an unsound network. Each patch of
+ground is assigned to the first channel its water would reach, using a terrain model ([OS Terrain 50](https://www.ordnancesurvey.co.uk/products/os-terrain-50){:target="_blank"})
+into which the network has been cut. Modern mean rainfall, less an estimate of evaporation,
+gives each link its own runoff, and that is added up down the network to the sea.
+
+The result is a **mean annual flow** on every link, in cubic metres per second. It is what the
+land would yield under modern rainfall with no pumping, abstraction or regulation, and not a
+reconstruction of the discharge of 1550. It is compared with modern gauges to see whether it is
+plausible, and is not fitted to them. [The flow model](flow) explains the figures, and
+[the limitations](limitations) say how well they compare.
 
 ### What the flow model is for, beyond drawing the river
 
-**Power available at a site is flow times fall**, and both are quantities this network will
-hold: a modelled discharge for every reach, and a drop along it taken from the terrain. So
-the same model that says how much water moved says **where water could be made to work** —
-and that is a different map from the river, with a different audience.
+**Power available at a site is flow times fall**, and the network now holds what both are
+worked out from: a mean flow for every link, and a height at each end. So the same model could
+say **where water could be made to work**, which is a different map from the river, with a
+different audience. That map has not been made.
 
 Two questions follow, and they belong to different centuries. **Corn**: how much grinding
 capacity a district could raise, set against how many people it had to feed — the constraint
-that put a mill on nearly every workable fall in medieval England. And **power for tools**:
+that put mills on so many of the workable falls of medieval England. And **power for tools**:
 the fall-and-flow that drove hammers, bellows, fulling stocks and finally machinery, which is
 where a hydrography stops being a landscape question and becomes an industrial one.
 
@@ -370,8 +379,8 @@ they travel with it:
   interesting output is the *disagreement* — power that was never taken up, and mills
   standing on less fall than the model expects, which usually means a leat is doing work the
   terrain model cannot see.
-- **The flow is a relative index** under a modern rainfall baseline, so the potential is
-  comparative and not a figure in kilowatts.
+- **The flow rests on modern rainfall**, so the potential is best read as a comparison between
+  places and not as a figure in kilowatts.
 - **A 50 m terrain model does not see a mill's head.** A weir and a leat make several metres
   of fall over a few hundred, below what the national surface resolves. The product is a
   **screening** layer that says where to look, not a site assessment.
@@ -412,8 +421,8 @@ head.
 
 Water power and navigable water are usually studied apart, because no dataset has carried
 both. A routable network is the precondition: it can hold a modelled discharge and a fall
-reach by reach, and the proposed [dated extension](epochs) would add
-[navigability](evidence#navigation) to the same lines. The first release does not carry it.
+reach by reach, and the proposed [dated extension](epochs) could add
+[navigability](evidence#navigation) to the same lines. The c.1550 network does not carry it.
 
 That would allow a question worth asking directly. **Before coal, the determinant of a settlement's
 success may have been the power available to it rather than the water route out of it** —
@@ -427,10 +436,9 @@ both variables on the same lines.
 
 ## Principles
 
-**Every line carries what it rests on.** Source, [date bounds and their
-certainty](epochs#how-a-date-is-recorded) — never free text, never an unattributed assertion,
-and never a single confidence figure mixing how sure we are of a date with how sure we are of
-a modelled flow.
+**Every line says where it came from**: the survey, a hand-traced line, or a join. No line in
+the c.1550 network carries a date. When dates are added they will have [their own bounds and
+certainty](epochs#how-a-date-is-recorded), kept apart from how sure we are of a modelled flow.
 
 **Absence is drawn, not hidden.** Where the evidence runs out the map shows that it has
 run out. A channel missing from the picture must never be readable as *no river here*.
@@ -441,7 +449,8 @@ stays in the record. This is a research dataset; the audit trail is part of the 
 **Judgements live in diffable files.** A decision about a particular river belongs in a
 committed text file with its evidence, not in code.
 
-**The date is a parameter.** Nothing in the method fixes a single year.
+**A label is not a date.** The network is called c.1550 for the state of things it stands for,
+and nothing in it is evidence for that year.
 
 ---
 
@@ -451,6 +460,8 @@ committed text file with its evidence, not in code.
 |---|---|
 | [The rules](rules) | every general rule the build works to, in the order they apply, with what each one waits on |
 | [The rebuilt landscapes](regions/) | the regions where the modern channel is worthless, and the sources that record what was there before |
+| [The flow model](flow) | what the figures on each link mean, and which to trust |
+| [Caveats and limitations](limitations) | what the network gets wrong and leaves out |
 | [The scale of the work](scale) | how much is bounded, how much is not, and who does it |
 | [Temporality](epochs) | the dated series proposed as later work, and how a date would be recorded |
 | [Evidence](evidence) | what each source can and cannot say |

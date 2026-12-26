@@ -235,6 +235,8 @@ def build(model=None, events=None):
     nodes_kept[flowU[keep & (kind == 0)]] = nodes_kept[flowV[keep & (kind == 0)]] = True
     jk = (kind == 1) & (nodes_kept[flowU] | nodes_kept[flowV])
     keep = (keep & (kind == 0)) | jk
+    # NOTE: the 3 adopted OpenHistoricalMap lines (5.6 km, CC BY-SA 2.0) are KEPT: leaving them out strands 34
+    # links (18 km). They carry origin "adopted"; the owner must credit and licence them or retrace them.
     return dict(model=model, s=s, events=events, idx=idx, U=U, V=V, fixed=fixed, src=src, kind=kind,
                 rowid=rowid, flip=flip, root=root, tree=tree, flowU=flowU, flowV=flowV, keep=keep,
                 z=z, zsrc=zsrc, zsig=zsig, fall=fall, fsig=fsig, why=why, form=form,

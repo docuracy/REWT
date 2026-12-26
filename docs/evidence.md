@@ -2,6 +2,12 @@
 
 What each source can say, what it cannot, and whether it can be published.
 
+**Most of this page is about work still to be done.** The [c.1550 network](limitations) rests on
+the modern survey, on historic maps for its hand-traced lines, and on open inventories and
+gazetteers for deciding which channels are canals or reservoirs. It rests on almost nothing
+written or drawn before 1565. The mill, documentary, archaeological and navigation sources below
+were examined for what they could add later, and are not in it.
+
 ## The modern network
 
 **[OS Open Rivers](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}** (Ordnance Survey, Open Government Licence) is the spine: a national
@@ -176,7 +182,7 @@ them, in England and Wales:
 |---|---|---|---|
 | **Old Course** | 139 | **126** | the surveyor stating which of two channels is superseded |
 | **New Cut** | 224 | **209** | the same statement from the other side |
-| Mill channels — *Mill Race*, *Mill Leat*, *Mill Pond* | 4,996 | **4,068** | frequently medieval, and belonging *in* the reconstruction rather than subtracted from it |
+| Mill channels — *Mill Race*, *Mill Leat*, *Mill Pond* | 4,996 | **4,068** | of any age: the label does not date the channel |
 | Towing path | 2,169 | 1,724 | the channel carrying traffic c.1900 — ambiguous alone, disambiguated by the two above |
 
 **A label is not a channel.** The Ordnance Survey repeated a name along the feature it
@@ -196,7 +202,7 @@ undercount by whatever sits in the Scottish parts of the Tweed and the Border Es
 
 **Some 274 outright assertions** where *Old Course* and *New Cut* are taken together and
 counted by place, which is a small enough number to work through completely, against some
-4,068 judgements, which is not. That difference drives the [release plan](aims#in-what-order), and
+4,068 judgements, which is not. That difference drives the [order of work](aims#in-what-order), and
 [the scale page](scale) sets out what follows from it.
 
 **And the labels are a lower bound on the sheets.** A surveyor captioned a superseded
@@ -261,10 +267,6 @@ Distinguishing a reservoir from a merely wide river is otherwise tractable: meas
 width is a good second signal (trunk channels run to a median 34.9 m, so anything an order of
 magnitude wider is not a widening), and a reservoir is a *polygon* the network has to be
 routed across rather than along.
-
-A third, larger population — **19,434 courses fossilised in parish boundaries** — is
-identifiable but rests on a licence-encumbered boundary set, and so cannot be published
-from. It is noted here because its absence is a real limit, not an oversight.
 
 ### Maps that show the valley before the dam
 
@@ -397,8 +399,7 @@ the lake: a parish boundary, which is a legal object and does not drown. Where a
 followed a river, it is a witness to the channel after the channel is gone. That is a general
 possibility rather than a demonstrated one — this particular boundary runs *near* the Efyrnwy
 rather than along it, and one place is not a sample — but it is the only linear feature on
-that sheet that outlived the flooding, and it is the same argument [the boundary-fossil
-candidates](scale#courses-recoverable-only-from-another-synthesis) rest on.
+that sheet that outlived the flooding.
 
 **The deposited plans are the best-evidenced route on that list, and water schemes are what
 the series was created for.** From **1793**, Standing Orders required an application for a
@@ -517,7 +518,7 @@ an answer to a question nobody has asked yet.
 taken — but **authorisation is not execution**, and several such powers were never
 exercised. Nothing here may be read as *the river was navigable from this year*; what it
 gives is a dated statement that somebody intended to make it so, and where. Two compilations
-covering **1539–1720** are open (CC BY) and already declared to this project — the
+covering **1539–1720** are open (CC BY) and have not been used here — the
 [compulsory purchase of land for transport infrastructure](https://doi.org/10.6084/m9.figshare.6467798){:target="_blank"} and the
 [seventeenth-century patents for river improvement](https://doi.org/10.6084/m9.figshare.6509855){:target="_blank"} — each recording the Act or patent,
 the undertakers, the tenure taken and a citation per row.
@@ -540,17 +541,16 @@ name — *drain*, *cut*, *sewer* — answer it crudely and should say so: in the
 and Romney Marsh a *sewer* is a drainage channel and many have medieval origins even where
 the present cut is later.
 
-**A tenth of England lies inside an Internal Drainage District — 12,779 km, 13.3% of the
-mapped network** — and that is the measurable extent of ground where the hydrography was
+**Internal Drainage Districts cover 8.8% of England and hold 15.1% of its mapped watercourse,
+12,010 km**, and that is the measurable extent of ground where the hydrography was
 rebuilt rather than modified. [The rebuilt landscapes](regions/) divides it into the regions
 that have to be worked out one at a time, with the schemes that reshaped each, when they
 were carried out, and the sources that record what was there before.
 
 ## Navigation
 
-**This is a strand of the proposed later work, not of the first release.** The c.1550
-network carries no navigability, and nothing in it is dated beyond the cross-section it
-draws. But the project's name is a pun on *route*, and that is not decoration: a great deal
+**This is a strand of the proposed later work.** The c.1550 network carries no navigability,
+and nothing in it is dated. But the project's name is a pun on *route*, and that is not decoration: a great deal
 of what the modern network looks like was done to make water carry things. River
 improvement in the late seventeenth century was driven above all by the need to get
 **coal** to towns where hauling it overland made it dear — so where a river ran, and from
@@ -600,7 +600,20 @@ A terrain model — [OS Terrain 50](https://www.ordnancesurvey.co.uk/products/os
 [Environment Agency](https://environment.data.gov.uk/survey){:target="_blank"} and [DataMapWales](https://datamap.gov.wales/maps/lidar-data-download/){:target="_blank"} for a single reach — can say whether water *can*
 get from one place to another, and cannot say
 by which line. It is admissible for repairing the modern network's connectivity, and is
-not evidence of any historical course.
+not evidence of any historical course. In the [flow model](flow) it has a second use: deciding
+which ground drains to which channel.
+
+## Rainfall
+
+**HadUK-Grid** (Met Office, Open Government Licence) gives rainfall on a 1 km grid. The flow model
+uses its annual figures averaged over 1961–1990. That is the only baseline held, and it is modern:
+it says nothing about the climate of c.1550.
+
+## River gauges
+
+The **National River Flow Archive** records flow at gauges on today's rivers, which are abstracted
+from, regulated and altered. It is used to see [whether the modelled figures are
+plausible](limitations#how-well-it-agrees-with-modern-gauges) and never to adjust them.
 
 ---
 
@@ -608,8 +621,7 @@ not evidence of any historical course.
 
 Some material is **not redistributable** — data derived from licensed terrain products,
 for instance, and maps or datasets available only under end-user agreements. None of it
-may travel in a published file, and **the c.1550 release is built from open evidence
-only**.
+may travel in a published file, and **the c.1550 network is built without it**.
 
 The rule is simple and enforced in code rather than remembered: **a feature whose source
 is not openly licensed cannot reach the published site or any exported product.** The
@@ -624,22 +636,16 @@ Nothing was carried across from earlier work except deliberately and after check
 the check was the cheaper of the two possible orders: deciding what a source permits before
 reading it costs an hour, and deciding afterwards costs the work built on it.
 
-**One question this project has had to answer rather than dodge: is a traced line a
-derivative of the sheet it was traced from?** A contributor working in the [tracing
-tool](scale#designing-for-contribution) reads a georeferenced historic sheet and draws a
-watercourse from it. **This project's position is that the resulting geometry is its own
-work and not a derivative of the tile** — what is taken is the *fact* of where a channel
-ran, which is not anybody's property, and the line is the contributor's rendering of it.
-Contributed geometry therefore reaches `data/curated/` and publishes on this project's own
-terms.
+**Is a traced line a derivative of the sheet it was traced from?** Someone working in the
+[tracing tool](tracer) reads a georeferenced historic sheet and draws a watercourse from it. What
+is taken is the *fact* of where a channel ran, and the line is that person's rendering of it. But
+no terms of re-use have been established for the georeferenced six-inch layers of England and
+Wales, so the question matters. Each traced line keeps a record of the sheet it was drawn over, so
+that the traced lines can be told apart from the rest and treated separately.
 
-That is a **ruling on a reading**, recorded as one. It is the position a reasonable person
-would take and it has not been tested. So the design keeps the cautious product available
-in case it ever needs to be reached for: every trace carries its **sheet citation and its
-per-vertex provenance as first-class fields**, which means a version of the dataset
-restricted by source could be extracted later without re-tracing anything. A ruling that
-would be expensive to reverse is a different thing from one that would merely be
-embarrassing, and this one has been kept in the second category on purpose.
+<!-- TODO(owner): the licence of the hand-traced lines is NOT decided (D-037, D-126). This passage used to say
+     that they publish "on this project's own terms"; that has been removed. State the decision here, on /flow and
+     on /limitations, and make the release manifest say the same. -->
 
 Every source is declared with its licence and attribution before anything reads it. An
 unregistered source is a hard error, not a warning: unattributed provenance is not

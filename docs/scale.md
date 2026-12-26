@@ -1,14 +1,21 @@
 # The scale of the work
 
-**How much of this can be done in house, and where volunteer or collaborator effort
-becomes unavoidable.** The counts below are measured, not estimated; the hours are
-illustrative and meant only to separate *bounded* work from *open-ended* work.
-
-The distinction matters because it decides the [release plan](aims#in-what-order). Work that can be
-counted can be scheduled and finished. Work that cannot must be released incrementally, or
-it will hold up everything behind it.
+**What has been done, how much is left, and where help from volunteers or collaborators becomes
+unavoidable.** The counts are measured; the hours are illustrative, and only meant to separate
+*bounded* work from *open-ended* work.
 
 ---
+
+## What has been done
+
+**The c.1550 network is connected.** As built on 26 December 2026 it has 115,336 links and
+94,779 km of channel, and every link has a route to one of 892 outlets. Getting there took
+1,342 hand-traced links (1,067 km), 214 short joins across gaps in the survey, and keeping some
+artificial channels as stand-ins.
+
+**Connected is not the same as right.** The [limitations](limitations) list what is still wrong,
+and the rest of this page is about what it would take to improve it. None of the counts below is
+a count of work already in the network.
 
 ## What is bounded
 
@@ -28,13 +35,11 @@ misdrawn junction strands everything above it. The scoping exercise cleared the 
 them with **73 hand-authored corrections** — roughly one judgement per thirty defects —
 each checked at the place by one person in a few minutes.
 
-**This build has not repeated that ratio, and the difference is in what counts as a
-judgement.** It carries **1,205 corrections** and still has **1,303 dead ends
-outstanding**; of those corrections, 1,203 record *judged by rule, not by a person looking
-at the place*, and **two** were adjudicated at the place. A rule that proposes a connector
-where one river resumes under its own name 56 m away is worth having and is not the thing
-the 73 were. The bounded quantity on this page is the number of places a person must still
-look at, and this build has not yet measured it.
+**The modern network here has not repeated that ratio, and the difference is in what counts as a
+judgement.** As built on 8 December 2026 it carries **1,600 corrections**, of which 1,556 were
+made by rule and **44** by a person looking at the place, and it still has **1,038 dead ends**
+in England and Wales. Those are faults of the *modern* network. The c.1550 network was then
+worked through, by rule and by hand, until none was left.
 
 <figure class="sheet-figure">
   <div class="frames">
@@ -58,24 +63,19 @@ look at, and this build has not yet measured it.
   rights 2026. Base map © OpenStreetMap contributors.</span></figcaption>
 </figure>
 
-**That clustering has now been looked at rather than taken on trust.** Drawn over the current
-build, the dead ends are nothing like evenly spread: they pile into the canal country of
+**That clustering has been looked at rather than taken on trust.** Drawn over the build of
+September 2026, the dead ends are nothing like evenly spread: they pile into the canal country of
 Cheshire and the west Midlands, and into the Fens, while Wales, the south-west peninsula and
 the northern uplands are comparatively clean. And the largest single one shows why a count is
-the wrong unit — **456.7 km of the Manchester Ship Canal drains to one node with no
-outflow**, at 378231 E, 398190 N. That is one defect, one judgement, and one repair. The
-grid reference is quoted because the audit gives one for every finding, and a finding
-without a place cannot be checked — which is how this figure was caught being stale here
-while the audit had moved on.
+the wrong unit: in that build **456.7 km of the Manchester Ship Canal drained to one node with
+no outflow**, at 378231 E, 398190 N. That is one defect, one judgement, and one repair.
 
 **Verdict: in house.** Days of adjudication, not months, and the crawl-from-the-sea method
 generates the queue automatically and ranks it by how much water is at stake.
 
-> These six figures are measurements of *OS Open Rivers as shipped*, carried over from the
-> scoping exercise. They are legitimate to check a rebuild against and are not results of
-> this repository; the issue they were taken from is not the issue now being built from. The
-> current build's own figures move as it is worked on, and will be quoted here when the first
-> edition is fixed rather than while it is in flight.
+> The six figures in the table are measurements of *OS Open Rivers as shipped*, carried over from
+> the scoping exercise, and the issue they were taken from is not the issue this network is
+> built from.
 
 ### Old courses the Victorian surveyors labelled
 
@@ -88,7 +88,7 @@ Wales:
 | **Old Course** | 139 | **126** | the surveyor stating which of two channels is superseded |
 | **New Cut** | 224 | **209** | the same statement from the other side |
 | Towing path | 2,169 | 1,724 | direct evidence that *this* channel carried traffic — see [navigation](evidence#navigation) |
-| Mill channels — *Mill Race*, *Mill Leat*, *Mill Pond* | 4,996 | **4,068** | frequently medieval, and belonging *in* the reconstruction |
+| Mill channels — *Mill Race*, *Mill Leat*, *Mill Pond* | 4,996 | **4,068** | of any age: the label does not date the channel |
 
 <figure class="sheet-figure">
   <div class="frames">
@@ -138,7 +138,8 @@ and is a good deal better than nothing; they belong in the queue with that writt
 The line between the two groups is a judgement in a handful of cases, which is itself the
 reason the pass has to be made by a person.
 
-**Verdict: in house, comfortably.** This is the second edition's core, and it is finishable.
+**Verdict: in house, comfortably.** It would be the core of a second edition, and it is
+finishable.
 
 > **How these were counted.** From the **CC0 raw dump** of the GB1900 transcriptions, never
 > from the published gazetteers, which are CC-BY-SA: share-alike would propagate into this
@@ -154,11 +155,7 @@ reason the pass has to be made by a person.
 > headwaters included, and only ground draining *solely* to Scotland is out. So these counts
 > are a slight undercount, by whatever labels sit in the Scottish parts of the Tweed and
 > Border Esk. The direction is known and the magnitude is not, because the labels have not
-> been counted against the basins — which are now delineated, 1,049 of them, 334 in scope.
-> Earlier drafts of this page gave 161, 219, 2,214 and
-> 10,738 for the four classes. Two of those reproduce exactly; the mill-channel figure does
-> not reproduce at all from the source, at any extent, and has been replaced by the measured
-> one.
+> been counted against the basins.
 
 ### Valleys drowned by reservoirs
 
@@ -167,7 +164,8 @@ from a map made before the dam. Much of Victorian water supply predates the seco
 so a good share of these need the **first** series — county by county rather than a single
 national mosaic, and so slower.
 
-**How many there are is still not a figure this project can quote.** The scoping exercise
+**How many there are is still not a figure this project can quote.** The c.1550 network dealt
+with those in a national inventory of the larger ones, and leaves the rest. The scoping exercise
 reported 606 reservoirs marking 1,834 links, and did it by joining a *gazetteer* to the
 network. The network alone cannot do it, and the reason is a naming convention rather than an
 absence. Of 24,146 standing-water links, **18,104 carry no name at all**; of the 6,042 that
@@ -338,17 +336,16 @@ identified but not dated*, which is a real contribution on its own.
 ### The documentary and regional research
 
 The [rebuilt landscapes](regions/) — the Fens, the Humber, the Somerset Levels and the
-rest — are where the modern channel is worthless and the answer is local. **A tenth of
-England lies inside an [Internal Drainage District](https://www.ada.org.uk/){:target="_blank"}: 12,779 km, 13.3% of the mapped
-network.** That is the measurable extent.
+rest — are where the modern channel is worthless and the answer is local. **[Internal Drainage
+Districts](https://www.ada.org.uk/){:target="_blank"} cover 8.8% of England and hold 15.1% of its mapped watercourse, 12,010 km.** That
+is the measurable extent.
 
 Each region has its own literature, its own archives, and its own specialists. Nobody can
 work through all of them, and the material is of a kind — cartularies, drainage awards,
 deposited plans, county archives — where a person who already knows the region will be
 faster by an order of magnitude than a person learning it.
 
-**Verdict: collaborators, region by region, indefinitely.** This is the third edition and
-after, and it is why the third edition is defined as *never complete*.
+**Verdict: collaborators, region by region, indefinitely.**
 
 ### Courses recoverable only from another synthesis
 
@@ -362,43 +359,38 @@ reconciling two orders of accuracy at every junction, silently. The route to a b
 course is **the material behind it, retraced**, not the line resampled — which puts it in
 the open-ended category with everything else documentary.
 
-A further 19,434 boundary-fossil candidates exist but rest on a licence-encumbered
-boundary set, and cannot be published from.
-
 ---
 
 ## What this adds up to
 
 | strand | count | who |
 |---|---|---|
-| network repair | 1,205 corrections applied, 1,303 defects outstanding | in house, days |
+| the c.1550 network, connected | 115,336 links, none without a route to the sea | done |
+| modern network repair | 1,600 corrections applied, 1,038 dead ends outstanding | in house |
 | *Old Course* / *New Cut* traces | ~274 places | in house, ~6 days |
 | reservoir valleys | count not yet earned; 165 impounding reservoirs inventoried | in house or volunteers, months |
 | mill channels | ~4,068 places | volunteers, or publish undated |
-| regional documentary research | 12,779 km of rebuilt landscape | collaborators, indefinitely |
+| regional documentary research | 12,010 km of drained landscape in England | collaborators, indefinitely |
 
-**The first two rows are a publishable dataset.** That is the argument for releasing in
-editions rather than waiting: the bounded work produces something useful and complete on
-its own terms, and the unbounded work is added to it a course at a time without disturbing
-what is already there.
+**The first row is what is published.** That is the argument for releasing now rather than
+waiting: it is useful on its own terms, with [its faults listed](limitations), and the rest can be
+added a course at a time.
 
 ## Designing for contribution
 
-If volunteers are to help, the tooling has to exist before they are asked. The scoping
-exercise built the parts of it that were hardest and proved they work; **neither is rebuilt in
-this repository yet**, and this section describes what is being rebuilt rather than what is
-deployed:
+If volunteers are to help, the tooling has to exist before they are asked. One of the two tools
+needed exists, and **neither is open to contributors yet**:
 
-- **A correction-request tool.** A reader selects the stretch that is wrong, says what is
-  wrong with it, and the report carries the identifiers needed to act on it. Feedback
-  against a *specific line* is worth far more than feedback about a map.
-- **[A snap-to-ink tracer](tracer).** A traced segment is fitted to the printed ink of a historic
-  sheet rather than clicked freehand, so two people tracing the same channel produce
-  substantially the same line. It records which vertices were placed by hand and which by
+- **A correction-request tool**, not yet rebuilt since the scoping exercise. A reader would
+  select the stretch that is wrong and say what is wrong with it, and the report would carry the
+  identifiers needed to act on it. Feedback against a *specific line* is worth far more than
+  feedback about a map.
+- **[A snap-to-ink tracer](tracer)**, which the project uses itself. A traced segment is fitted to
+  the printed ink of a historic sheet rather than clicked freehand, so that two people tracing the
+  same channel should produce substantially the same line. It records which vertices were placed by hand and which by
   the algorithm, and on which sheet — so a contributed trace carries its own provenance.
-  That record is not only for the reader: it is what keeps [a source-restricted version of
-  the dataset extractable](evidence#licensing-and-why-this-repository-is-structured-as-it-is)
-  should the project's reading of what a traced line *is* ever need revisiting.
+  It also lets the traced lines be [told apart from the
+  rest](evidence#licensing-and-why-this-repository-is-structured-as-it-is).
 
 **[GB1900](https://maps.nls.uk/projects/gb1900/){:target="_blank"} is the proof that this scale of volunteer work succeeds**: 2.6 million labels,
 transcribed by the public, and the reason the assertions this project most needs are

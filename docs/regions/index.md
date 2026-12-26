@@ -5,9 +5,10 @@ in detail is the handful of landscapes whose hydrography was **rebuilt rather th
 modified** — and in which, therefore, the modern channel is the *weakest* evidence of a
 premodern course.
 
-**A tenth of England lies inside an [Internal Drainage District](https://www.ada.org.uk/){:target="_blank"}: 12,779 km of mapped
-watercourse, 13.3% of the network.** That is the measurable extent of the problem, and
-these pages divide it up.
+**Internal Drainage Districts cover 8.8% of England and hold 15.1% of its mapped watercourse,
+12,010 km.** [These districts](https://www.ada.org.uk/){:target="_blank"} are the measurable extent of the problem, and these pages
+divide it up. In the [flow model](../flow) links on such land are flagged, and their figures
+are not to be trusted one by one.
 
 | | |
 |---|---|
@@ -30,7 +31,6 @@ should admit as much. Each region below has a literature that answers it properl
 that region, and the work is to bring those answers into the dataset one region at a
 time.
 
-Which is also why [phased release](../aims#in-what-order) matters: no release need wait for
-all of them. The first, the c.1550 network, waits for none: it takes out the canals and
-reservoirs and leaves the drainage of these landscapes as the modern survey draws it, to be
-undone a region at a time.
+No release need wait for all of them, and the c.1550 network waits for none. It takes out
+canals and reservoirs and leaves the drainage of these landscapes largely as the modern survey
+draws it, to be undone a region at a time. [That is one of its main limitations](../limitations).

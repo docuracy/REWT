@@ -6,44 +6,30 @@ labelled mill channels alone are some 4,068 places, an order of magnitude larger
 everything above them on that page, and there is no route to finishing them that does not
 involve many hands.
 
-> **Deployed, and part-built.** A contributor signs in at
-> [the tracer](https://docuracy.github.io/REWT/trace/), a historic sheet is drawn, and a line
-> can be traced on it — by hand, or with either of two assists that **choose themselves from
-> what the surveyor drew**: centring a vertex where the channel is a pair of banks, following
-> the ink where it is a single stroke, and **neither where the pixels support neither**, which
-> leaves the straight line the contributor drew. Each shows its own work while tracing, and what is
-> recorded arrives as an append-only log in this repository's own history — public the moment
-> it is saved.
+> **In use by the project, and not open to contributors.** The hand-traced lines of the
+> [c.1550 network](limitations) were drawn with it, by the project itself. It runs on the
+> project's own machines; there is no public version to sign in to.
 >
-> **What does not exist:** the work queue, the basin hold, and the binding of a trace to the
-> network link it supersedes. That last is a dependency rather than an omission: the field
-> takes a publisher's identifier typed by hand, because the base network is not fetchable
-> until it ships as a release asset.
+> **The measurement that matters has not been made**: whether two people, tracing the same
+> channel without seeing each other's work, produce substantially the same line. Every argument on
+> this page for pooling lines from many hands rests on it.
 >
-> **And the measurement that matters has not been made** — a proportion of tasks assigned
-> twice, blind, to test whether two people produce substantially the same line. **Every
-> argument on this page for pooling contributed geometry rests on that measurement rather
-> than on the tool existing**, and the tool now existing does not advance it.
->
-> This site has had to correct a sentence describing tooling as existing when it existed
-> somewhere else, and then a sentence still denying tooling after it was built. Both are the
-> same fault. Where a section below describes something not yet built, it says so.
+> The sections on contributors describe how the tool is meant to be opened up, not how it works
+> now.
 
 ## What a contributor actually does
 
 One place, one sheet, one channel. A task is a place where the Ordnance Survey lettered
 *Old Course*, *New Cut* or a mill leat; the tool shows the historic sheet for it and asks for
 two things: the line the sheet draws, and a statement of what that line replaces. **The
-handing out is the part not yet built** — the [work
-queue](scale#old-courses-the-victorian-surveyors-labelled) that turns those labelled places
-into tasks is phase 4, and until it exists a contributor arrives at a place rather than being
-sent to one.
+handing out is not built** — the [work
+queue](scale#old-courses-the-victorian-surveyors-labelled) that would turn those labelled places
+into tasks.
 
-**It is not an editor of the modern network, and must never become one.** A contributor
-draws a channel that a sheet shows. They cannot move, delete or re-attribute anything in
-the network the first edition publishes. Correcting the modern survey is a different job
-with a different failure mode and a different tool, and conflating the two would put a
-volunteer's mouse on the output of a stage that makes no historical claim at all.
+**A contributor would draw, and not edit.** The project's own version can also remove, restore,
+split and join channels, which is how the c.1550 network was worked through. A contributor would
+draw a channel that a sheet shows, and could not move or delete anything in the published
+network.
 
 **Nobody types a year.** The tool computes the bound the evidence actually supports — a
 sheet surveyed in 1885 establishes that a channel was there *by* 1885, and nothing about
@@ -73,17 +59,17 @@ is the whole reason the tool is a tool rather than a form. Without it, contribut
 from different hands is not comparable and cannot be pooled.
 
 **That is a claim, and it is currently untested.** It is also the load-bearing claim under
-the entire volunteer strand, so the tool is built to test it rather than assert it: a
-proportion of tasks is assigned twice, **blind**, and the distance between the resulting
-pairs of traces is measured. Blindness is arranged by how the work is handed out rather
+the entire volunteer strand, so it is to be tested rather than asserted: a proportion of tasks
+would be assigned twice, **blind**, and the distance between the resulting pairs of traces
+measured. Blindness is arranged by how the work is handed out rather
 than by asking people to tick a box, because an agreement figure is worthless if half the
 contributors forgot. That distribution is a publishable result in its own right, and a
 precondition for trusting anything else contributed.
 
 ## Two people, one basin
 
-**This section describes a design, not an artefact.** The basin hold is phase 4, alongside
-the queue that would hand the basins out; what follows is the shape it is specified to take
+**This section describes a design, not an artefact.** Neither the hold on a basin nor the queue
+that would hand the basins out has been built; what follows is the shape it is specified to take
 and the reasoning that fixed it, which is worth writing down before it is built rather than
 after.
 
@@ -244,24 +230,15 @@ volunteer strand rests on. A drag is a new thing for two contributors to disagre
 distance above is between the tool and the ink; the distance that matters is between one
 person and another.
 
-## What the gate is, and what it is not
+## Who may use it
 
-Access to the tool is controlled: invited contributors, and their traces recorded to this
-project under their own names — which is the point, since [contributed work appears under its
-contributor's name](aims#publication), and is also a disclosure. **A contribution records a
-GitHub username, and that record is visible to everyone with access to this repository.** It
-is said at sign-in rather than discovered afterwards, because consent is the remedy and
-concealment would not be one.
+At present, only the project. If it is opened, access would be controlled: invited contributors,
+with their traces recorded [under their own names](aims#publication). That is a disclosure as well
+as a credit, and would be said when they sign up rather than discovered afterwards. How a
+contributor would be admitted is not settled.
 
-**How a contributor is admitted is not settled**, and this
-page will say what it actually asks of them when it is — including the cost, if there is
-one. It should not be read as *sign in with an account you already have* until it says so.
-
-**It does not restrict access to the maps.** The historic sheets are served by the National
-Library of Scotland and anyone at all can fetch them, without a key and without asking us.
-The gate governs **who uses this tool and where the traces go** — nothing more. A page
-implying that the gate protects the sheets would be false, and it is the easiest false
-thing to imply by accident on a page about a tool that shows them.
+**That would not restrict access to the maps.** The historic sheets are served by the National
+Library of Scotland, and controlling who uses this tool does nothing to protect them.
 
 The terms on which those sheets are served [could not be traced](evidence#maps-that-show-the-valley-before-the-dam),
 and what this project does about that is recorded rather than assumed.
@@ -269,15 +246,13 @@ and what this project does about that is recorded rather than assumed.
 ## What a trace carries
 
 Every contributed line records the sheet it was read from, which vertices a hand placed and
-which the algorithm did, who drew it, and when. That is partly so a reader can weigh it —
-and partly because [this project's reading of what a traced line
-is](evidence#licensing-and-why-this-repository-is-structured-as-it-is) is a ruling rather
-than a settled question, and those fields are what would let a source-restricted version of
-the dataset be extracted later without re-tracing anything.
+which the algorithm did, who drew it, and when. That is partly so a reader can weigh it, and
+partly because [the terms on which traced lines can be
+re-used](evidence#licensing-and-why-this-repository-is-structured-as-it-is) depend on what they
+were drawn over, and those fields are what let them be treated separately.
 
-Contributions reach the dataset as [curated files](methodology#principles) in the
-repository's existing idiom — diffable, each with a reason in words and its evidence — and
-under the ordinary rule: **nothing is deleted to correct it.** A trace supersedes; the line
+Traces are kept as an append-only record, under the project's ordinary rule: **nothing is
+deleted to correct it.** A trace supersedes; the line
 it replaces stays in the record, marked as superseded, because a reader has to be able to
 tell a correction from an omission.
 

@@ -25,6 +25,10 @@ defaults:
 nav:
   - title: Introduction
     url: /
+  - title: Limitations
+    url: /limitations
+  - title: Flow model
+    url: /flow
   - title: Aims
     url: /aims
   - title: Methodology

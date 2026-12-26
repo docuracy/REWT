@@ -1,0 +1,120 @@
+# Caveats and limitations
+
+**Read this before using the network.** The c.1550 network is published in an imperfect
+state, on purpose. This page says what it is, what is wrong with it, what it leaves out, and
+why it is published anyway.
+
+## What it is
+
+**A topological network of England and Wales, derived primarily from modern water channels.**
+The channels are those of [OS Open Rivers](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}, the current Ordnance Survey product.
+Canals, other artificial channels and reservoirs have been taken out wherever they are not
+needed for the network to work, and *work* has one meaning here: water in every stretch can
+be followed downstream to the sea.
+
+Three kinds of thing in it are not the modern survey's rivers:
+
+- **Stand-ins.** Some artificial channels are kept because the water has no other way out
+  without them. Each stands in for a lost channel whose course is not known.
+- **Hand-traced lines**, drawn from historic maps to carry the water where the survey's channels could not.
+- **Joins**: short links added where the survey leaves a gap in what is one watercourse.
+
+<!-- TODO(owner): the licence of the hand-traced lines is not decided (D-037, D-126). This page says they
+     are in the network and claims no licence for them. If the release leaves them out, change the list above
+     and every count on /, /aims, /scale, /flow and this page. -->
+
+## "c.1550" is a label, not a date
+
+It means *before the canals and the reservoirs*. Work on the Exeter Canal, the first of the
+canals, began in 1564, so the label names the state of things just before that.
+
+**It is not a dated reconstruction.** Almost no evidence from before 1565 is held. The
+network rests on a modern survey, on nineteenth-century maps and on judgements about which
+channels are artificial. Nothing in it shows that a given channel was there in 1550, and
+nothing in it rests on Domesday Book or any other medieval record. A river that moved
+between 1550 and the modern survey is, unless someone noticed, drawn where it runs now.
+
+## What the network gets wrong or leaves out
+
+- **The Fens and the Levels are modern drainage.** Most of those channels are later than
+  1550 and have not been undone. Many links there are drains or stand-ins, and the figures on
+  an individual link should not be trusted. [The rebuilt landscapes](regions/) says what
+  undoing them would take.
+- **Weirs and mills are not modelled.** Nothing represents water held back, ponded or
+  diverted by them.
+- **Water meadows are not modelled**, nor any other deliberate flooding or irrigation.
+- **Not every reservoir has been considered.** Those examined came from a national inventory
+  of the larger ones. Smaller reservoirs, and those finished before the first six-inch
+  survey, may remain as the modern map draws them.
+- **Some directions are assigned, not surveyed.** Traced lines, joins and level canals
+  carry no direction of their own, so they were given the one that lets the water drain.
+- **Some surveyed directions are reversed.** 279 links (117 km) run against the direction
+  Ordnance Survey gives, because the water could not otherwise reach the sea or would have
+  gone round in a loop. Each is flagged, with the reason.
+- **Some links run uphill.** On 560 links (366 km) the downstream end is more than 2 m higher
+  than the upstream end, by the heights held. Some of these are errors in the heights and
+  some may be errors in the direction. The rise is recorded on the link.
+
+## What the flow figures are, and are not
+
+[The flow model](flow) explains each column. The limits are these.
+
+- **They are mean annual flows**, computed from the area draining to a link and the rain that
+  falls on it, less an estimate of evaporation. They say nothing about floods, droughts or
+  seasons.
+- **The rainfall is modern**: the 1961–1990 mean from the Met Office's HadUK-Grid. It is not
+  the climate of c.1550.
+- **Land use is not modelled.** No change in woodland, farming or towns is allowed for.
+- **There is no abstraction, pumping or regulation**, by design. This is the flow the land
+  would yield if none of them happened.
+- **Where a channel divides, the water is split equally.** There are 446 such places. The
+  equal split is a placeholder, not an estimate, and every link below one is flagged.
+- **Tidal links carry fresh water only.** The model assumes permanent low water at every
+  outlet: no tide comes in, and nothing backs up. An allowance for the tide could be added
+  later.
+- **Water that drains through Scotland should be ignored.** 584 links (501 km), including the
+  Till and the Tweed, reach the sea by way of Scotland. They are flagged as excluded.
+- **Some land drains past the network.** 3.7% of England and Wales (5,535 km²) reaches the sea
+  beside no mapped channel, so its water is in no link.
+
+## How well it agrees with modern gauges
+
+River gauges of the National River Flow Archive measure today's abstracted, regulated and
+altered rivers, which are not the rivers modelled here. They are used only to see whether
+the figures are plausible. **Nothing has been calibrated to them.**
+
+| check | result |
+|---|---|
+| Gauges with a catchment of 100 km² or more | 830 |
+| of which within 400 m of a link that could be compared | 408 |
+| Drainage area within 5% of the gauge's, taking the nearest link | **57%** |
+| Drainage area within 20%, taking the nearest link | **60%** |
+| Gauges with no recorded influence on their flow, used to compare flow | 27 |
+| Modelled flow ÷ gauged flow, median of the 27 | **0.91** |
+| Modelled flow within a factor of 1.5 of the gauged, of the 27 | 85% |
+| Typical error in flow (median absolute log error) | 0.19 |
+| The same error with the rainfall shuffled at random between links | 0.40 to 0.46 |
+
+**The area result is not a good one.** At about two gauges in five the nearest link does not
+have the gauge's drainage area. Some of that is matching, because the nearest link can be a
+side channel, and some may be the network; the two have not been separated.
+
+**The flow result is encouraging and small.** It rests on 27 gauges, and for those the link was
+chosen, among the ones nearby, as the closest in drainage area. It shows that the
+rainfall and evaporation estimates are reasonable where the basin is right. It does not
+show that the basin is right everywhere.
+
+## Why publish it like this
+
+**As far as we know, nothing like it exists**, under an open licence or a closed one: a
+network for modelling how the rivers of late medieval England and Wales would have flowed
+without pumping, abstraction and the rest of the modern management of water. Good networks of
+the present exist, but they describe the present.
+
+**A network that is open, connected and documented can be improved by other people.** One held
+back until the Fens are undone and every mill is placed would not be published at all. So it
+is released with its faults listed and, where possible, flagged on the links themselves, so
+that a user can leave out what they do not trust.
+
+It is suited to national and regional questions, and to being corrected. It is not suited to
+settling where a particular river ran in a particular year.

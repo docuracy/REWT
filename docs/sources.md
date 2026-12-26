@@ -17,8 +17,9 @@ comes first — the licence researched, the attribution recorded, the terms sett
 fetch follows, sometimes by months. So this is the list of what may be used and on what
 terms, not a claim that every line of it is in the current build.
 
-What each source can and cannot say — a different question, and the interesting one — is
-argued on [Evidence](evidence).
+What each source can and cannot say is argued on [Evidence](evidence). Which of them the c.1550
+network and its flow figures rest on is set out with [the flow
+model](flow#what-it-rests-on-and-the-credit-each-source-requires).
 
 ## The credit each source requires
 
@@ -83,11 +84,9 @@ happened — the terms are established, the file is not yet pinned.
 ## Why the list is short
 
 **It is short on purpose.** Every source here is one whose licence permits an open derived
-release, and several obvious candidates were rejected on exactly that test rather than on
-quality: share-alike gazetteers that would carry their terms into everything downstream, and
-a national navigation dataset that can be read and measured but whose derivatives cannot be
-shared. The reasoning for each is recorded on [Evidence](evidence), including the ones this
-project would have liked to use.
+release, and some candidates were rejected on exactly that test rather than on quality, such
+as share-alike gazetteers that would carry their terms into everything downstream. The
+reasoning is recorded on [Evidence](evidence).
 
 ---
 

@@ -55,9 +55,8 @@ minutes what analysis had missed for days.
 
 ## What carries over, and what does not
 
-**To be carried over:** the approach, the hand-made judgements and their reasoning, the
-tracing and correction tooling, and the source declarations. The judgements and the source
-declarations are here; the tooling is rebuilt rather than copied, and is not here yet.
+**Carried over:** the approach, and some of the hand-made judgements and source declarations.
+The tooling for tracing and correction was rebuilt rather than copied.
 
 **Not carried over:** the pipeline's accumulated assumptions about the order of work. The
 scoping exercise grew twenty-three stages in which the sequence was load-bearing and
@@ -68,6 +67,6 @@ of work rather than an afterthought.
 ## Naming
 
 The earlier work is cited as *Premodern Rivers*; its releases keep their identifiers and
-remain valid. REWT is the name of the undertaking that follows it, and covers a wider
-span — from Domesday to the present-day channel it is built on — than *premodern* honestly
-describes.
+remain valid. REWT is the name of the undertaking that follows it. The *Temporally* in it
+states an aim, a series of dated networks, which is [proposed as later work](epochs) and has
+not been built.
