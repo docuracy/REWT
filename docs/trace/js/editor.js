@@ -332,7 +332,8 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
   map.on('click', async (e) => {
     if (tracer().active) return;                    // a click is a point on the line
     if (ohmUnder(e.point)) return;                  // an OHM line claims it: adopt, nothing else
-    const f = net.at(e.point, { removed: mode !== 'realign' });
+    const f = net.at(e.point, { removed: mode !== 'realign',
+      prefer: ['wipe', 'remove', 'standin', 'split'].includes(mode) ? 'live' : mode === 'putback' ? 'removed' : '' });
     if (!f) { if (!mode) { net.select(null); selection(null); } return; }
     const p = f.properties;
     const needsDetail = ['split', 'delete', 'realign', 'wipe'].includes(mode)

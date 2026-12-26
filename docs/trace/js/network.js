@@ -234,12 +234,17 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
   }
 
   /** The link under a screen point (the full feature, from the last answer), or null. */
-  function at(point, { removed = true } = {}) {
+  function at(point, { removed = true, prefer = '' } = {}) {
     if (!shown) return null;
     const hits = map.queryRenderedFeatures(
       [[point.x - 6, point.y - 6], [point.x + 6, point.y + 6]],
       { layers: removed ? HIT : ['net-line'] }).filter((f) => f.properties.link_id);
     if (!hits.length) return null;
+    // A removed link can lie exactly under a live one (a canal and its twin): a tool that acts on
+    // live water must not land on the removed twin, nor Put back on the live one.
+    const gone = (h) => (byId.get(h.properties.link_id) ?? h).properties.state === 'removed';
+    const wanted = prefer ? hits.filter((h) => gone(h) === (prefer === 'removed')) : [];
+    if (wanted.length) hits.splice(0, hits.length, ...wanted);
     // Several may be in reach: take the one nearest the cursor, not the first drawn.
     const ll = map.unproject(point);
     let best = null;

@@ -729,3 +729,11 @@ def test_the_loose_ends_queue_holds_every_outletless_piece_and_every_loop(model)
     s.v[q] = s.u[q]
     item = next(i for i in s.review("loose")["items"] if i["feature_id"].startswith("loop:"))
     assert item["link_ids"] == ["r3"] and item["n_links"] == 1
+
+
+def test_every_review_box_has_west_before_east_and_south_before_north(model):
+    s = NS.replay(model, [])
+    for kind in ("cutoff", "isolated", "loose", "canal"):
+        for i in s.review(kind, min_km=0)["items"]:
+            w, so, e, n = i["bbox"]
+            assert w <= e and so <= n, (kind, i["bbox"])

@@ -32,7 +32,9 @@ def api(path, body):
 pol = {'flagged': 'removed'}
 items = api('/api/review', {'kind': 'isolated', 'events': [], 'policy': pol})['items']
 # a patch of several links, small enough to be wholly on screen at z13
-it = next(i for i in items if 4 <= i['n_links'] <= 40 and i['km'] < 8)
+it = next((i for i in items if 4 <= i['n_links'] <= 40 and i['km'] < 8), None)
+if it is None:
+    print('SKIPPED: no isolated patch of 4-40 links is left in the data (the review is finished); nothing was tested'); sys.exit(0)
 w, s, e_, n = it['bbox']
 with sync_playwright() as pw:
     br = pw.chromium.launch(args=GL)

@@ -244,7 +244,7 @@ class Model:
                                               _TO_WGS.transform(b[0], b[1]),
                                               _TO_WGS.transform(b[2], b[3]))
                 out.append({"coast": float(d.min()), "lon": round(lon, DP), "lat": round(lat, DP),
-                            "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)]})
+                            "bbox": [round(min(w, e), DP), round(min(s, n), DP), round(max(w, e), DP), round(max(s, n), DP)]})
             self._info = out
         return self._info
 
@@ -918,6 +918,7 @@ class State:
             pts = np.vstack([self.xy[self.u[rows]], self.xy[self.v[rows]]])
             b0, b1 = pts.min(0), pts.max(0)
             (w, s), (e, n) = _TO_WGS.transform(*b0), _TO_WGS.transform(*b1)
+            w, e, s, n = min(w, e), max(w, e), min(s, n), max(s, n)     # grid north is not true north
             lon, lat = _TO_WGS.transform(*self.xy[self.u[near]])
             ends = np.unique(np.concatenate([self.u[rows], self.v[rows]]))
             ends = ends[on_gone[ends]]
@@ -932,7 +933,7 @@ class State:
             items.append({"feature_id": {"cutoff": "cut:", "isolated": "iso:", "loose": "loose:"}[kind] + hashlib.sha1(first.encode()).hexdigest()[:10],
                           "name": next((self.name(int(q)) for q in rows if self.name(int(q))), ""),
                           "km": round(km, 2), "lon": round(lon, DP), "lat": round(lat, DP),
-                          "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
+                          "bbox": [round(min(w, e), DP), round(min(s, n), DP), round(max(w, e), DP), round(max(s, n), DP)],
                           "why": ("cut off from every outlet" if (kind == "cutoff" or (kind == "loose" and was_cut)) else
                                   "never connected to the sea in OS Open Rivers: trace the missing link, or leave it if the water sinks"),
                           "flag": "", "state": "cutoff",
@@ -1013,7 +1014,7 @@ class State:
             mx, my = (self.xy[self.u[big]] + self.xy[self.v[big]]) / 2
             lon, lat = _TO_WGS.transform(mx, my)
             return {"km": round(km, 2), "n_links": int(len(rows)),
-                    "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
+                    "bbox": [round(min(w, e), DP), round(min(s, n), DP), round(max(w, e), DP), round(max(s, n), DP)],
                     "lon": round(lon, DP), "lat": round(lat, DP),
                     "link_ids": [self.link_id(int(q)) for q in rows[:LINK_CAP]]}
         return {"cut": side(self.lost, before.lost),

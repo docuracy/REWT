@@ -214,7 +214,9 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
 
   function flyTo(it) {
     if (it.bbox?.length === 4) {
-      const [w, s, e, n] = it.bbox;
+      // the box may arrive with its corners the wrong way round: a reversed one spans the world
+      const [w, e] = [Math.min(it.bbox[0], it.bbox[2]), Math.max(it.bbox[0], it.bbox[2])];
+      const [s, n] = [Math.min(it.bbox[1], it.bbox[3]), Math.max(it.bbox[1], it.bbox[3])];
       if (w === e && s === n) map.flyTo({ center: [it.lon, it.lat], zoom: 15 });
       else map.fitBounds([[w, s], [e, n]], { padding: 80, maxZoom: 16, duration: 600 });
     } else if (Number.isFinite(it.lon)) {
