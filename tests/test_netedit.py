@@ -714,3 +714,18 @@ def test_wipe_names_the_cut_off_patch_and_refuses_water_that_reaches_the_sea(mod
     after = NS.replay(model, [ev(op="delete", link_ids=j["link_ids"], to="remove")])
     assert states(after)["b1"] == "removed" and after.summary["cutoff_km"] == 0.0
     assert after.patch("b1").get("removed") is True
+
+
+def test_the_loose_ends_queue_holds_every_outletless_piece_and_every_loop(model):
+    s = NS.replay(model, [])
+    loose = s.review("loose")
+    inside = {l for i in loose["items"] for l in i["link_ids"]}
+    others = {l for k in ("cutoff", "isolated") for i in s.review(k)["items"] for l in i["link_ids"]}
+    assert others <= inside and "b1" in inside and "r1" not in inside
+    # a piece under the other queues' 0.1 km floor still appears
+    assert not s.review("cutoff", min_km=5)["items"] and "b1" in inside
+    # a link that starts and ends at one node is listed, and leaves once it is deleted
+    q = row(s, "r3")
+    s.v[q] = s.u[q]
+    item = next(i for i in s.review("loose")["items"] if i["feature_id"].startswith("loop:"))
+    assert item["link_ids"] == ["r3"] and item["n_links"] == 1

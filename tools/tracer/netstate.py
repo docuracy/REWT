@@ -843,6 +843,8 @@ class State:
         m = self.m
         if kind in ("cutoff", "isolated"):
             return self._cutoff(limit, min_km, kind)
+        if kind == "loose":
+            return self._loose(limit)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -884,7 +886,10 @@ class State:
         unc = self.alive & ~self.connected & self.ew
         hot = np.zeros(int(self.piece.max()) + 1, bool)
         hot[self.piece[self.u[unc & (self.today | (self.origin != "survey"))]]] = True
-        mask = (unc & hot[self.piece[self.u]]) if kind == "cutoff" else (unc & ~hot[self.piece[self.u]] & self.counted)
+        if kind == "loose":
+            mask = unc            # every piece with no outlet, of either class, however small
+        else:
+            mask = (unc & hot[self.piece[self.u]]) if kind == "cutoff" else (unc & ~hot[self.piece[self.u]] & self.counted)
         idx = np.flatnonzero(mask)
         if not len(idx):
             return {"kind": kind, "total": 0, "items": []}
@@ -923,11 +928,12 @@ class State:
             else:
                 brk = {"lon": round((w + e) / 2, DP), "lat": round((s + n) / 2, DP),
                        "where": "middle of the piece"}
-            items.append({"feature_id": ("cut:" if kind == "cutoff" else "iso:") + hashlib.sha1(first.encode()).hexdigest()[:10],
+            was_cut = bool(hot[self.piece[self.u[rows[0]]]])
+            items.append({"feature_id": {"cutoff": "cut:", "isolated": "iso:", "loose": "loose:"}[kind] + hashlib.sha1(first.encode()).hexdigest()[:10],
                           "name": next((self.name(int(q)) for q in rows if self.name(int(q))), ""),
                           "km": round(km, 2), "lon": round(lon, DP), "lat": round(lat, DP),
                           "bbox": [round(w, DP), round(s, DP), round(e, DP), round(n, DP)],
-                          "why": ("cut off from every outlet" if kind == "cutoff" else
+                          "why": ("cut off from every outlet" if (kind == "cutoff" or (kind == "loose" and was_cut)) else
                                   "never connected to the sea in OS Open Rivers: trace the missing link, or leave it if the water sinks"),
                           "flag": "", "state": "cutoff",
                           "n_links": int(len(rows)), "break": brk,
@@ -937,6 +943,29 @@ class State:
         for d in items:
             del d["_c"]
         return {"kind": kind, "total": len(items), "items": items[:limit]}
+
+    def _loose(self, limit: int) -> dict:
+        """The loose ends the flow model cannot take (D-129): every piece with no outlet, of either
+        class and of any size, and every link that starts and ends at the same node (an OS error that
+        no routing can pass). Nothing has a verdict; an item leaves when the water is connected,
+        wiped, or the loop is deleted."""
+        d = self._cutoff(limit, 0.0, "loose")
+        m = self.m
+        loops = np.flatnonzero(self.alive & self.ew & (self.u == self.v))
+        for q in loops:
+            q = int(q)
+            lon, lat = _TO_WGS.transform(*self.xy[self.u[q]])
+            e = 1e-4
+            d["items"].append({"feature_id": "loop:" + hashlib.sha1(self.link_id(q).encode()).hexdigest()[:10],
+                               "name": self.name(q), "km": round(float(self.length[q]) / 1000, 3),
+                               "lon": round(lon, DP), "lat": round(lat, DP),
+                               "bbox": [round(lon - 5 * e, DP), round(lat - 5 * e, DP), round(lon + 5 * e, DP), round(lat + 5 * e, DP)],
+                               "why": "starts and ends at the same node, so no flow can pass it: delete it, or realign it to the channel it should follow",
+                               "flag": "", "state": "water", "n_links": 1,
+                               "break": {"lon": round(lon, DP), "lat": round(lat, DP), "where": "the loop's node"},
+                               "link_ids": [self.link_id(q)]})
+        d["total"] = len(d["items"])
+        return d
 
     def patch(self, link_id: str) -> dict:
         """The water this link is part of, for the editor's Wipe: every link of its piece still in

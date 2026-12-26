@@ -8,7 +8,8 @@ def box(lon,lat,d=0.02): return [lon-d,lat-d,lon+d,lat+d]
 ITEMS={'canal':[('c1','Canal A',-1.0,52.0),('c2','Canal B',-1.1,52.05),('c3','Canal C',-0.9,52.1)],
        'reservoir':[('r1','Res One',-1.0,52.2),('r2','Res Two',-1.2,52.3)],
        'cutoff':[('x1','Piece 1',-0.8,51.9),('x2','Piece 2',-0.7,51.8)],
-       'isolated':[('i1','Piece I',-0.6,51.7)]}
+       'isolated':[('i1','Piece I',-0.6,51.7)],
+       'loose':[('l1','Loose 1',-0.5,51.6)]}
 def ops(events): return [e.get('payload',e) for e in events if e.get('act')=='edit' or 'payload' in e]
 def decided(events):
     d={}
@@ -35,7 +36,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if p=='/api/review':
             dec=decided(ev); k=b['kind']
             out=[dict(feature_id=f,name=n,km=3.2,lon=lo,lat=la,bbox=box(lo,la),why='flagged by the restricted set',flag=k,state='water',n_links=4,
-                      link_ids=[f+'-l1',f+'-l2'], **({'break':{'lon':lo+0.01,'lat':la-0.01,'where':'removed link'}} if k in ('cutoff','isolated') else {}))
+                      link_ids=[f+'-l1',f+'-l2'], **({'break':{'lon':lo+0.01,'lat':la-0.01,'where':'removed link'}} if k in ('cutoff','isolated','loose') else {}))
                  for f,n,lo,la in ITEMS[k] if f not in dec]
             H.asked.append((k, b.get('limit')))
             lim=b.get('limit')

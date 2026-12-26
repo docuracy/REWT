@@ -5217,3 +5217,11 @@ to trace, a made channel to remove, or a real sink to leave. Like the cut-off li
 trace, restore or delete, and the piece leaves the list when it is connected. What is left after that is
 genuine; classing it isolated (`water = isolated` in the flow file) is then Stephen's call, piece by piece.
 No geology dataset was consulted: the karst and chalk judgements are from memory.
+
+## D-129 — The Loose ends queue (26 Dec 2026)
+The flow model cannot take a link with no path to an outlet or a link that starts and ends at one node.
+The Cut off and Unconnected tabs list pieces of 0.1 km or more only, so 80 of the 81 pieces left after
+the review (3.8 km) were never listed, and the Ray Gut OS self-loop (581 m) was in neither. A third tab,
+"Loose ends" (`review("loose")`), lists every piece with no outlet of either class at any size, and every
+self-loop: 82 items, exactly the 92 links the flow file reports. It takes no verdict. Reprocess only
+after it is empty or what is left is accepted.
