@@ -102,6 +102,20 @@ chosen, among the ones nearby, as the closest in drainage area. It shows that th
 rainfall and evaporation estimates are reasonable where the basin is right. It does not
 show that the basin is right everywhere.
 
+## The coast and the sea have moved
+
+The network is drawn on the modern coast. Since about 1550 the sea has risen relative to the land, by
+something like half a metre to a metre in the south and east of England and the Bristol Channel and less in
+the north (the figures are an assumption; the evidence consulted was thin), and coasts have retreated, most
+notably Holderness and parts of East Anglia, where whole settlements have been lost. Estuaries, the Wash, the
+Humber, the Thames and the Severn levels were embanked and reclaimed, which changed where the tide reached
+and how much water it moved. None of this is modelled in the network. Mouths, tidal limits and the lengths of
+tidal reaches are today's, and a modern outlet may stand where there was once dry land, or the reverse.
+
+It matters for mills. A tide mill works on the head of water between its pond and the tide, and that head
+moved with the sea level, as did the point up a river where the tide stopped. The [tidal layer](flow) says
+how much water moved in a tidal reach, to an order of magnitude; it does not say whether any mill could run.
+
 ## Why publish it like this
 
 **As far as we know, nothing like it exists**, under an open licence or a closed one: a

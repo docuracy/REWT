@@ -66,6 +66,19 @@ SOLENT = shapely.box(420000, 90000, 475000, 118000)          # rough box, E and 
 POOLE_WEYMOUTH = shapely.box(360000, 70000, 412000, 95000)   # rough box; literature, not data
 
 
+def peaks(prism_m3, q_fresh):
+    """(tidal peak, ebb peak, flood peak) in m3/s for a prism and the freshwater flow. Slack water is 0."""
+    qt = np.pi * np.asarray(prism_m3, float) / T_M2
+    return qt, qt + q_fresh, qt - q_fresh
+
+
+def prism_c1550(range_m, offset_m, tw_m2, fs_m2):
+    """Prism with high water `offset_m` lower than today: the upper foreshore (linear flats between low and
+    high water) stays dry at high water, so the mean water surface is tw - fs * (1 + f) / 2, f = offset/range."""
+    f = np.clip(np.asarray(offset_m, float) / np.maximum(range_m, 0.05), 0, 1)
+    return range_m * (tw_m2 - fs_m2 * (1 + f) / 2)
+
+
 def region(x: float, y: float) -> str:
     if y > 400000 and x > 380000:
         return "north_east"
@@ -198,13 +211,10 @@ def main() -> pd.DataFrame:
     off = np.array([REGIONS[r][0] for r in reg]); lo = np.array([REGIONS[r][1] for r in reg]); hi = np.array([REGIONS[r][2] for r in reg])
     q = T.q_mean_m3s.to_numpy()
 
-    def prism(r, d):
-        f = np.clip(d / np.maximum(r, 0.05), 0, 1)
-        return r * (TW - FS * (1 + f) / 2)
+    prism = lambda r, d: prism_c1550(r, d, TW, FS)
 
     P_mean, P_spring = mean_r * area, spring_r * area
-    pk = lambda P: np.pi * P / T_M2
-    qt_mean, qt_spring = pk(P_mean), pk(P_spring)
+    qt_mean, qt_spring = peaks(P_mean, 0)[0], peaks(P_spring, 0)[0]
     P50 = prism(mean_r, off)
     s = shapely.points(mxy[:, 0], mxy[:, 1])
     df = pd.DataFrame({

@@ -204,6 +204,13 @@ def main() -> dict:
         "largest_mouths": [{"name": r.name or "", "area_km2": float(r.area_km2), "q_mean_m3s": float(r.q_mean_m3s),
                             "scotland_km2": float(r.area_scotland_km2)} for r in big.itertuples()],
     }
+    # optional layers, built by landcover.py and tidal.py from this model's output; they sit beside
+    # q_mean_m3s and never replace it. Absent files are skipped, so the model runs without them.
+    for name in ("landcover", "tidal"):
+        f = OUT / f"{name}.parquet"
+        if f.exists():
+            extra = pd.read_parquet(f).drop_duplicates("link_id")
+            out = out.merge(extra, on="link_id", how="left", suffixes=("", f"_{name}"))
     OUT.mkdir(parents=True, exist_ok=True)
     path = REL / "rewt-c1550-open-flowmodel.gpkg"
     path.unlink(missing_ok=True)
