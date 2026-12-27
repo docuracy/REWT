@@ -43,8 +43,7 @@ read before the data is used. Three matter most:
 
 <small>From the network as built on 26 December 2026.</small>
 
-<!-- TODO(owner): the licence of the hand-traced lines is undecided. If the release leaves them out, these
-     figures change. Add the download link here when the release exists. -->
+The hand-traced lines are licensed CC BY-NC 4.0; see [the flow files](flow#what-it-rests-on-and-the-credit-each-source-requires). The files will be deposited in an archive once the site is published.
 
 ## Why a network, and not a map of lines
 

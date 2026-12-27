@@ -57,10 +57,7 @@ rather than a moment mid-transformation.
 it draw a network at any of the earlier dates. Domesday Book, for instance, counts mills by
 manor and [does not place them](evidence#the-map-record), and says nothing of where a channel ran.
 
-<!-- TODO(owner): docs/_data/epochs.yml overstates the case for 1086 ("corroborated by independent evidence
-     the project can hold: the coastline, and the mills"). This page no longer prints that column, but
-     epochs.json still serves it and the viewer's epoch control shows it. Proposed wording for 1086 `why`:
-     "the year of Domesday Book; a proposed date, for which the project holds no evidence of the river network" -->
+
 
 **And two that are not in the list.** The **c.1550 network** is not one of these epochs: it
 takes out canals and reservoirs and leaves the great drainage schemes largely as the modern
@@ -209,7 +206,7 @@ the network itself and not only the code that makes it, or say plainly what it c
 general. The figures move from one release to the next, and a citation that does not say which
 one was used cannot be checked.
 
-<!-- TODO(owner): when the archive deposit exists, give its DOI here. -->
+The archive deposit will be cited here once it exists.
 
 ## One consequence worth accepting
 

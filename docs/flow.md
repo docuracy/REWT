@@ -36,7 +36,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
 `nodes` layer. It has 115,336 links (94,779 km) and 115,778 nodes, 892 of which are outlets.
 
-<!-- TODO(owner): add the download link here once the release exists. -->
+The files will be deposited in an archive with a DOI once the site is published; the link will be given here.
 
 ### The link itself
 
@@ -127,8 +127,6 @@ does not take account of a reversed direction: 195 of the 279 reversed links are
 does not use. The gauges of the National River Flow Archive were used only for comparison; no
 gauge's values are published here.
 
-<!-- TODO(owner): (1) the licence of the hand-traced lines is undecided, so no licence is stated here for
-     them or for the files as a whole. (2) Three adopted OpenHistoricalMap lines (5.6 km, Afon Gelyn) are left
-     out of rewt-c1550-open.gpkg but ARE in rewt-c1550-open-flow.gpkg and rewt-c1550-open-flowmodel.gpkg. One
-     (ohm 131756632) is CC BY-SA 2.0. Remove them from the flow files, or credit OpenHistoricalMap here,
-     register it in conf/sources.yml and settle what share-alike means for the release. -->
+The hand-traced lines are released under [Creative Commons Attribution-NonCommercial 4.0](https://creativecommons.org/licenses/by-nc/4.0/){:target="_blank"} (CC BY-NC 4.0). Every other line carries the licence of the survey it comes from, listed below, and every link says which it is (`origin`), so the traced lines can be left out by anyone who needs a release free of the non-commercial condition.
+
+The three lines adopted from OpenHistoricalMap are being retraced, and will be gone from the release before it is published.

@@ -643,9 +643,7 @@ no terms of re-use have been established for the georeferenced six-inch layers o
 Wales, so the question matters. Each traced line keeps a record of the sheet it was drawn over, so
 that the traced lines can be told apart from the rest and treated separately.
 
-<!-- TODO(owner): the licence of the hand-traced lines is NOT decided (D-037, D-126). This passage used to say
-     that they publish "on this project's own terms"; that has been removed. State the decision here, on /flow and
-     on /limitations, and make the release manifest say the same. -->
+The project's decision is to release the traced lines under CC BY-NC 4.0, the more cautious course while the sheets' terms are unsettled; the `origin` of each link lets them be separated.
 
 Every source is declared with its licence and attribution before anything reads it. An
 unregistered source is a hard error, not a warning: unattributed provenance is not

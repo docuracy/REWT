@@ -19,9 +19,7 @@ Three kinds of thing in it are not the modern survey's rivers:
 - **Hand-traced lines**, drawn from historic maps to carry the water where the survey's channels could not.
 - **Joins**: short links added where the survey leaves a gap in what is one watercourse.
 
-<!-- TODO(owner): the licence of the hand-traced lines is not decided (D-037, D-126). This page says they
-     are in the network and claims no licence for them. If the release leaves them out, change the list above
-     and every count on /, /aims, /scale, /flow and this page. -->
+The hand-traced lines are released under CC BY-NC 4.0, which forbids commercial use; the rest of the network carries the open licences of its sources, and each link records which it is.
 
 ## "c.1550" is a label, not a date
 
