@@ -40,3 +40,6 @@ docs/viewer/keys.json
 # sit under docs/ where Jekyll would publish them — a picture of the map that nobody
 # curated is exactly the stale artefact this repository spent 3 September on.
 docs/viewer/shots/
+
+# Derived from restricted evidence (D-123); kept off the history
+docs/trace/tasks/restricted/
