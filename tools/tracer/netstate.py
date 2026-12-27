@@ -1054,6 +1054,33 @@ class State:
         return {"link_ids": [str(i) for i in self.ids[mine]], "km": round(float(self.length[mine].sum()) / 1000, 2),
                 "kept_early": early_edge}
 
+    def within(self, ring_ll, skip: set[str] | frozenset = frozenset()) -> dict:
+        """Every link still in the network that lies mostly (more than half its length) inside the
+        polygon `ring_ll` (lon/lat), for the editor's Remove-by-polygon. Links in `skip` (early
+        evidence) are left out and counted. Hand-drawn lines are taken too: the user drew the polygon."""
+        import shapely
+        xy = np.array(_TO_BNG.transform(*np.asarray(ring_ll, float).T)).T
+        poly = shapely.Polygon(xy)
+        if not poly.is_valid:
+            poly = shapely.make_valid(poly)
+        lines = np.concatenate([np.asarray(self.m.net.lines, object), np.array(self.x_lines, object)]) if self.X \
+            else np.asarray(self.m.net.lines, object)
+        live = np.flatnonzero(self.alive & ~self.removed)
+        b = shapely.bounds(lines[live])
+        x0, y0, x1, y1 = poly.bounds
+        near = live[(b[:, 2] >= x0) & (b[:, 0] <= x1) & (b[:, 3] >= y0) & (b[:, 1] <= y1)]
+        if not len(near):
+            return {"link_ids": [], "km": 0.0, "kept_early": 0}
+        shapely.prepare(poly)
+        g = lines[near]
+        inside = shapely.length(shapely.intersection(g, poly))
+        tot = np.maximum(shapely.length(g), 1e-9)
+        take = near[inside / tot > 0.5]
+        early = np.isin(self.ids[take], list(skip)) if skip else np.zeros(len(take), bool)
+        take = take[~early]
+        return {"link_ids": [str(i) for i in self.ids[take]],
+                "km": round(float(self.length[take].sum()) / 1000, 2), "kept_early": int(early.sum())}
+
     def patch(self, link_id: str) -> dict:
         """The water this link is part of, for the editor's Wipe: every link of its piece still in
         the network, but only when the piece reaches no outlet. A piece that does is a river system,

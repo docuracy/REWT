@@ -783,3 +783,18 @@ def test_a_chain_takes_the_connected_run_of_drains_and_stops_at_early_evidence(m
     # a link that is not named so makes no run
     s.renames[a] = "River Test"
     assert s.chain(str(s.ids[a]))["link_ids"] in ([], [str(s.ids[a])])
+
+
+def test_an_area_takes_the_links_mostly_inside_and_leaves_early_evidence(model):
+    from pyproj import Transformer
+    s = NS.replay(model, [])
+    q = int(next(q for q in np.flatnonzero(s.alive & ~s.removed & (s.u != s.v)) if s.length[q] > 1))
+    to_ll = Transformer.from_crs(27700, 4326, always_xy=True)
+    x0, y0, x1, y1 = model.net.lines[q].bounds if q < s.N else s.x_lines[q - s.N].bounds
+    ring = [to_ll.transform(x, y) for x, y in ((x0 - 50, y0 - 50), (x1 + 50, y0 - 50), (x1 + 50, y1 + 50), (x0 - 50, y1 + 50))]
+    got = s.within(ring)
+    assert str(s.ids[q]) in got["link_ids"] and got["km"] > 0
+    left = s.within(ring, skip={str(s.ids[q])})
+    assert str(s.ids[q]) not in left["link_ids"] and left["kept_early"] >= 1
+    far = [(lon + 5, lat) for lon, lat in ring]
+    assert s.within(far)["link_ids"] == []

@@ -53,6 +53,9 @@ const TOOLS = {
     + 'press Enter.' },
   wipe: { key: 'w', hint: 'Wipe: click a link of water cut off from the sea to take out it AND every link '
     + 'connected to it that is still in the network (one edit; Ctrl+Z withdraws it). Refused on water that reaches the sea.' },
+  area: { key: 'a', hint: 'Area: click the corners of a polygon; Enter (or a click on the first corner) takes out every '
+    + 'link lying mostly inside it, in one edit (Ctrl+Z withdraws it); Backspace drops a corner; Esc cancels. '
+    + 'Links with early evidence stay in.' },
   delete: { key: 'd', hint: 'Delete: click a link to take it out; click a removed one to put it back.' },
 };
 
@@ -64,6 +67,7 @@ export const KEYS = [
     ['S', 'Split a link where you click'],
     ['D', 'Delete: click a link to take it out, a removed one to put it back'],
     ['W', 'Wipe: a link of cut-off water, and all the water connected to it'],
+    ['A', 'Area: draw a polygon (Enter finishes); every link mostly inside it is removed'],
     ['B', 'Put back: click a removed link'],
     ['I', 'Stand-in: click a canal or reservoir link'],
     ['K', 'Remove: click a link (a canal or reservoir: its whole stretch)'],
@@ -102,7 +106,7 @@ export const KEYS = [
 const NOTICE_MS = 5000;
 
 export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown = () => false,
-                               onMode = () => {}, piece = null, chain = null }) {
+                               onMode = () => {}, piece = null, chain = null, within = null }) {
   const $ = (id) => document.getElementById(id);
   let mode = null;
   let target = null;        // Realign: the link being redrawn (a feature)
@@ -169,6 +173,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     try {
       if (tracer().active) { tracer().cancel(); tracer().stop(); }
       mode = next;
+      clearArea();
       target = null;
       net.select(null);
       selection(null);
@@ -335,6 +340,44 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     return true;
   }
 
+  /* ── Area: remove every link mostly inside a drawn polygon ───────────────────── */
+
+  let ring = [];            // [lon, lat] corners of the polygon being drawn
+  const AREA = 'area-draft';
+  function paintArea(cursor = null) {
+    const pts = cursor ? [...ring, cursor] : ring;
+    const fc = { type: 'FeatureCollection', features: [] };
+    if (pts.length > 1) {
+      fc.features.push({ type: 'Feature', properties: {}, geometry: pts.length > 2
+        ? { type: 'Polygon', coordinates: [[...pts, pts[0]]] } : { type: 'LineString', coordinates: pts } });
+    }
+    for (const c of ring) fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } });
+    if (!map.getSource(AREA)) {
+      map.addSource(AREA, { type: 'geojson', data: fc });
+      map.addLayer({ id: `${AREA}-fill`, type: 'fill', source: AREA, filter: ['==', '$type', 'Polygon'],
+        paint: { 'fill-color': '#d9480f', 'fill-opacity': 0.15 } });
+      map.addLayer({ id: `${AREA}-line`, type: 'line', source: AREA, filter: ['in', '$type', 'Polygon', 'LineString'],
+        paint: { 'line-color': '#d9480f', 'line-width': 2, 'line-dasharray': [2, 1] } });
+      map.addLayer({ id: `${AREA}-pt`, type: 'circle', source: AREA, filter: ['==', '$type', 'Point'],
+        paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#d9480f', 'circle-stroke-width': 2 } });
+    } else map.getSource(AREA).setData(fc);
+  }
+  function clearArea() { ring = []; if (map.getSource(AREA)) paintArea(); }
+
+  async function finishArea() {
+    if (ring.length < 3) { say('A polygon needs at least three corners.'); return; }
+    if (!within) { say('Area needs the network server.'); return; }
+    let j;
+    try { j = await within(ring); } catch { say('No answer from the network server.'); return; }
+    const [lon, lat] = ring[0];
+    const kept = j.kept_early ? `; ${j.kept_early} with early evidence left in` : '';
+    if (!j.link_ids?.length) { tell(`Nothing to remove inside that polygon${kept}.`); clearArea(); return; }
+    await record({ op: 'delete', link_ids: j.link_ids, to: 'remove',
+                   name: `${j.link_ids.length} links, ${j.km} km inside a drawn area`, lon, lat });
+    clearArea();
+    tell(`Removed ${j.link_ids.length} links (${j.km} km)${kept}. Ctrl+Z withdraws it.`, 9000);
+  }
+
   /* ── clicks ──────────────────────────────────────────────────────────────────── */
 
   /** An OHM line under this point, while the OHM layer is shown: that click is ohm.js's. */
@@ -349,6 +392,12 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
 
   map.on('click', async (e) => {
     if (tracer().active) return;                    // a click is a point on the line
+    if (mode === 'area') {
+      const first = ring.length >= 3 && map.project(ring[0]).dist(e.point) < 10;
+      if (first) await finishArea();
+      else { ring.push([e.lngLat.lng, e.lngLat.lat]); paintArea(); }
+      return;
+    }
     if (ohmUnder(e.point)) return;                  // an OHM line claims it: adopt, nothing else
     const f = net.at(e.point, { removed: mode !== 'realign',
       prefer: ['wipe', 'remove', 'standin', 'split'].includes(mode) ? 'live' : mode === 'putback' ? 'removed' : '' });
@@ -395,6 +444,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
 
   map.on('mousemove', (e) => {
     pointer = e.point;
+    if (mode === 'area' && ring.length) paintArea([e.lngLat.lng, e.lngLat.lat]);
     hovered = tracer().active ? null : net.at(e.point);
   });
   map.getCanvasContainer?.().addEventListener('mouseleave', () => { pointer = null; hovered = null; });
@@ -457,6 +507,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       return;
     }
     if (e.key !== 'Escape' || tracer().active) return;
+    if (mode === 'area' && ring.length) { clearArea(); return; }
     if (mode) setMode(null);
     else if (net.selected) { net.select(null); selection(null); }
   }, true);
@@ -470,6 +521,10 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       return;
     }
     if (e.ctrlKey || e.metaKey) return;
+    if (mode === 'area') {
+      if (e.key === 'Enter') { e.preventDefault(); await finishArea(); return; }
+      if (e.key === 'Backspace') { e.preventDefault(); ring.pop(); paintArea(); return; }
+    }
     const tool = Object.entries(TOOLS).find(([, t]) => t.key === key)?.[0];
     if (tool) {
       /* Not while a line is being drawn: `d` or `s` must never throw one away. */

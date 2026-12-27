@@ -303,6 +303,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return c.state(ev, pol).patch(str(ask["link_id"]))
         if path == "/api/chain":
             return c.state(ev, pol).chain(str(ask["link_id"]), frozenset(c.early()))
+        if path == "/api/within":
+            return c.state(ev, pol).within(ask["ring"], frozenset(c.early()))
         if path == "/api/guides":
             return c.guides(ask["bbox"])
         if path == "/api/ohm":
@@ -323,7 +325,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 or (origin and origin != f"http://{host}")):
             self.send_error(403)
             return
-        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides", "/api/chain",
+        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides", "/api/chain", "/api/within",
                              "/api/reservoir", "/api/diff", "/api/piece"):
             self.send_error(404)
             return
