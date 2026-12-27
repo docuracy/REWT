@@ -183,13 +183,47 @@ possibility only; the timing of the two tides, which decides whether a tide real
 It also marks two areas known from the literature, not computed: **double high water** in the Solent and
 Southampton Water, and **double low water** from Poole Harbour to Weymouth. Those boxes are approximate.
 
-**The sea was lower.** Relative to the land the sea has risen since about 1550 by something like half a metre
-to a metre in the south and east of England and the Bristol Channel, less in the north (there the land has
-been rising). These figures are an assumption, not a measurement: the evidence available was thin, and the
-layer carries a central value and a range per region. A lower sea dries the upper foreshore at high water,
-so the layer also gives a smaller c.1550 prism. For tide mills this matters most. A mill works on the head of
-water at its sill between the pond and the tide, and that head moved with the sea; no mill is modelled here,
-and the layer says nothing about whether a particular mill could work.
+**The sea stood differently against the land.** Two things have moved since about 1550. The sea has risen,
+almost all of it since 1900: about 0.2 m worldwide. And the land is still adjusting to the loss of the ice
+sheets, ten thousand years on. Scotland and the north-west of England, where the ice lay thick, are rising
+against the sea by up to a millimetre and a half a year; the south and east of England, on the bulge around
+the ice, are sinking by half a millimetre to a millimetre a year. This is measured, not assumed. Dated
+shoreline deposits, tide gauges and satellite positioning agree on the pattern, and differ by a few tenths of
+a millimetre a year on the amounts. Over 470 years a sinking of 0.7 mm a year comes to a third of a metre,
+more than the rise of the sea itself.
+
+The layer adds the two at every tidal link. For 1900 to 2020 it takes what tide gauges recorded: the global
+rise (0.20 m, likely 0.15 to 0.25; IPCC Sixth Assessment) and the steady local departure from it at the
+nearest British gauges, from the land-motion part of the IPCC's sea-level projections (CC BY 4.0). For 1550
+to 1900 it takes the geological rates of land movement of Shennan and Horton (2002), as listed gauge by gauge
+by Woodworth and others (2009), with the south-west of England at the lower figure their authors later
+arrived at (0.6 mm a year, not 1.2), and the slight fall in global sea level over those centuries (about
+0.03 m; Kopp and others, 2016). Between sites the rates are interpolated.
+
+| Coast | High water in c.1550, against the land, compared with today | Likely range |
+|---|---|---|
+| Thames, Essex, Suffolk, Norfolk, the Wash, the Humber, east Kent | 0.45 m lower | 0.3 to 0.6 |
+| South coast, Devon and Cornwall, Bristol Channel and Severn, Pembrokeshire | 0.35 to 0.4 m lower | 0.2 to 0.6 |
+| Cardigan Bay, north Wales, Dee, Mersey, Tyne | 0.2 to 0.25 m lower | 0.05 to 0.4 |
+| Ribble | about the same | 0.15 lower to 0.15 higher |
+| Morecambe Bay, Cumbria, Solway | 0.1 to 0.2 m **higher** | 0.3 higher to level |
+
+In the last row the land has risen faster than the sea. Each link carries its own central, low and high
+figure. One independent check: a salt marsh on the Isle of Wight records a rise of about 0.30 m since the
+early 1700s (Long and others, 2014); the same arithmetic for the Solent over that period gives 0.28 m.
+
+A lower sea dries the upper foreshore at high water, so the layer also gives a smaller c.1550 prism (where
+the sea stood higher, the modern prism is kept). For tide mills this matters most. A mill works on the head
+of water at its sill between the pond and the tide, and that head moved with the sea: a few tenths of a
+metre is a large part of the working head of a small mill. No mill is modelled here, and the layer says
+nothing about whether a particular mill could work.
+
+What the figures leave out: they are changes in mean sea level against the land, and assume the tidal range
+has not changed. In embanked and dredged estuaries it has (high water at London Bridge has risen by far more
+than the sea). Marsh and fen that was drained has also sunk as its peat and silt compacted, locally by more
+than everything above. The two kinds of evidence disagree by 0.3 to 0.6 mm a year on the Tyne, the Humber
+and in Devon, which is most of the stated range. And the Bristol Channel and west Wales have no site of their
+own in the geological list; their figures are interpolated from Devon, Hampshire and Anglesey.
 
 **Coast and channel change.** Coasts retreated and estuaries changed shape. Holderness and the cliffs of East
 Anglia lost land; the Wash, the Humber, the Thames and the Severn levels were embanked and reclaimed. Both

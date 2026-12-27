@@ -104,13 +104,23 @@ show that the basin is right everywhere.
 
 ## The coast and the sea have moved
 
-The network is drawn on the modern coast. Since about 1550 the sea has risen relative to the land, by
-something like half a metre to a metre in the south and east of England and the Bristol Channel and less in
-the north (the figures are an assumption; the evidence consulted was thin), and coasts have retreated, most
-notably Holderness and parts of East Anglia, where whole settlements have been lost. Estuaries, the Wash, the
-Humber, the Thames and the Severn levels were embanked and reclaimed, which changed where the tide reached
-and how much water it moved. None of this is modelled in the network. Mouths, tidal limits and the lengths of
-tidal reaches are today's, and a modern outlet may stand where there was once dry land, or the reverse.
+The network is drawn on the modern coast. Since about 1550 the sea has risen against the land along most of
+it, and not evenly, because the land itself is moving. Britain is still recovering from the weight of the
+last ice sheets: Scotland and the north-west of England are rising, and the south and east are sinking by
+half a millimetre to a millimetre a year. Added to a rise in the sea of about 0.2 m, nearly all since 1900,
+that puts high water in c.1550 about 0.45 m lower than today from the Humber round to Kent, 0.35 to 0.4 m
+lower along the south coast and the Bristol Channel, 0.2 m lower on the Mersey and the Tyne, and slightly
+*higher* than today in Morecambe Bay and Cumbria, where the land has outpaced the sea. The figures come from
+tide gauges and dated shoreline deposits and are likely to be right within about 0.15 m; the
+[tidal layer](flow) gives them link by link and says where they come from. They are changes in the sea
+against the land. They do not include the sinking of drained marsh and fen, or the higher tides that
+embanking and dredging have made in some estuaries, either of which can be larger locally.
+
+Coasts have also retreated, most notably Holderness and parts of East Anglia, where whole settlements have
+been lost. Estuaries, the Wash, the Humber, the Thames and the Severn levels were embanked and reclaimed,
+which changed where the tide reached and how much water it moved. None of this is modelled in the network.
+Mouths, tidal limits and the lengths of tidal reaches are today's, and a modern outlet may stand where there
+was once dry land, or the reverse.
 
 It matters for mills. A tide mill works on the head of water between its pond and the tide, and that head
 moved with the sea level, as did the point up a river where the tide stopped. The [tidal layer](flow) says
