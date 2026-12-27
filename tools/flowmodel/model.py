@@ -110,7 +110,7 @@ def main() -> dict:
     zf = N.z_m.to_numpy()[fu]
     managed |= shapely.contains(GWENT, mid) & (zf < 8)
     # connectors the survey made to join stranded water (form None), joins, traced and adopted lines, canal proxies
-    stand_in = (L.form.isin(["join"]) | L.form.isna() | (L.form == "None") | L.origin.isin(["traced", "adopted"]) | (L.form == "canal")).to_numpy()
+    stand_in = (L.form.isin(["join"]) | L.form.isna() | (L.form == "None") | (L.origin.isin(["traced"]) | L.origin.str.startswith("adopted")) | (L.form == "canal")).to_numpy()
     # the big drained-fen cuts are 17th-century or later, in land the districts do not cover
     managed |= L.name.fillna("").str.contains(DRAINS, case=False, regex=True).to_numpy()
     # ---- the split rule: no water down a stub ----

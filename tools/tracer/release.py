@@ -190,7 +190,10 @@ def export(out: Path = OUT, adopted: bool = False) -> dict:
     for i in np.flatnonzero(s.alive & s.ew):
         i = int(i)
         origin = "OS Open Rivers" if i < N else str(s.origin[i])
-        if i >= N and str(s.origin[i]) == "adopted" and not adopted:
+        oks = i >= N and str(s.x_ohm[i - N]).startswith("oks:")
+        if oks:
+            origin = "adopted (Oksanen 2019, CC BY 4.0)"
+        if i >= N and str(s.origin[i]) == "adopted" and not oks and not adopted:
             left_out["links"] += 1
             left_out["km"] += float(s.length[i]) / 1000
             left_out["connected_km"] += float(s.length[i]) / 1000 * bool(s.connected[i])

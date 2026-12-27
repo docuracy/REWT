@@ -168,7 +168,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       : 'Nothing left here.';
     const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost';
     showIf($('reviewproxy'), !cut);
-    showIf($('reviewdone'), !cut);
+    showIf($('reviewdone'), !cut || kind === 'lost');
     showIf($('reviewremove'), !cut);
     showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
@@ -388,7 +388,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       select(true);
       return;
     }
-    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost') return;                  // a piece has no verdict (see the header)
+    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || (kind === 'lost' && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
                              link_ids: (it.link_ids ?? []).slice(0, 3),

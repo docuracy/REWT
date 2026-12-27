@@ -1220,3 +1220,23 @@ sources:
       terms of the Open Government Licence providing it is done so, acknowledging both the source and NRW's
       copyright", with an anchor to open-government-licence/version/3/. The attribution above is that
       record's own statement.
+
+  - id: oksanen_navigation
+    title: "Inland Navigation in England and Wales before 1348: GIS Database"
+    publisher: "Archaeology Data Service (University of York); copyright UCL Institute of Archaeology"
+    url: https://doi.org/10.5284/1057497
+    stage: 2
+    licence: CC BY 4.0
+    attribution: >-
+      Oksanen, E. (2019) Inland Navigation in England and Wales before 1348: GIS Database [data-set]. York:
+      Archaeology Data Service [distributor] https://doi.org/10.5284/1057497
+    access: open
+    redistribution: permitted
+    format: ["shp"]
+    crs: EPSG:27700
+    cache_path: ../premodern-rivers/data/raw/oksanen/
+    note: >-
+      Licence confirmed on the ADS metadata page (CC BY 4.0). Lines are adopted one at a time in the Tracer
+      (origin "adopted (Oksanen 2019, CC BY 4.0)", link ids "ohm~oks:..."), only where they do not follow
+      another restricted dataset exactly; where they do, the line is retraced instead. Whole courses are never
+      imported. The files are read in place and are not kept in this repository.

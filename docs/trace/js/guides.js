@@ -19,10 +19,20 @@ const swatch = (c, dash) => `<svg width="22" height="8" viewBox="0 0 22 8" aria-
   + `<path d="M1 4H21" stroke="#fff" stroke-width="5"/>`
   + `<path d="M1 4H21" stroke="${c}" stroke-width="3" stroke-dasharray="${dash}"/></svg>`;
 
-export async function initGuides({ map, fetchImpl = null }) {
-  const post = (bbox) => (fetchImpl ?? fetch)('/api/guides', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bbox }),
-  }).then((r) => (r.ok ? r.json() : { enabled: false }));
+export async function initGuides({ map, events = null, record = null, say = () => {}, policy = () => ({}),
+                                   canEdit = () => true, netAt = () => null, fetchImpl = null }) {
+  const post = async (bbox, withLog = false) => {
+    const body = { bbox };
+    if (withLog && events) {
+      body.events = (await events()).filter((e) => ['edit', 'trace', 'withdraw'].includes(e.act));
+      body.policy = policy();
+    }
+    return (fetchImpl ?? fetch)('/api/guides', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).then((r) => (r.ok ? r.json() : { enabled: false }));
+  };
+  const held = new Map();              // oks_id -> {geometry, name, adopted}
+  const adoptedHere = new Set();
   let probe;
   try { probe = await post([-1, 52, -0.99, 52.01]); } catch { return null; }
   if (!probe?.enabled) return null;
@@ -52,7 +62,7 @@ export async function initGuides({ map, fetchImpl = null }) {
         layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.8 } }, below);
       map.addLayer({ id: `guides-${src}`, type: 'line', source: 'guides', filter: ['==', ['get', 'src'], src],
         layout: { 'line-cap': src === 'oksanen' ? 'round' : 'butt' },
-        paint: { 'line-color': COLOURS[src], 'line-width': 3,
+        paint: { 'line-color': src === 'oksanen' ? ['case', ['==', ['get', 'adopted'], true], '#868e96', COLOURS[src]] : COLOURS[src], 'line-width': 3,
                  'line-dasharray': src === 'oksanen' ? [0.3, 1.6] : [2, 1.2] } }, below);
     }
   }
@@ -64,8 +74,15 @@ export async function initGuides({ map, fetchImpl = null }) {
     const source = map.getSource('guides');
     if (map.getZoom() < MIN_ZOOM) { source.setData({ type: 'FeatureCollection', features: [] }); note.hidden = false; note.textContent = 'Zoom in to see them.'; return; }
     const b = map.getBounds();
-    const data = await post([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    const data = await post([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], true);
     if (mine !== asked) return;
+    for (const f of data.features ?? []) {
+      const p = f.properties;
+      if (p.oks_id) {
+        p.adopted = Boolean(p.adopted) || adoptedHere.has(p.oks_id);
+        held.set(p.oks_id, { geometry: f.geometry, name: p.name || '', adopted: p.adopted });
+      }
+    }
     source.setData({ type: 'FeatureCollection', features: data.features ?? [] });
     note.hidden = !data.tooBig;
     note.textContent = data.tooBig ? 'Zoom in to see them.' : '';
@@ -86,7 +103,9 @@ export async function initGuides({ map, fetchImpl = null }) {
 
   const words = (p) => (p.src === 'restricted_set'
     ? `the restricted set: ${p.name || 'unnamed'} (${p.cls}${p.opened ? `, ${p.opened === 1600 ? 'navigable by 1600' : `opened ${p.opened}`}` : ', undated'}${p.closed ? `, closed ${p.closed}` : ''})`
-    : `Oksanen: ${p.name || 'unnamed'} (before 1348, ${p.cls} evidence${p.evidence ? ` ${p.evidence}` : ''})`);
+    : `Oksanen: ${p.name || 'unnamed'} (before 1348, ${p.cls} evidence${p.evidence ? ` ${p.evidence}` : ''})`
+      + (p.adopted === true || p.adopted === 'true' ? ' (adopted: now a link of our network)'
+        : record ? ' (click to adopt)' : ''));
   map.on('mousemove', (e) => {
     const ids = ['restricted_set', 'oksanen'].filter((s) => on[s] && map.getLayer(`guides-${s}`)).map((s) => `guides-${s}`);
     const f = ids.length ? map.queryRenderedFeatures([[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]], { layers: ids })[0] : null;
@@ -96,6 +115,32 @@ export async function initGuides({ map, fetchImpl = null }) {
     popup ??= new window.maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
     popup.setLngLat(e.lngLat).setDOMContent(el).addTo(map);
   });
+  /** The Oksanen line under this point, when his layer is on and no link of ours is there: a click on it adopts it. */
+  const oksAt = (pt) => {
+    if (!on.oksanen || !map.getLayer('guides-oksanen')) return null;
+    const f = map.queryRenderedFeatures([[pt.x - 5, pt.y - 5], [pt.x + 5, pt.y + 5]], { layers: ['guides-oksanen'] })[0];
+    return f?.properties?.oks_id && !netAt(pt) ? f : null;
+  };
+
+  map.on('click', async (e) => {
+    const f = oksAt(e.point);
+    if (!f || !record) return;
+    const id = f.properties.oks_id;
+    const mine = held.get(id);
+    if (!mine) return;
+    if (mine.adopted || adoptedHere.has(id)) { say('Already adopted.'); return; }
+    if (!canEdit()) { say('Finish or abandon the line first.'); return; }
+    adoptedHere.add(id);
+    mine.adopted = true;
+    try {
+      const ev = await record({ op: 'adopt', ohm_id: id, geometry: mine.geometry, name: mine.name,
+                                lon: e.lngLat.lng, lat: e.lngLat.lat });
+      if (ev === null) { adoptedHere.delete(id); mine.adopted = false; return; }   // not signed in
+    } catch (err) { adoptedHere.delete(id); mine.adopted = false; throw err; }
+    adoptedHere.delete(id);
+    await refresh();
+  });
+
   map.on('moveend', refresh);
-  return { refresh };
+  return { refresh, under: (pt) => Boolean(oksAt(pt)) };
 }

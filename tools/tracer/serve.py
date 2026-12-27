@@ -85,12 +85,12 @@ def _load_guides():
                 continue
             zipfile.ZipFile(z).extractall(f"{t}/{f}")
             g = gpd.read_file(glob.glob(f"{t}/{f}/**/*.shp", recursive=True)[0]).set_crs(27700, allow_override=True)
-            for _, r in g.iterrows():
+            for k, (_, r) in enumerate(g.iterrows()):
                 if r.geometry is None or r.geometry.is_empty:
                     continue
                 geoms.append(r.geometry)
                 props.append({"src": "oksanen", "name": str(r.get("Name") or ""), "cls": cls,
-                              "evidence": str(r.get("Class") or "")})
+                              "evidence": str(r.get("Class") or ""), "key": f"{cls[0]}{k}"})
     arr = np.empty(len(geoms), object)
     arr[:] = geoms
     return (arr, shapely.STRtree(arr)), props
@@ -178,7 +178,7 @@ class Channels:
         return self._early
 
     # -- the restricted set's and Oksanen's courses, as coloured guides (restricted, D-117; --lost only) ---------
-    def guides(self, bbox) -> dict:
+    def guides(self, bbox, events=None, policy=None) -> dict:
         """Lines of the restricted set (restricted) and Oksanen (CC BY 4.0, ADS) in `bbox` (lon/lat), for the
         tracer's guide layers. Served only with --lost or in full mode; otherwise {"enabled": false}."""
         if not getattr(self, "lost", False):
@@ -200,12 +200,17 @@ class Channels:
         hit = g27[1].query(env, predicate="intersects")
         to_ll = Transformer.from_crs(27700, 4326, always_xy=True)
         feats = []
+        taken = self.state(events, policy).adopted() if events is not None else set()
         for i in hit.tolist():
-            for ln in shapely.get_parts(shapely.simplify(g27[0][i], 5.0)):
+            for pn, ln in enumerate(shapely.get_parts(shapely.simplify(g27[0][i], 5.0))):
                 if ln.geom_type != "LineString" or ln.is_empty:
                     continue
                 xs, ys = to_ll.transform(*np.array(ln.coords)[:, :2].T)
-                feats.append({"type": "Feature", "properties": props[i],
+                pr = props[i]
+                if pr["src"] == "oksanen":
+                    oid = f"oks:{pr['key']}-{pn}"
+                    pr = {**pr, "oks_id": oid, "adopted": oid in taken}
+                feats.append({"type": "Feature", "properties": pr,
                               "geometry": {"type": "LineString",
                                            "coordinates": [[round(a, 5), round(b, 5)] for a, b in zip(xs, ys)]}})
         return {"enabled": True, "type": "FeatureCollection", "features": feats}
@@ -306,7 +311,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/within":
             return c.state(ev, pol).within(ask["ring"], frozenset(c.early()))
         if path == "/api/guides":
-            return c.guides(ask["bbox"])
+            return c.guides(ask["bbox"], ask.get("events"), ask.get("policy"))
         if path == "/api/ohm":
             return c.ohm(ask["bbox"], ev, pol)
         if path == "/api/reservoir":

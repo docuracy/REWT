@@ -299,6 +299,7 @@ class _Work:
         self.children: dict[str, list[str]] = {}
         self.at_node: dict[int, list[int]] = defaultdict(list)    # extra node -> extra rows
         self.decision: dict[int, str] = {}                # feature -> proxy | remove | done
+        self.lost_done: set[str] = set()                  # Lost waterways items marked reviewed
         self.auto: dict[int, str] = {}                    # feature -> why, where the verdict is the rule's suggestion
         self.edited: dict[str, str] = {}
         self.unused: list[dict] = []
@@ -559,6 +560,9 @@ class _Work:
             return True
         if op == "review":
             fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
+            if fid.startswith("lost:"):          # a Lost waterways item: reviewed, nothing to edit
+                (self.lost_done.add if verdict == "done" else self.lost_done.discard)(fid)
+                return True
             j = m.feature_no.get(fid)
             if j is None:                       # the id has moved: the links it was made on say where
                 for lid in TR.field(e, "link_ids", None) or []:
@@ -645,6 +649,7 @@ class State:
         self.x_name = np.array(w.x["name"], object)
         self.x_form = np.array(w.x["form"], object)
         self.x_ohm = w.x["ohm"]
+        self.lost_done = w.lost_done
         self.x_ll = [lonlat(np.asarray(ln.coords)) for ln in w.x["line"]]
         self.x_tree = shapely.STRtree(w.x["line"]) if X else None
         self._feat_km = None
@@ -958,7 +963,7 @@ class State:
         An item leaves once lines drawn since cover 60% of it, within 100 m. No verdict."""
         if not self.LOST.exists():
             return {"kind": "lost", "total": 0, "items": []}
-        items = json.loads(self.LOST.read_text())["items"]
+        items = [it for it in json.loads(self.LOST.read_text())["items"] if it["feature_id"] not in self.lost_done]
         drawn = [self.x_lines[j] for j in range(self.X)
                  if self.alive[self.N + j] and not self.removed[self.N + j] and self.origin[self.N + j] in NEW_ORIGINS]
         if drawn:
@@ -983,6 +988,8 @@ class State:
         by: dict[str, list[int]] = {}
         for q in np.flatnonzero(self.alive & ~self.removed & (self.origin == "adopted")):
             q = int(q)
+            if str(self.x_ohm[q - self.N]).startswith("oks:"):     # Oksanen's, CC BY 4.0: attributed, not retraced
+                continue
             by.setdefault(str(self.x_ohm[q - self.N]), []).append(q)
         items = []
         for oid, rows in sorted(by.items()):

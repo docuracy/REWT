@@ -106,7 +106,7 @@ export const KEYS = [
 const NOTICE_MS = 5000;
 
 export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown = () => false,
-                               onMode = () => {}, piece = null, chain = null, within = null }) {
+                               onMode = () => {}, piece = null, chain = null, within = null, guideUnder = () => false }) {
   const $ = (id) => document.getElementById(id);
   let mode = null;
   let target = null;        // Realign: the link being redrawn (a feature)
@@ -399,6 +399,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       return;
     }
     if (ohmUnder(e.point)) return;                  // an OHM line claims it: adopt, nothing else
+    if (guideUnder(e.point)) return;                // so does an Oksanen line (guides.js) with no link of ours there
     const f = net.at(e.point, { removed: mode !== 'realign',
       prefer: ['wipe', 'remove', 'standin', 'split'].includes(mode) ? 'live' : mode === 'putback' ? 'removed' : '' });
     if (!f) { if (!mode) { net.select(null); selection(null); } return; }

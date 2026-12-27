@@ -5310,3 +5310,6 @@ are unchanged. Not done: an upstream tidal limit from heights against mean high 
 
 - **Drain hint** (tracer): a channel that drains and has "drain" in its name is drawn pink over the blue; a hint to remove, nothing is decided by it.
 - **Drains, sewers, dykes** (tracer): names with drain, sewer, dyke or dike draw pink where the water drains. Remove takes the whole connected run of such links in one edit (Shift-click takes one). With `--lost`, a link lying along a the restricted set line dated before 1600 (his 1600 is an earliest slice, not a date) or one of Oksanen's pre-1348 courses gets a purple or teal casing, and is left out of a run: early evidence, look first.
+
+- **Adopting Oksanen's lines** (tracer): with his layer on, a click on one of his courses where no link of ours lies adopts that whole part, one at a time (`adopt` with `ohm_id` `oks:<class><row>-<part>`; origin `adopted`, labelled "adopted (Oksanen 2019, CC BY 4.0)" in the exports). They are attributed (source `oksanen_navigation`), kept in the release and not listed for retracing. Where a line coincides exactly with the restricted set's, the owner retraces it instead of adopting it.
+- **Lost waterways: Reviewed** (`review` with `feature_id` `lost:<n>`, verdict `done`) takes an item off the queue without editing; `unset` puts it back.

@@ -798,3 +798,20 @@ def test_an_area_takes_the_links_mostly_inside_and_leaves_early_evidence(model):
     assert str(s.ids[q]) not in left["link_ids"] and left["kept_early"] >= 1
     far = [(lon + 5, lat) for lon, lat in ring]
     assert s.within(far)["link_ids"] == []
+
+
+def test_a_lost_waterway_marked_reviewed_leaves_the_queue_and_an_oksanen_line_is_adopted_not_retraced(model, tmp_path, monkeypatch):
+    f = tmp_path / "l.json"
+    f.write_text(json.dumps({"items": [
+        {"feature_id": "lost:1", "name": "a", "km": 1.0, "pts": [[0, 3000], [100, 3000]], "bbox": [0, 0, 1, 1]},
+        {"feature_id": "lost:2", "name": "b", "km": 1.0, "pts": [[0, 4000], [100, 4000]], "bbox": [0, 0, 1, 1]}]}))
+    monkeypatch.setattr(NS.State, "LOST", f)
+    ev = {"act": "edit", "op": "review", "feature_id": "lost:1", "verdict": "done", "uuid": "u1", "seq": 1, "created": "2026-01-01T00:00:00Z"}
+    got = NS.replay(model, [ev]).review("lost")
+    assert [i["feature_id"] for i in got["items"]] == ["lost:2"]
+    back = NS.replay(model, [ev, {**ev, "verdict": "unset", "uuid": "u2", "seq": 2}]).review("lost")
+    assert back["total"] == 2
+    adopt = {"act": "edit", "op": "adopt", "ohm_id": "oks:D1-0", "name": "x", "uuid": "u3", "seq": 3,
+             "created": "2026-01-01T00:00:00Z", "geometry": {"type": "LineString", "coordinates": [[-1.0, 53.0], [-0.99, 53.0]]}}
+    s = NS.replay(model, [adopt])
+    assert "oks:D1-0" in s.adopted() and s.review("retrace")["total"] == 0

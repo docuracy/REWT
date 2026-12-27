@@ -24,6 +24,7 @@ let MAP = null;
 let NET = null;       // the whole network, drawn and hit-tested (network.js)
 let EDITOR = null;    // the tools (editor.js)
 let REVIEW = null;    // B2's review panel, if its module is there (review.js)
+let GUIDES = null;    // the the restricted set and Oksanen guides (guides.js), if the server offers them
 let OHM = null;       // B2's OHM layer, if its module is there (ohm.js)
 let RESERVOIR = null; // B2's reservoir outlines, if its module is there (reservoir.js)
 let TRACER = null;
@@ -535,6 +536,7 @@ async function startMap() {
       return r.json();
     },
     ohmShown: () => Boolean(OHM?.shown?.()),
+    guideUnder: (pt) => Boolean(GUIDES?.under?.(pt)),
     onMode: () => clearRefusal(),
   });
 
@@ -567,7 +569,8 @@ async function startMap() {
     say: (text, kind) => (TRACER.active && /^Finish or cancel/.test(text ?? '') ? null
       : shared.say(text, kind)) }));
   restoreOhm();
-  await optional('./guides.js', (m) => m.initGuides?.(shared));   // the restricted set and Oksanen guides: only if the server offers them
+  GUIDES = await optional('./guides.js', (m) => m.initGuides?.({ ...shared, canEdit: () => !TRACER.active && !drafting(),
+    netAt: (pt) => (pt ? NET.at(pt) : undefined) }));   // the restricted set and Oksanen guides: only if the server offers them
 
   MAP.on('moveend', () => clearRefusal());
   MAP.on('moveend', () => {
@@ -1135,7 +1138,8 @@ const OPS = {
   delete: (o) => `taken out by hand: ${o.name || 'unnamed channel'}`,
   rename: (o) => `named by hand: ${o.new_name || '(no name)'}`,
   split: (o) => `split by hand: ${o.name || 'unnamed channel'}`,
-  adopt: (o) => `adopted from OpenHistoricalMap: ${o.name || o.ohm_id}`,
+  adopt: (o) => (String(o.ohm_id).startsWith('oks:') ? `adopted from Oksanen: ${o.name || o.ohm_id}`
+    : `adopted from OpenHistoricalMap: ${o.name || o.ohm_id}`),
   review: (o) => ({ proxy: 'accepted as a stand-in for a lost channel',
                     remove: 'marked for removal', done: 'reviewed, left as it was', unset: 'review withdrawn' }[o.verdict]
                     ?? 'reviewed') + `: ${o.name || o.feature_id}`,

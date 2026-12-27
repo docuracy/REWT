@@ -283,7 +283,8 @@ def export(out: Path | None = None) -> dict:
             derived = i >= N and str(s.origin[i]) == "survey"
             r = {"link_id": s.link_id(i), "name": s.name(i), "form": s.form(i),
                  "origin": ("OS Open Rivers (split)" if derived else "OS Open Rivers") if i < N or derived
-                           else str(s.origin[i]), "connected": bool(s.connected[i]),
+                           else ("adopted (Oksanen 2019, CC BY 4.0)" if str(s.origin[i]) == "adopted"
+                                 and str(s.x_ohm[i - N]).startswith("oks:") else str(s.origin[i])), "connected": bool(s.connected[i]),
                  "water": "drains" if s.connected[i] else ("cut off" if lostpiece[s.piece[s.u[i]]] else "isolated")}
         sc = "free"
         if kind[j] == 0:
