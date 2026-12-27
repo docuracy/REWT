@@ -32,7 +32,6 @@ import sys
 from pathlib import Path
 
 import geopandas as gpd
-import netCDF4
 import numpy as np
 import pandas as pd
 import shapely
@@ -97,6 +96,7 @@ class Constituent:
     """One EOT20 constituent: amplitude in metres on a 1/8 degree grid, masked on land."""
 
     def __init__(self, name: str) -> None:
+        import netCDF4  # lazy: only the build needs it (CI has no netCDF4)
         d = netCDF4.Dataset(EOT / f"{name}_ocean_eot20.nc")
         lat, lon = d["lat"][:].data, d["lon"][:].data
         a = np.ma.filled(d["amplitude"][:], np.nan).astype(float) / 100.0
