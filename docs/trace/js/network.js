@@ -30,6 +30,7 @@ export const DETAIL_ZOOM = 10;           // about where the server draws every l
    that must lie over the sheet but UNDER the network (the OHM layer, ohm.js) goes between it
    and NET_HALO. When the sheet was slotted in under the halo itself there was no such place. */
 export const NET_FIRST = 'net-under';
+export const DRAIN = '#e64980';
 export const NET_HALO = 'net-halo';
 const SOURCE = 'net';
 const QUIET_MS = 160;                     // moveend bursts collapse into one request
@@ -143,6 +144,12 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
                'line-dasharray': [1, 1.6] } });
     map.addLayer({ id: 'net-line', type: 'line', source: SOURCE, filter: drawn, layout: round,
       paint: { 'line-color': color, 'line-width': width, 'line-opacity': 1 } });
+    /* A hint for removal: a channel that reaches an outlet and has "drain" in its name (Hobhole Drain,
+       Sixteen Foot Drain...) is drawn pink over the blue. A hint only: nothing is decided by it. */
+    map.addLayer({ id: 'net-drain', type: 'line', source: SOURCE, layout: round,
+      filter: ['all', ['==', ['get', 'state'], 'water'],
+               ['in', 'drain', ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]]]],
+      paint: { 'line-color': DRAIN, 'line-width': width, 'line-opacity': 1 } });
     map.addLayer({ id: 'net-join', type: 'line', source: SOURCE,
       filter: ['==', ['get', 'state'], 'join'],
       paint: { 'line-color': STATES.join.color, 'line-width': 2, 'line-dasharray': [0.5, 2],
