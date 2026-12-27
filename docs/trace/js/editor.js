@@ -102,7 +102,7 @@ export const KEYS = [
 const NOTICE_MS = 5000;
 
 export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown = () => false,
-                               onMode = () => {}, piece = null }) {
+                               onMode = () => {}, piece = null, chain = null }) {
   const $ = (id) => document.getElementById(id);
   let mode = null;
   let target = null;        // Realign: the link being redrawn (a feature)
@@ -317,6 +317,24 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
       + (j.kept_drawn ? `; ${j.kept_drawn} drawn line${j.kept_drawn > 1 ? 's' : ''} kept` : '') + '.');
   }
 
+  /** Remove, for a drain, sewer or dyke: the whole connected run of such channels in one recorded edit,
+   *  except those with early evidence, which are left for a look. Shift-click takes the one link. */
+  const HINT = /drain|sewer|dyke|dike/i;
+  async function removeRun(f, e) {
+    const p = f.properties;
+    if (!chain || e.originalEvent?.shiftKey || !HINT.test(p.name ?? '')) return false;
+    let j;
+    try { j = await chain(p.link_id); } catch { return false; }
+    if (!j.link_ids?.length || j.link_ids.length < 2) return false;
+    const [lon, lat] = here(f, e) ?? middle(f);
+    await record({ op: 'delete', link_ids: j.link_ids, to: 'remove',
+                   name: `${j.link_ids.length} links, ${j.km} km of drains, sewers and dykes`, lon, lat });
+    net.select(null); selection(null);
+    tell(`Removed a run of ${j.link_ids.length} links (${j.km} km)`
+      + (j.kept_early ? `; ${j.kept_early} with early evidence left in` : '') + '. Shift-click removes one link.');
+    return true;
+  }
+
   /* ── clicks ──────────────────────────────────────────────────────────────────── */
 
   /** An OHM line under this point, while the OHM layer is shown: that click is ohm.js's. */
@@ -362,7 +380,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     } else if (mode === 'remove') {
       if (p.flag && p.feature_id && p.decision !== 'remove') await verdict(f, 'remove');
       else if (p.state === 'removed') tell('Already removed.');
-      else await deleteLink(f, e);
+      else if (!(await removeRun(f, e))) await deleteLink(f, e);
     } else if (mode === 'realign') {
       target = f;
       net.select(p.link_id);

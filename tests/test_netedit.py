@@ -763,3 +763,23 @@ def test_the_lost_waterways_queue_is_empty_without_its_restricted_file(model, tm
     monkeypatch.setattr(NS.State, "LOST", f)
     got = s.review("lost")
     assert got["total"] == 1 and "pts" not in got["items"][0]
+
+
+def test_a_chain_takes_the_connected_run_of_drains_and_stops_at_early_evidence(model):
+    s = NS.replay(model, [])
+    live = [int(q) for q in np.flatnonzero(s.alive & ~s.removed & (s.u != s.v))]
+    a = live[0]
+    mates = [int(q) for q in live[1:] if {s.u[q], s.v[q]} & {s.u[a], s.v[a]}]
+    assert mates, "the fixture has no two links that meet"
+    b = mates[0]
+    far = next(int(q) for q in live if q not in (a, b) and not ({s.u[q], s.v[q]} & {s.u[a], s.v[a], s.u[b], s.v[b]}))
+    for q in (a, b, far):
+        s.renames[q] = "Old Sewer"
+    got = s.chain(str(s.ids[a]))
+    assert set(got["link_ids"]) >= {str(s.ids[a]), str(s.ids[b])} and str(s.ids[far]) not in got["link_ids"]
+    # a link with early evidence is left out, and the run is the one that can still be reached without it
+    kept = s.chain(str(s.ids[a]), skip={str(s.ids[b])})
+    assert str(s.ids[b]) not in kept["link_ids"] and kept["kept_early"] >= 1
+    # a link that is not named so makes no run
+    s.renames[a] = "River Test"
+    assert s.chain(str(s.ids[a]))["link_ids"] in ([], [str(s.ids[a])])

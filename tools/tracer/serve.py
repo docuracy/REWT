@@ -130,7 +130,52 @@ class Channels:
             return hit
 
     def box(self, bbox, events, policy=None) -> dict:
-        return self.state(events, policy).box(bbox, MOST_KM)
+        out = self.state(events, policy).box(bbox, MOST_KM)
+        early = self.early()
+        if early:
+            for f in out.get("features", []):
+                e = early.get(f["properties"].get("link_id"))
+                if e:
+                    f["properties"]["early"] = e
+        return out
+
+    def early(self) -> dict:
+        """link_id -> "restricted_set" | "oksanen" for survey links named drain, sewer, dyke or dike that lie along
+        a the restricted set line dated before 1600 (1600 itself is his earliest slice, not a date) or along one of
+        Oksanen's courses (navigable before 1348). Empty unless --lost: the evidence is restricted."""
+        if not getattr(self, "lost", False):
+            return {}
+        if getattr(self, "_early", None) is None:
+            import numpy as np
+            import shapely
+            with self.lock:
+                if getattr(self, "_guides", None) is None:
+                    self._guides = _load_guides()
+            (geoms, tree), props = self._guides
+            hint = NS.State.HINT
+            names = self.model.names
+            out = {}
+            idx = [i for i in range(len(names)) if hint.search(str(names[i]))]
+            lines = self.model.net.lines
+            for i in idx:
+                ln = lines[i]
+                if ln.length <= 0:
+                    continue
+                pts = shapely.line_interpolate_point(ln, np.linspace(0, ln.length, max(2, int(ln.length // 25) + 1)))
+                hits = tree.query(pts, predicate="dwithin", distance=40.0)
+                by = {}
+                for pi, gi in zip(*hits):
+                    q = props[gi]
+                    if q["src"] == "restricted_set" and not (q.get("opened") and q["opened"] < 1600):
+                        continue
+                    by.setdefault(q["src"], set()).add(int(pi))
+                share = {k: len(v) / len(pts) for k, v in by.items()}
+                if share.get("restricted_set", 0) >= 0.5:
+                    out[str(self.model.link_ids[i])] = "restricted_set"
+                elif share.get("oksanen", 0) >= 0.5:
+                    out[str(self.model.link_ids[i])] = "oksanen"
+            self._early = out
+        return self._early
 
     # -- the restricted set's and Oksanen's courses, as coloured guides (restricted, D-117; --lost only) ---------
     def guides(self, bbox) -> dict:
@@ -256,6 +301,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 100000)))
         if path == "/api/piece":
             return c.state(ev, pol).patch(str(ask["link_id"]))
+        if path == "/api/chain":
+            return c.state(ev, pol).chain(str(ask["link_id"]), frozenset(c.early()))
         if path == "/api/guides":
             return c.guides(ask["bbox"])
         if path == "/api/ohm":
@@ -276,7 +323,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 or (origin and origin != f"http://{host}")):
             self.send_error(403)
             return
-        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides",
+        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides", "/api/chain",
                              "/api/reservoir", "/api/diff", "/api/piece"):
             self.send_error(404)
             return

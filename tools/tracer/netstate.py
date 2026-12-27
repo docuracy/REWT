@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -1021,6 +1022,37 @@ class State:
                                "link_ids": [self.link_id(q)]})
         d["total"] = len(d["items"])
         return d
+
+    HINT = re.compile(r"drain|sewer|dyke|dike", re.I)
+
+    def chain(self, link_id: str, skip: set[str] | frozenset = frozenset()) -> dict:
+        """The run of drains, sewers and dykes this link belongs to: every link still in the network
+        whose name says so and which is joined to it through others that do (any node, either direction).
+        Links in `skip` (early evidence: built before 1600 in the restricted set, or in Oksanen's courses) are
+        not taken, and stop the run. For the editor's Remove: one click takes the run."""
+        at = np.flatnonzero(self.ids == str(link_id))
+        if not len(at):
+            return {"error": "no such link"}
+        r = int(at[0])
+        names = np.array([self.name(i) for i in range(len(self.ids))], object)
+        hit = np.fromiter((bool(self.HINT.search(n)) for n in names), bool, len(names))
+        ok = hit & self.alive & ~self.removed & (self.u != self.v)
+        if skip:
+            ok &= ~np.isin(self.ids, list(skip))
+        if not ok[r]:
+            return {"link_ids": [str(link_id)] if self.alive[r] and not self.removed[r] else [], "km": 0.0, "kept_early": int(str(link_id) in skip)}
+        rows = np.flatnonzero(ok)
+        nn = self.n
+        g = coo_matrix((np.ones(len(rows)), (self.u[rows], self.v[rows])), shape=(nn, nn))
+        _, lab = connected_components(g, directed=False)
+        mine = rows[lab[self.u[rows]] == lab[self.u[r]]]
+        early_edge = 0
+        if skip:
+            near = self.alive & ~self.removed & np.isin(self.ids, list(skip)) & hit
+            nodes = set(self.u[mine].tolist()) | set(self.v[mine].tolist())
+            early_edge = int(sum(1 for q in np.flatnonzero(near) if self.u[q] in nodes or self.v[q] in nodes))
+        return {"link_ids": [str(i) for i in self.ids[mine]], "km": round(float(self.length[mine].sum()) / 1000, 2),
+                "kept_early": early_edge}
 
     def patch(self, link_id: str) -> dict:
         """The water this link is part of, for the editor's Wipe: every link of its piece still in

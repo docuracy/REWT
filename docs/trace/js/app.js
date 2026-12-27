@@ -522,6 +522,12 @@ async function startMap() {
       if (!r.ok) throw new Error(String(r.status));
       return r.json();
     },
+    chain: async (linkId) => {
+      const r = await fetch('/api/chain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link_id: linkId, events: await netEvents(), policy: { flagged: $('policy').value } }) });
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    },
     ohmShown: () => Boolean(OHM?.shown?.()),
     onMode: () => clearRefusal(),
   });

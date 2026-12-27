@@ -144,11 +144,20 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
                'line-dasharray': [1, 1.6] } });
     map.addLayer({ id: 'net-line', type: 'line', source: SOURCE, filter: drawn, layout: round,
       paint: { 'line-color': color, 'line-width': width, 'line-opacity': 1 } });
-    /* A hint for removal: a channel that reaches an outlet and has "drain" in its name (Hobhole Drain,
-       Sixteen Foot Drain...) is drawn pink over the blue. A hint only: nothing is decided by it. */
-    map.addLayer({ id: 'net-drain', type: 'line', source: SOURCE, layout: round,
-      filter: ['all', ['==', ['get', 'state'], 'water'],
-               ['in', 'drain', ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]]]],
+    /* A hint for removal: a channel that reaches an outlet and has drain, sewer, dyke or dike in its name
+       (Hobhole Drain, Sixteen Foot Drain...) is drawn pink over the blue. A hint only: nothing is decided
+       by it. Where the server holds evidence that it is early (a the restricted set line dated before 1600, or
+       one of Oksanen's pre-1348 courses; only with --lost) it stands on a wider casing in that source's
+       colour, a hint to keep and look. */
+    const dn = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];
+    const named = ['any', ...['drain', 'sewer', 'dyke', 'dike'].map((w) => ['in', w, dn])];
+    const hintF = ['all', ['==', ['get', 'state'], 'water'], named];
+    for (const [src, col] of [['restricted_set', '#7b2cbf'], ['oksanen', '#0b8a8a']]) {
+      map.addLayer({ id: `net-early-${src}`, type: 'line', source: SOURCE, layout: round,
+        filter: ['all', hintF, ['==', ['coalesce', ['get', 'early'], ''], src]],
+        paint: { 'line-color': col, 'line-width': zoomed(W, (v) => v + 5), 'line-opacity': 0.9 } });
+    }
+    map.addLayer({ id: 'net-drain', type: 'line', source: SOURCE, layout: round, filter: hintF,
       paint: { 'line-color': DRAIN, 'line-width': width, 'line-opacity': 1 } });
     map.addLayer({ id: 'net-join', type: 'line', source: SOURCE,
       filter: ['==', ['get', 'state'], 'join'],
