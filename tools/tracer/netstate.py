@@ -845,6 +845,8 @@ class State:
             return self._cutoff(limit, min_km, kind)
         if kind == "loose":
             return self._loose(limit)
+        if kind == "retrace":
+            return self._retrace(limit)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -944,6 +946,31 @@ class State:
         for d in items:
             del d["_c"]
         return {"kind": kind, "total": len(items), "items": items[:limit]}
+
+    def _retrace(self, limit: int) -> dict:
+        """Lines adopted from OpenHistoricalMap (CC BY-SA 2.0), to be retraced from the maps so the
+        release does not carry that licence. One item per OHM way still in the network. Nothing has
+        a verdict: an item leaves when every link of the way is removed or deleted. Trace the
+        replacement first and join it, then remove the adopted line, or the water it carried is cut off."""
+        by: dict[str, list[int]] = {}
+        for q in np.flatnonzero(self.alive & ~self.removed & (self.origin == "adopted")):
+            q = int(q)
+            by.setdefault(str(self.x_ohm[q - self.N]), []).append(q)
+        items = []
+        for oid, rows in sorted(by.items()):
+            pts = [self.xy[self.u[q]] for q in rows] + [self.xy[self.v[q]] for q in rows]
+            ll = [_TO_WGS.transform(*p) for p in pts]
+            w, e = min(a for a, _ in ll), max(a for a, _ in ll)
+            so, no = min(b for _, b in ll), max(b for _, b in ll)
+            pad = 0.002
+            items.append({"feature_id": "ohm:" + oid, "name": self.name(rows[0]),
+                          "km": round(float(self.length[rows].sum()) / 1000, 2),
+                          "lon": round((w + e) / 2, DP), "lat": round((so + no) / 2, DP),
+                          "bbox": [round(w - pad, DP), round(so - pad, DP), round(e + pad, DP), round(no + pad, DP)],
+                          "why": f"adopted from OpenHistoricalMap way {oid} (CC BY-SA 2.0): retrace it from the maps, join the new line, then remove this one",
+                          "flag": "", "state": "water", "n_links": len(rows),
+                          "link_ids": [self.link_id(q) for q in rows[:LINK_CAP]]})
+        return {"kind": "retrace", "total": len(items), "items": items[:limit]}
 
     def _loose(self, limit: int) -> dict:
         """The loose ends the flow model cannot take (D-129): every piece with no outlet, of either

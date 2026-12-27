@@ -9,7 +9,8 @@ ITEMS={'canal':[('c1','Canal A',-1.0,52.0),('c2','Canal B',-1.1,52.05),('c3','Ca
        'reservoir':[('r1','Res One',-1.0,52.2),('r2','Res Two',-1.2,52.3)],
        'cutoff':[('x1','Piece 1',-0.8,51.9),('x2','Piece 2',-0.7,51.8)],
        'isolated':[('i1','Piece I',-0.6,51.7)],
-       'loose':[('l1','Loose 1',-0.5,51.6)]}
+       'loose':[('l1','Loose 1',-0.5,51.6)],
+       'retrace':[('o1','OHM 1',-0.4,51.7)]}
 def ops(events): return [e.get('payload',e) for e in events if e.get('act')=='edit' or 'payload' in e]
 def decided(events):
     d={}

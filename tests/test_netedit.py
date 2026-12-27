@@ -737,3 +737,16 @@ def test_every_review_box_has_west_before_east_and_south_before_north(model):
         for i in s.review(kind, min_km=0)["items"]:
             w, so, e, n = i["bbox"]
             assert w <= e and so <= n, (kind, i["bbox"])
+
+
+def test_the_retrace_queue_lists_adopted_lines_and_drops_them_once_removed(model):
+    line = line_ll((-800, 3010), (3, 2997))
+    adopt = ev(op="adopt", ohm_id="77", geometry=line, name="Old Brook")
+    s = NS.replay(model, [adopt])
+    items = s.review("retrace")["items"]
+    assert [i["feature_id"] for i in items] == ["ohm:77"] and items[0]["link_ids"] == ["ohm~77"]
+    w, so, e, n = items[0]["bbox"]
+    assert w <= e and so <= n
+    assert not NS.replay(model, []).review("retrace")["items"]
+    gone = NS.replay(model, [adopt, delete("ohm~77")])
+    assert not gone.review("retrace")["items"]
