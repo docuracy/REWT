@@ -69,7 +69,7 @@ def main() -> None:
         g = r.geometry
         if g is None or g.length == 0:
             continue
-        if 1 - _share(g, net) <= 0.5 or not (pd.isna(r.op) or r.op <= 1600):
+        if 1 - _share(g, net) <= 0.5 or not (pd.isna(r.op) or r.op <= 1564 or r.op == 1600):
             continue
         n = shapely.get_num_coordinates(g)
         L = g.length
@@ -79,10 +79,16 @@ def main() -> None:
         sx, sy = shapely.get_coordinates(g)[0]
         lon, lat = TO_WGS.transform(sx, sy)
         inok = _share(g, oktree) if oktree is not None else None
-        why = (f"the restricted set: {r.cls}{', opened ' + str(int(r.op)) if r.op == r.op else ', undated'}"
-               f"{', closed ' + str(r.CLOSED) if r.CLOSED else ''}; no line of the network within 150 m. "
-               f"Oksanen's courses cover {round(100 * inok)}% of it. Vertices about {round(L / max(n - 1, 1))} m apart: "
-               "a retrace from the maps would be finer. Draw only what the maps show.")
+        when = ("undated in the restricted set" if pd.isna(r.op) else
+                "in the restricted set's earliest slice (1600), so navigable by then: 1600 is not an opening date"
+                if r.op == 1600 else f"opened {int(r.op)} in the restricted set")
+        ok_txt = ("" if inok is None else
+                  f" Oksanen's courses (navigable before 1348) coincide with {round(100 * inok)}% of it"
+                  + ("; where they do, it was probably navigable long before 1600." if inok > 0.5 else "."))
+        why = (f"{r.cls.capitalize()} {when}{', closed ' + str(r.CLOSED) if r.CLOSED else ''}. "
+               f"No line of the network lies within 150 m.{ok_txt} "
+               f"Its vertices are about {round(L / max(n - 1, 1))} m apart, so a retrace from the maps would be finer. "
+               "the restricted set and Oksanen can be shown as guides (buttons, top left); draw only what the maps show.")
         items.append({"feature_id": "lost:" + str(_), "name": str(r.NAME or ""), "km": round(L / 1000, 2),
                       "lon": round((lw + le) / 2, 5), "lat": round((ls + ln) / 2, 5),
                       "bbox": [round(min(lw, le) - .002, 5), round(min(ls, ln) - .002, 5),

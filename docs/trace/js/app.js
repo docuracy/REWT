@@ -555,6 +555,7 @@ async function startMap() {
     say: (text, kind) => (TRACER.active && /^Finish or cancel/.test(text ?? '') ? null
       : shared.say(text, kind)) }));
   restoreOhm();
+  await optional('./guides.js', (m) => m.initGuides?.(shared));   // the restricted set and Oksanen guides: only if the server offers them
 
   MAP.on('moveend', () => clearRefusal());
   MAP.on('moveend', () => {

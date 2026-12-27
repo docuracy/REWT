@@ -57,6 +57,45 @@ KEEP = 4              # replayed states held, by stamp
 ACTS = ("edit", "trace", "withdraw")
 
 
+def _load_guides():
+    """(geometries, STRtree), properties: the restricted set's deduplicated lines and Oksanen's two course files."""
+    import glob
+    import tempfile
+    import zipfile
+
+    import geopandas as gpd
+    import numpy as np
+    import shapely
+    geoms, props = [], []
+    s = P.EV.restricted_set_lines()
+    s["k"] = (s.geometry.length / 1000).round(1)
+    s = s.drop_duplicates(["NAME", "k"])
+    for _, r in s.iterrows():
+        if r.geometry is None or r.geometry.is_empty:
+            continue
+        op = r.opened if r.opened == r.opened else None
+        geoms.append(r.geometry)
+        props.append({"src": "restricted_set", "name": str(r.NAME or ""), "cls": str(r.cls),
+                      "opened": None if op is None else int(op), "closed": str(r.CLOSED) if r.CLOSED else ""})
+    okdir = ROOT.parent / "premodern-rivers" / "data" / "raw" / "oksanen"
+    with tempfile.TemporaryDirectory() as t:
+        for f, cls in (("direct_evidence", "direct"), ("indirect_evidence", "indirect")):
+            z = okdir / f"{f}.zip"
+            if not z.exists():
+                continue
+            zipfile.ZipFile(z).extractall(f"{t}/{f}")
+            g = gpd.read_file(glob.glob(f"{t}/{f}/**/*.shp", recursive=True)[0]).set_crs(27700, allow_override=True)
+            for _, r in g.iterrows():
+                if r.geometry is None or r.geometry.is_empty:
+                    continue
+                geoms.append(r.geometry)
+                props.append({"src": "oksanen", "name": str(r.get("Name") or ""), "cls": cls,
+                              "evidence": str(r.get("Class") or "")})
+    arr = np.empty(len(geoms), object)
+    arr[:] = geoms
+    return (arr, shapely.STRtree(arr)), props
+
+
 class Channels:
     """The network and the rule's verdicts, loaded once; the state for a log, on request."""
 
@@ -92,6 +131,39 @@ class Channels:
 
     def box(self, bbox, events, policy=None) -> dict:
         return self.state(events, policy).box(bbox, MOST_KM)
+
+    # -- the restricted set's and Oksanen's courses, as coloured guides (restricted, D-117; --lost only) ---------
+    def guides(self, bbox) -> dict:
+        """Lines of the restricted set (restricted) and Oksanen (CC BY 4.0, ADS) in `bbox` (lon/lat), for the
+        tracer's guide layers. Served only with --lost or in full mode; otherwise {"enabled": false}."""
+        if not getattr(self, "lost", False):
+            return {"enabled": False, "type": "FeatureCollection", "features": []}
+        import numpy as np
+        import shapely
+        from pyproj import Transformer
+        with self.lock:
+            if getattr(self, "_guides", None) is None:
+                self._guides = _load_guides()
+        g27, props = self._guides
+        to27 = Transformer.from_crs(4326, 27700, always_xy=True)
+        w, s_, e, n = bbox
+        x0, y0 = to27.transform(w, s_)
+        x1, y1 = to27.transform(e, n)
+        env = shapely.box(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        if env.area > 80e3 ** 2:
+            return {"enabled": True, "tooBig": True, "type": "FeatureCollection", "features": []}
+        hit = g27[1].query(env, predicate="intersects")
+        to_ll = Transformer.from_crs(27700, 4326, always_xy=True)
+        feats = []
+        for i in hit.tolist():
+            for ln in shapely.get_parts(shapely.simplify(g27[0][i], 5.0)):
+                if ln.geom_type != "LineString" or ln.is_empty:
+                    continue
+                xs, ys = to_ll.transform(*np.array(ln.coords)[:, :2].T)
+                feats.append({"type": "Feature", "properties": props[i],
+                              "geometry": {"type": "LineString",
+                                           "coordinates": [[round(a, 5), round(b, 5)] for a, b in zip(xs, ys)]}})
+        return {"enabled": True, "type": "FeatureCollection", "features": feats}
 
     # -- OpenHistoricalMap, unlinked from the network -----------------------------------
     def ohm(self, bbox, events, policy=None) -> dict:
@@ -184,6 +256,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 100000)))
         if path == "/api/piece":
             return c.state(ev, pol).patch(str(ask["link_id"]))
+        if path == "/api/guides":
+            return c.guides(ask["bbox"])
         if path == "/api/ohm":
             return c.ohm(ask["bbox"], ev, pol)
         if path == "/api/reservoir":
@@ -202,7 +276,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 or (origin and origin != f"http://{host}")):
             self.send_error(403)
             return
-        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm",
+        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides",
                              "/api/reservoir", "/api/diff", "/api/piece"):
             self.send_error(404)
             return

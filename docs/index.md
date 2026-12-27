@@ -32,7 +32,7 @@ read before the data is used. Three matter most:
 
 | | |
 |---|---:|
-| links | 115,333 |
+| links | 116,640 |
 | length | 94,776 km |
 | outlets to the sea | 892 |
 | links with no route to the sea | 0 |

@@ -118,7 +118,7 @@ def write(rows: list[dict], path: pathlib.Path = LEDGER) -> None:
 def assign(links, release: str, write_ledger: bool = False, key: str = "link_id"):
     """`links` with a `rewt_id` column. With `write_ledger` the ledger file is updated (a release
     does this; an interim build must not, or it retires ids for links that merely moved on)."""
-    rows, _ = update([str(k) for k in links[key]], release)
+    rows, _ = update(sorted(str(k) for k in links[key]), release)
     if write_ledger:
         write(rows)
     live = {r["link_key"]: r["rewt_id"] for r in rows if r["status"] == "live"}

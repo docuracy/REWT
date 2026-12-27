@@ -5300,3 +5300,10 @@ are unchanged. Not done: an upstream tidal limit from heights against mean high 
 - **Permanent ids** (`tools/flowmodel/ledger.py`, `conf/link_ids.csv`): opaque, checked, never reused; a correction keeps the id; a split, merge or replacement retires the old id and records parents; deletion retires it. Written only at a release. Not yet wired into the export.
 - **Optional layers** (never alter `q_mean_m3s`): land cover (`landcover.py`, 9% c.1550 woodland assumed, rank by GB1900 place-names) and tides (`tidal.py`, EOT20 CC BY 4.0, prism method, factor 2 at best; c.1550 sea level an assumption).
 - **Open:** Oksanen (ADS, DOI 10.5284/1057497) licence unconfirmed; tidal links are flagged whole, not split at the OpenMap Local boundary.
+
+## D-132 — Tidal split, ids wiring, Lost waterways and guides (27 Dec 2026)
+
+- **Tidal split** (`tools/flowmodel/postprocess.py`): a link that crosses the edge of OpenMap Local `tidal_water` (30 m) once, with 30 m or more each side, is cut there (1,307 links; 169 that cross more than once are left whole). Children are `<id>~s1`, `~s2`, with `split_from`. New nodes take an interpolated height (sigma 6 m). Run after `flow.py`, before the flow model.
+- **Permanent ids** are issued by the same step with `--write-ledger LABEL`, at a release only.
+- **Lost waterways queue** (restricted, D-117): the restricted set lines dated 1600 or earlier, or undated, not within 150 m of any line of the network (102, 503 km). A the restricted set date of 1600 is his earliest slice, not an opening date. Served only with `bin/trace --lost` (or full mode). the restricted set and Oksanen guides (purple dashes, teal dots) are drawn only then. Oksanen (CC BY 4.0, confirmed on ADS 27 Dec) is used for flags and guides, never his geometry in the release.
+- **Natural England Ancient Woodland** (OGL): attribution kept verbatim in the credits, which names Getmapping/Bluesky, the Woodland Trust and Landmark ("All rights reserved"). Only per-link fractions are derived; no polygons are published. Owner to confirm or choose to drop the floor.

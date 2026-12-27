@@ -34,7 +34,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 ## The files
 
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
-`nodes` layer. It has 115,333 links (94,776 km) and 115,778 nodes, 892 of which are outlets.
+`nodes` layer. It has 116,640 links (94,776 km) and 115,778 nodes, 892 of which are outlets.
 
 The files will be deposited in an archive with a DOI once the site is published; the link will be given here.
 
@@ -42,7 +42,9 @@ The files will be deposited in an archive with a DOI once the site is published;
 
 | column | meaning |
 |---|---|
-| `link_id` | the identifier of the link |
+| `link_id` | the identifier of the link in this build |
+| `rewt_id` | the permanent identifier, given at a release and never reused; empty in interim builds. A correction to a link keeps it; a split, replacement or deletion retires it, and `conf/link_ids.csv` says what came of it |
+| `split_from` | for a link cut where tidal water begins (`~s1` landward, `~s2` seaward), the `link_id` it was cut from |
 | `name` | the watercourse's name, where it has one |
 | `form` | `inlandRiver`, `lake`, `tidalRiver`, `canal` or `join`; empty for connectors added when the modern network was repaired |
 | `origin` | where the line comes from: Ordnance Survey, a survey link that was split, a hand-traced line, an adopted line, or a join |

@@ -14,7 +14,7 @@ Goal (D-126): an open, fully connected c.1550 England-and-Wales network, then a 
 ## Then, in this order (repo root, `.venv/bin/python`)
 1. Export your tracer log from the UI; fold it into `data/interim/precanal/traces/rewt-tracer-docuracy.jsonl` (the browser log has reset before; the server replays what it is sent).
 2. `tools/tracer/release.py standins` (suggestions are regenerated; judged features are skipped), then `release.py export`.
-3. `tools/tracer/flow.py` writes `release/rewt-c1550-open-flow.gpkg` and `flow.json`.
+3. `tools/tracer/flow.py` writes `release/rewt-c1550-open-flow.gpkg` and `flow.json`; then `python -m tools.flowmodel.postprocess` splits links where OpenMap Local's tidal water begins (D-132) and, at a release, `--write-ledger LABEL` issues permanent ids. Then the flow model: `condition`, `catchments`, `model`, `landcover`, `tidal`, `model` (see D-130, D-131).
 4. Read `flow.json`: `cut_off_to_review` should be 0 (849 km now) and `isolated` is what you chose to leave; `rooted_links_without_a_path`, `rooted_sinks_not_outlets` and `rooted_links_in_directed_cycles` should be 0 (one 581 m OS self-loop is known); check `flipped_against_os_km` (99.5 km now) and list those links.
 5. `.venv/bin/python -m pytest -q` (about 7 minutes), then commit and push.
 
