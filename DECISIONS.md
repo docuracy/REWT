@@ -5291,3 +5291,12 @@ obtained by choosing the link nearest the gauge's area and is optimistic.
 water OS calls inland, and 17 of OS's tidal links it does not. The flow-model file now carries `tidal` (OS's
 label) and `tidal_extent` (OS's or inside OpenMap Local's tidal water, 30 m): 7,604 links. A flag only; flows
 are unchanged. Not done: an upstream tidal limit from heights against mean high water (no open MHW surface held).
+
+## D-131 — Licence of traced lines, permanent ids, optional layers (27 Dec 2026)
+
+- **Traced lines: CC BY-NC 4.0** (owner's decision, 27 Dec). Every other line keeps its source's licence; `origin` separates them.
+- **OpenHistoricalMap lines (CC BY-SA 2.0)** are to be retraced by the owner (Tracer queue "Retrace (OHM)") so the release carries no share-alike data.
+- **restricted/ removed from the git history** (D-123), main force-pushed; backup bundle kept locally.
+- **Permanent ids** (`tools/flowmodel/ledger.py`, `conf/link_ids.csv`): opaque, checked, never reused; a correction keeps the id; a split, merge or replacement retires the old id and records parents; deletion retires it. Written only at a release. Not yet wired into the export.
+- **Optional layers** (never alter `q_mean_m3s`): land cover (`landcover.py`, 9% c.1550 woodland assumed, rank by GB1900 place-names) and tides (`tidal.py`, EOT20 CC BY 4.0, prism method, factor 2 at best; c.1550 sea level an assumption).
+- **Open:** Oksanen (ADS, DOI 10.5284/1057497) licence unconfirmed; tidal links are flagged whole, not split at the OpenMap Local boundary.
