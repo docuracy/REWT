@@ -10,6 +10,8 @@
 - c.1550 woodland was probably 8-10% of England, no more than today: the change is WHERE and what (no upland conifer,
   more Weald), so a national total plus a place-name rank surface (GB1900, CC0, held; Rackham's method, as premodern-rivers
   `rivers/woodland.py` did) is the honest input. It orders the country; it cannot set a total. Validate by rank only.
+- BUILT, then revised 27 Dec 2026: central 8% (6 to 10%), the two ancient-woodland inventories (OGL) as a floor, today's
+  other woodland dropped from the prior; reasoning and sources in `landcover.py` and `docs-landcover.md`.
 ## Tidal flow (order of magnitude, factor 1.5-2 at best)
 - Prism = (tidal-water area landward of a section - half the foreshore) x tidal range; peak = pi x prism / 44,712 s;
   ebb = peak + freshwater, flood = peak - freshwater; "minimum" is slack water (zero). Accumulate wet area down the tidal

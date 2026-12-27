@@ -750,3 +750,16 @@ def test_the_retrace_queue_lists_adopted_lines_and_drops_them_once_removed(model
     assert not NS.replay(model, []).review("retrace")["items"]
     gone = NS.replay(model, [adopt, delete("ohm~77")])
     assert not gone.review("retrace")["items"]
+
+
+def test_the_lost_waterways_queue_is_empty_without_its_restricted_file(model, tmp_path, monkeypatch):
+    s = NS.replay(model, [])
+    monkeypatch.setattr(NS.State, "LOST", tmp_path / "none.json")
+    assert s.review("lost") == {"kind": "lost", "total": 0, "items": []}
+    import json
+    f = tmp_path / "l.json"
+    f.write_text(json.dumps({"items": [{"feature_id": "lost:1", "name": "x", "km": 1.0, "pts": [[0, 3000], [100, 3000]],
+                                        "bbox": [0, 0, 1, 1]}]}))
+    monkeypatch.setattr(NS.State, "LOST", f)
+    got = s.review("lost")
+    assert got["total"] == 1 and "pts" not in got["items"][0]

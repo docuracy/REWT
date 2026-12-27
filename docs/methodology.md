@@ -239,7 +239,7 @@ identified from open evidence — the survey's own names and forms of watercours
 inventory, public gazetteers — and taken out. What was left was tested the same way as the
 modern network: can every stretch still reach the sea? Where it could not, a course was traced
 by hand from historic maps, or the artificial channel was kept to stand in for the lost river,
-or a short join was made across a gap in the survey. In the network as built on 26 December
+or a short join was made across a gap in the survey. In the network as built on 27 December
 2026 every link reaches the sea. Traced lines, joins and lines the survey draws as canal are
 marked as such.
 

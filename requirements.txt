@@ -45,3 +45,4 @@ tqdm==4.67.1
 # Tests run in the build
 pytest==8.3.4
 netCDF4==1.7.4
+numcodecs==0.13.1

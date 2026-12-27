@@ -74,3 +74,62 @@ def test_the_accumulated_change_is_the_sum_of_the_local_changes_at_the_outlet():
     dq = (p["k_w_mm"] * acc["dwood_m3yr_per_mm"].sum() + p["k_u"] * acc["urban_m3yr_per_k"].sum()) / LC.YEAR
     # the last link carries its own and everything above: the change there is the whole network's
     assert 1e3 - r["q_mean_landcover_m3s"][2] == pytest.approx(dq)
+
+
+def test_ancient_woodland_is_a_floor_and_the_total_is_still_the_stated_one():
+    rng = np.random.default_rng(3)
+    b = rng.random((60, 60)).astype("float32")
+    a = np.zeros((60, 60), "float32"); a[:6, :] = 1.0; a[6:12, :] = 0.5         # 15% of the ground is ancient
+    ew = np.ones((60, 60), bool); ew[:, :5] = False
+    for target in (0.16, 0.25, 0.5):
+        lam = LC.allocate_1550(b, ew, target, floor=a)
+        w = LC.woodland_1550(a, b, lam)
+        assert abs(w[ew].mean() - target) < 1e-3
+        assert (w >= a - 1e-6).all() and w.max() <= 1 + 1e-6                     # nothing ancient is unwooded
+    # a target below the floor is refused, and not met by felling ancient woodland
+    with pytest.raises(ValueError, match="floor"):
+        LC.allocate_1550(b, ew, 0.10, floor=a)
+    # with no floor the allocation is the old one
+    assert LC.allocate_1550(b, ew, 0.25) == pytest.approx(LC.allocate_1550(b, ew, 0.25, floor=np.zeros_like(a)))
+
+
+def test_woodland_of_today_that_is_not_ancient_carries_no_weight():
+    # a plantation: wooded today, not in an inventory, in country whose names and old woods say nothing
+    assert LC.woodland_1550(np.float32(0.0), np.float32(0.0), 50.0) == 0.0
+    # and an ancient wood stays whatever the prior says of the country round it
+    assert LC.woodland_1550(np.float32(1.0), np.float32(0.0), 0.0) == 1.0
+
+
+def test_the_neighbourhood_rank_follows_surviving_woods_and_stops_at_the_coast():
+    H = W = 60
+    land = np.ones((H, W), bool); land[:, 50:] = False
+    share = np.zeros((H, W)); share[10:20, 5:15] = 0.4                           # one wooded district
+    r = LC.neighbourhood_rank(share, land, 500.0, 2000.0)
+    assert r[15, 10] > 0.9 and r[22, 10] > r[40, 40]                             # in it, beside it, far from it
+    assert (r[~land] == 0).all() and r.min() >= 0 and r.max() <= 1
+
+
+def test_the_agreement_figure_is_high_when_the_rank_follows_the_woods_and_near_zero_when_it_does_not():
+    rng = np.random.default_rng(4)
+    land = np.ones((80, 80), bool)
+    share = rng.random((80, 80)) ** 3
+    good = LC.rank_agreement(share + 0.05 * rng.random((80, 80)), share, land)
+    none = LC.rank_agreement(rng.random((80, 80)), share, land)
+    assert good["spearman_cells"] > 0.8 and good["ancient_on_higher_ranked_half_of_land"] > 0.8
+    assert abs(none["spearman_cells"]) < 0.1 and 0.4 < none["ancient_on_higher_ranked_half_of_land"] < 0.6
+    assert good["blocks"] == 16
+
+
+def test_the_low_and_high_national_shares_bracket_the_central_flow():
+    fu, fv, acc = _chain()
+    acc["ancient_m2"] = np.full(3, 4e4)
+    acc["dwood_low_m3yr_per_mm"] = acc["dwood_m3yr_per_mm"] * 0.2               # less woodland than the central case
+    acc["dwood_high_m3yr_per_mm"] = acc["dwood_m3yr_per_mm"] * 1.6
+    q = np.array([0.3, 0.6, 0.9])
+    r = LC.scenario(acc, fu, fv, 4, q)
+    assert (r["q_mean_landcover_wood_low_m3s"] > r["q_mean_landcover_m3s"]).all()
+    assert (r["q_mean_landcover_m3s"] > r["q_mean_landcover_wood_high_m3s"]).all()
+    assert r["ancient_today_frac"][2] == pytest.approx(0.04)
+    # without the optional sums the old columns are all there is
+    fu, fv, acc = _chain()
+    assert "q_mean_landcover_wood_low_m3s" not in LC.scenario(acc, fu, fv, 4, q)

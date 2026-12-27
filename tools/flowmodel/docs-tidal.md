@@ -48,10 +48,10 @@ arrived at (0.6 mm a year, not 1.2), and the slight fall in global sea level ove
 | Coast | High water in c.1550, against the land, compared with today | Likely range |
 |---|---|---|
 | Thames, Essex, Suffolk, Norfolk, the Wash, the Humber, east Kent | 0.45 m lower | 0.3 to 0.6 |
-| South coast, Devon and Cornwall, Bristol Channel and Severn, Pembrokeshire | 0.35 to 0.4 m lower | 0.2 to 0.6 |
-| Cardigan Bay, north Wales, Dee, Mersey, Tyne | 0.2 to 0.25 m lower | 0.05 to 0.4 |
-| Ribble | about the same | 0.15 lower to 0.15 higher |
-| Morecambe Bay, Cumbria, Solway | 0.1 to 0.2 m **higher** | 0.3 higher to level |
+| South coast, Devon and Cornwall, Bristol Channel and Severn, Pembrokeshire, Tees | 0.35 to 0.4 m lower | 0.2 to 0.6 |
+| Cardigan Bay, north Wales, Dee, Mersey, Tyne | 0.2 to 0.3 m lower | 0.05 to 0.5 |
+| Ribble | about the same, to 0.1 m lower | 0.25 lower to 0.15 higher |
+| Morecambe Bay, Cumbria, Solway | 0.1 to 0.3 m **higher** | 0.4 higher to 0.05 lower |
 
 In the last row the land has risen faster than the sea. Each link carries its own central, low and high
 figure. One independent check: a salt marsh on the Isle of Wight records a rise of about 0.30 m since the
@@ -64,11 +64,12 @@ metre is a large part of the working head of a small mill. No mill is modelled h
 nothing about whether a particular mill could work.
 
 What the figures leave out: they are changes in mean sea level against the land, and assume the tidal range
-has not changed. In embanked and dredged estuaries it has (high water at London Bridge has risen by far more
-than the sea). Marsh and fen that was drained has also sunk as its peat and silt compacted, locally by more
+has not changed. In embanked and dredged estuaries it has: on the Thames in London high water has risen
+faster than the sea. Marsh and fen that was drained has also sunk as its peat and silt compacted, locally by more
 than everything above. The two kinds of evidence disagree by 0.3 to 0.6 mm a year on the Tyne, the Humber
 and in Devon, which is most of the stated range. And the Bristol Channel and west Wales have no site of their
-own in the geological list; their figures are interpolated from Devon, Hampshire and Anglesey.
+own in the geological list; their figures are interpolated from Devon, Hampshire and Anglesey, as
+Northumberland north of the Tyne is from the Tyne and Dunbar.
 
 **Coast and channel change.** Coasts retreated and estuaries changed shape. Holderness and the cliffs of East
 Anglia lost land; the Wash, the Humber, the Thames and the Severn levels were embanked and reclaimed. Both

@@ -32,16 +32,16 @@ read before the data is used. Three matter most:
 
 | | |
 |---|---:|
-| links | 115,336 |
-| length | 94,779 km |
+| links | 115,333 |
+| length | 94,776 km |
 | outlets to the sea | 892 |
 | links with no route to the sea | 0 |
-| hand-traced links | 1,342 (1,067 km) |
+| hand-traced links | 1,352 (1,075 km) |
 | joins across gaps in the survey | 214 (24 km) |
 | links still drawn as canal | 280 (245 km) |
 | links whose surveyed direction is reversed | 279 (117 km) |
 
-<small>From the network as built on 26 December 2026.</small>
+<small>From the network as built on 27 December 2026.</small>
 
 The hand-traced lines are licensed CC BY-NC 4.0; see [the flow files](flow#what-it-rests-on-and-the-credit-each-source-requires). The files will be deposited in an archive once the site is published.
 

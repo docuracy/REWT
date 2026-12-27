@@ -847,6 +847,8 @@ class State:
             return self._loose(limit)
         if kind == "retrace":
             return self._retrace(limit)
+        if kind == "lost":
+            return self._lost(limit)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -946,6 +948,31 @@ class State:
         for d in items:
             del d["_c"]
         return {"kind": kind, "total": len(items), "items": items[:limit]}
+
+    LOST = Path(__file__).resolve().parents[2] / "data" / "interim" / "precanal" / "lost-waterways.json"
+
+    def _lost(self, limit: int) -> dict:
+        """Lost waterways (restricted, D-117; `tools/tracer/gen_lost.py`): lines in a restricted dataset
+        that no line of the network follows. Full mode only: the server refuses it in open mode.
+        An item leaves once lines drawn since cover 60% of it, within 100 m. No verdict."""
+        if not self.LOST.exists():
+            return {"kind": "lost", "total": 0, "items": []}
+        items = json.loads(self.LOST.read_text())["items"]
+        drawn = [self.x_lines[j] for j in range(self.X)
+                 if self.alive[self.N + j] and not self.removed[self.N + j] and self.origin[self.N + j] in NEW_ORIGINS]
+        if drawn:
+            tree = shapely.STRtree(drawn)
+            keep = []
+            for it in items:
+                pts = shapely.points(np.asarray(it["pts"]))
+                idx, d = tree.query_nearest(pts, return_distance=True, all_matches=False)
+                dist = np.full(len(pts), np.inf)
+                dist[idx[0]] = d
+                if (dist <= 100).mean() < 0.6:
+                    keep.append(it)
+            items = keep
+        items = [{k: v for k, v in it.items() if k != "pts"} for it in items]
+        return {"kind": "lost", "total": len(items), "items": items[:limit]}
 
     def _retrace(self, limit: int) -> dict:
         """Lines adopted from OpenHistoricalMap (CC BY-SA 2.0), to be retraced from the maps so the

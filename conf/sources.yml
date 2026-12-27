@@ -1123,3 +1123,100 @@ sources:
       Harmonic constituents at 1/8 degree, used only for the tidal-flow layer (M2, S2 and M4 amplitudes).
       The licence is the CC BY 4.0 link in the SEANOE record's metadata. The model does not resolve
       estuaries, so ranges inside the Severn, Wash, Humber and Thames are under-estimated.
+
+  - id: ar6_sea_level_vlm
+    title: "IPCC AR6 Sea Level Projections: vertical land motion component at tide gauges"
+    publisher: "Zenodo (Garner et al.); mirrored by the authors on Google Cloud Storage"
+    url: https://doi.org/10.5281/zenodo.5914709
+    stage: 2
+    licence: CC BY 4.0
+    attribution: >-
+      Garner, G. G., Hermans, T., Kopp, R. E., Slangen, A. B. A., Edwards, T. L., Levermann, A., Nowicki, S.,
+      Palmer, M. D., Smith, C., et al. (2021) IPCC AR6 Sea Level Projections, version 20210809,
+      doi:10.5281/zenodo.5914709; Fox-Kemper, B., et al. (2021) Ocean, Cryosphere and Sea Level Change, in
+      Climate Change 2021: The Physical Science Basis (IPCC AR6 WG1), doi:10.1017/9781009157896.011; Kopp, R. E.,
+      et al. (2023) The Framework for Assessing Changes To Sea-level (FACTS) v1.0, Geoscientific Model
+      Development 16, 7461-7489. We thank the projection authors for developing and making the sea-level rise
+      projections available, multiple funding agencies for supporting the development of the projections, and
+      the NASA Sea Level Change Team for developing and hosting the IPCC AR6 Sea Level Projection Tool.
+    access: open
+    redistribution: permitted
+    format: ["zarr"]
+    crs: EPSG:4326
+    cache_path: data/raw/ar6_sea_level/
+    note: >-
+      Used only for the tidal layer's sea-level offset: the steady, non-climatic rate of relative sea-level
+      change at British tide gauges (the Kopp et al. 2014 "background" term). One chunk of
+      tide-gauges/full_sample_components/verticallandmotion-kopp14-verticallandmotion_localsl.zarr from
+      storage.googleapis.com/ar6-lsl-simulations-public-standard (5,000 samples, 2020-2060), with the
+      coordinate arrays. The licence is the CC BY 4.0 statement in the store's own `license` attribute and in
+      the Zenodo record; the citations and the acknowledgement above are the ones the authors require.
+      Rates at short records are noisy, so the layer smooths over the four nearest gauges.
+
+
+  - id: ancient_woodland_england
+    title: "Ancient Woodland (England): the Ancient Woodland Inventory"
+    publisher: Natural England
+    url: https://environment.data.gov.uk/dataset/f425f1e1-fc18-4b5a-88d8-76934125627c
+    stage: 2
+    licence: Open Government Licence
+    attribution: >-
+      (c) Natural England 2026; (c) Crown Copyright and database rights 2026. Ordnance Survey AC0000851168;
+      (c) 2015 Getmapping plc and Bluesky International Ltd; (c) Woodland Trust; (c) Forest Commission;
+      Contains, or is based on, information supplied by the Forestry Commission. (c) Crown copyright and
+      database right 2026 Ordnance Survey [100021242]; (c) and database right Crown copyright and Landmark
+      Information Group Ltd. All rights reserved 2026; (c) Ancient Tree Hunt
+    access: open
+    redistribution: permitted
+    format: ["geopackage"]
+    crs: EPSG:27700
+    cache_path: data/raw/ancient_woodland_england/
+    checksum: baaea840e27f66e99a55f08ecf5c57e8acc642a34504e8860602bbe982ce57ae
+    note: >-
+      Ancient_Woodland_England.gpkg.zip, fetched 27 Dec 2026 from the Defra Data Services Platform
+      (53,640 polygons; ASNW 39,235, PAWS 14,341, AWP 64; metadata revision date 2026-10-15). Ground held to
+      have been wooded continuously since 1600. Used only by the flow model's optional land-cover layer
+      (tools/flowmodel/landcover.py), as the floor of the c.1550 woodland; the polygons are not published,
+      only per-link fractions derived from them.
+
+      THE LICENCE, AS READ. The dataset's metadata record (data.gov.uk CKAN, harvested from Natural England)
+      gives `licence: ["Open Government Licence"]` and "There are no public access constraints to this
+      data. Use of this data is subject to the licence identified"; the download bundles a shortcut to
+      nationalarchives.gov.uk/doc/open-government-licence/version/ with NO version number, so none is
+      claimed here. The attribution above is the record's own statement with the year filled in, and it
+      names third parties (Getmapping and Bluesky, the Woodland Trust, Landmark Information Group "All
+      rights reserved"). The OGL does not cover third-party rights the provider cannot license; whether
+      those marks restrict the polygons themselves is NOT settled by the record. Decide before publishing
+      the polygons or anything that reproduces them closely.
+
+      The inventory is being revised county by county ("Ancient Woodland - Revised (England) - Completed
+      Counties", also OGL), which adds woods of 0.25 to 2 ha; where a county is done the revision takes
+      precedence. This entry is the unrevised national set, so most woods under 2 ha are absent.
+
+  - id: ancient_woodland_wales
+    title: "Ancient Woodland Inventory 2021 (Wales)"
+    publisher: Natural Resources Wales, via DataMapWales
+    url: https://datamap.gov.wales/layers/inspire-nrw:NRW_ANCIENT_WOODLAND_INVENTORY_2021
+    stage: 2
+    licence: Open Government Licence v3
+    attribution: >-
+      Contains Natural Resources Wales information (c) Natural Resources Wales and Database Right. All rights
+      Reserved. Contains Ordnance Survey Data. Ordnance Survey Licence number AC0000849444. Crown Copyright
+      and Database Right.
+    access: open
+    redistribution: permitted
+    format: ["geojson"]
+    crs: EPSG:27700
+    cache_path: data/raw/ancient_woodland_wales/
+    checksum: fa1a1450e1d9012e322f988a3b9574b135b2b3a7e6de4bda8d8e9debfa6e2479
+    note: >-
+      48,839 polygons, fetched 27 Dec 2026 as one WFS GetFeature response (GeoJSON, EPSG:27700) from the
+      DataMapWales GeoServer, layer inspire-nrw:NRW_ANCIENT_WOODLAND_INVENTORY_2021; the checksum is of that
+      response and a later request need not reproduce it (the layer is updated as evidence arrives). Four
+      categories: ancient semi-natural, restored, plantation on an ancient site, unknown. Used as the
+      English inventory is, by the land-cover layer only.
+
+      The licence is in NRW's ISO metadata record NRW_DS116442: "(c) CNC/NRW. Data may be re-used under the
+      terms of the Open Government Licence providing it is done so, acknowledging both the source and NRW's
+      copyright", with an anchor to open-government-licence/version/3/. The attribution above is that
+      record's own statement.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The network editor, served from this machine (D-123, D-124, D-125).
 
-    bin/trace [port] [--mode open|full]
+    bin/trace [port] [--mode open|full] [--lost]
 
 `open` (the default) decides the canals from open evidence only (OS form and name, structures,
 topology, OpenHistoricalMap, public gazetteers) with a stated default for what that leaves
@@ -179,6 +179,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/summary":
             return {**c.state(ev, pol).summary, "mode": c.mode}
         if path == "/api/review":
+            if ask.get("kind") == "lost" and not getattr(c, "lost", False):
+                return {"kind": "lost", "total": 0, "items": []}          # restricted: only with --lost or full mode (D-117)
             return c.state(ev, pol).review(ask["kind"], int(ask.get("limit", 100000)))
         if path == "/api/piece":
             return c.state(ev, pol).patch(str(ask["link_id"]))
@@ -224,6 +226,9 @@ def main() -> None:
         i = args.index("--mode")
         mode = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
+    lost = "--lost" in args          # serve the Lost waterways worklist (restricted, D-117) in open mode too
+    if lost:
+        args.remove("--lost")
     if mode not in ("open", "full"):
         sys.exit("--mode is open or full")
     if mode == "full" and not P.EV.restricted_set_available()[0]:
@@ -231,6 +236,7 @@ def main() -> None:
     port = int(args[0]) if args else 8765
     print(f"Reading the network ({mode} mode); this takes a minute.", flush=True)
     Handler.channels = Channels(mode)
+    Handler.channels.lost = lost or mode == "full"
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", port), functools.partial(Handler, directory=str(ROOT / "docs")))
     print(f"Tracer:  http://localhost:{port}/trace/#cls=canal\n"
