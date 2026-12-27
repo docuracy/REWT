@@ -7,7 +7,7 @@
 # `notes` is not projected: it is written for the implementer. See /evidence.
 generated_from: conf/sources.yml
 generator: tools/docs/sources_page.py
-count: 17
+count: 18
 unsettled_count: 1
 unsettled:
 - &id001
@@ -79,6 +79,22 @@ sources:
   checksum: 33255844e907362085647fea70a72c3638f3a8e01bce735527cb19faed8e7bfa
   redistribution_label: permitted
   link: https://ows.emodnet-bathymetry.eu/wcs
+- id: eot20_ocean_tides
+  title: 'EOT20: Empirical Ocean Tide model from multi-mission satellite altimetry'
+  publisher: SEANOE
+  url: https://doi.org/10.17882/79489
+  licence: CC BY 4.0
+  attribution: Hart-Davis, M., Piccioni, G., Dettmering, D., Schwatke, C., Passaro, M., Seitz,
+    F. (2021) EOT20 - a global Empirical Ocean Tide model from multi-mission satellite altimetry,
+    SEANOE, doi:10.17882/79489; and Hart-Davis et al. (2021) Earth System Science Data 13,
+    3869-3884.
+  access: open
+  redistribution: permitted
+  stage: 2
+  format: netcdf
+  crs: EPSG:4326
+  redistribution_label: permitted
+  link: https://doi.org/10.17882/79489
 - id: gb1900_raw_dump
   title: GB1900 Gazetteer — final raw dump
   author: Southall, Humphrey; Aucott, Paula; and the GB1900 volunteers

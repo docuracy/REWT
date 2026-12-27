@@ -1102,3 +1102,24 @@ sources:
       download (public CEDA data under OGL; the user authorised that, 26 Dec 2026); the data paper's DOI above is the
       record; the CEDA catalogue entry (CEDA login) is where to re-download, and its address is not
       recorded here because it was not verified.
+
+
+  - id: eot20_ocean_tides
+    title: "EOT20: Empirical Ocean Tide model from multi-mission satellite altimetry"
+    publisher: SEANOE
+    url: https://doi.org/10.17882/79489
+    stage: 2
+    licence: CC BY 4.0
+    attribution: >-
+      Hart-Davis, M., Piccioni, G., Dettmering, D., Schwatke, C., Passaro, M., Seitz, F. (2021) EOT20 - a global
+      Empirical Ocean Tide model from multi-mission satellite altimetry, SEANOE, doi:10.17882/79489; and
+      Hart-Davis et al. (2021) Earth System Science Data 13, 3869-3884.
+    access: open
+    redistribution: permitted
+    format: ["netcdf"]
+    crs: EPSG:4326
+    cache_path: data/raw/eot20/
+    note: >-
+      Harmonic constituents at 1/8 degree, used only for the tidal-flow layer (M2, S2 and M4 amplitudes).
+      The licence is the CC BY 4.0 link in the SEANOE record's metadata. The model does not resolve
+      estuaries, so ranges inside the Severn, Wash, Humber and Thames are under-estimated.
