@@ -198,8 +198,8 @@ def build(model=None, events=None):
     form = np.array([s.form(int(i)) if k == 0 else "join" for i, k in zip(rowid, kind)], object)
     tid = np.zeros(s.n, bool)
     tid[U[form == "tidalRiver"]] = tid[V[form == "tidalRiver"]] = True
-    tid[net.outlets] = True
-    isout = np.zeros(s.n, bool); isout[net.outlets] = True
+    tid[s.outlets] = True
+    isout = np.zeros(s.n, bool); isout[s.outlets] = True
     z, zsrc, zsig = EL.fill(s.xy, z0, tid, U, V, isout)
     # a chain's heights tilt the price of turning a link: cheap where they contradict it (3 sigma), dear
     # where they agree. They never turn a link by themselves.
@@ -209,7 +209,7 @@ def build(model=None, events=None):
     cost[np.isfinite(fall) & (fall < -3 * fsig)] = FLIP_COST * 0.2
     cost[np.isfinite(fall) & (fall > 3 * fsig)] = FLIP_COST * 3.0
     why = np.empty(len(U), object)
-    flip, root, tree, dist = orient(s.n, U, V, fixed, net.outlets, cost, why)
+    flip, root, tree, dist = orient(s.n, U, V, fixed, s.outlets, cost, why)
     flowU = np.where(flip, V, U); flowV = np.where(flip, U, V)
     # which links are exported: England and Wales, plus the tree path to the outlet of each
     ew = np.concatenate([s.ew[idx], np.zeros(len(J), bool)])
@@ -260,7 +260,7 @@ def export(out: Path | None = None) -> dict:
     # re-index nodes to those used
     used = np.unique(np.concatenate([fu, fv]))
     remap = -np.ones(s.n, int); remap[used] = np.arange(len(used))
-    outl = np.zeros(s.n, bool); outl[model.net.outlets] = True
+    outl = np.zeros(s.n, bool); outl[s.outlets] = True
     nid = [ids.point(*s.xy[k]) for k in used]
     rows, geoms = [], []
     fixed, src, kind, flip, rowid = B["fixed"], B["src"], B["kind"], B["flip"], B["rowid"]
@@ -312,7 +312,7 @@ def export(out: Path | None = None) -> dict:
     ng = gpd.GeoDataFrame({"node_id": nid, "outlet": outl[used],
                            "z_m": np.round(B["z"][used], 1), "z_source": B["zsrc"][used], "z_sigma_m": B["zsig"][used]},
                           geometry=[shapely.Point(*s.xy[k]) for k in used], crs="EPSG:27700")
-    oi = remap[model.net.outlets]
+    oi = remap[s.outlets]
     ck = check(len(used), remap[fu], remap[fv], oi[oi >= 0])
     out.mkdir(parents=True, exist_ok=True)
     path = out / "rewt-c1550-open-flow.gpkg"

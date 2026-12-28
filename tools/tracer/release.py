@@ -79,7 +79,7 @@ def suggest(state, model, gain_km: float = GAIN_KM, ratio: float = RATIO) -> lis
     piece = s.piece
     npiece = int(piece.max()) + 1
     good = np.zeros(npiece, bool)
-    good[piece[m.net.outlets]] = True
+    good[piece[s.outlets]] = True
     lost = np.zeros(npiece)
     np.add.at(lost, piece[U[s.lost]], s.length[s.lost] / 1000)
     cand = {}

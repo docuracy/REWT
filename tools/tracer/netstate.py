@@ -621,6 +621,8 @@ class State:
         self.n = net.n + len(w.nodes)
         self.xy = np.vstack([net.xy, np.array(w.nodes, float).reshape(-1, 2)])
         z = np.concatenate([net.z, np.full(len(w.nodes), np.nan)])
+        # Outlets: the network's, and the ends of traced channels the owner has joined to the sea (outlets-traced.csv).
+        self.outlets = _traced_outlets(net.outlets, self.xy, net.n)
         cat = lambda base, k, dt: np.concatenate([base, np.array(w.x[k], dt)])  # noqa: E731
         self.dead = cat(w.dead, "dead", bool)
         user = cat(w.user, "user", np.int8)
@@ -655,11 +657,11 @@ class State:
         self.orphan = orphan
         self.user = user
         self.alive = ~self.dead & ~self.removed
-        view = View(self.n, U, V, self.xy, z, net.outlets, net.from_db)
+        view = View(self.n, U, V, self.xy, z, self.outlets, net.from_db)
         self.joins = P.joined(view, self.alive, self.removed, m.within, m.rise) + list(extra_joins)
         self.piece = view.pieces(self.alive, self.joins)
         good = np.zeros(self.piece.max() + 1, bool)
-        good[self.piece[net.outlets]] = True
+        good[self.piece[self.outlets]] = True
         self.connected = self.alive & good[self.piece[U]]
         self.edited = w.edited
         self.renames = w.renames
@@ -685,7 +687,7 @@ class State:
         lost = unc & hot[self.piece[U]]
         self.lost = lost
         self.summary = {
-            "outlets": int(live_out[net.outlets].sum()),
+            "outlets": int(live_out[self.outlets].sum()),
             "connected_km": round(float(self.length[self.connected & self.counted & ew].sum()) / 1000, 1),
             "cutoff_km": round(float(self.length[lost].sum()) / 1000, 1),
             "edits": edits, "joins": len(self.joins)}
@@ -1221,6 +1223,24 @@ class State:
     def adopted(self) -> set[str]:
         return {self.x_ohm[j] for j in range(self.X)
                 if self.x_ohm[j] and not self.dead[self.N + j] and not self.removed[self.N + j]}
+
+
+TRACED_OUTLETS = Path(__file__).resolve().parents[1] / "precanal" / "outlets-traced.csv"
+
+
+def _traced_outlets(base: np.ndarray, xy: np.ndarray, n0: int) -> np.ndarray:
+    """`base` plus the traced-channel nodes listed in outlets-traced.csv (a node within 5 m of each row; a row
+    that finds none is skipped, since the channel may have been withdrawn)."""
+    if not TRACED_OUTLETS.exists() or len(xy) <= n0:
+        return base
+    import csv
+    extra = []
+    with TRACED_OUTLETS.open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            d = np.hypot(*(xy[n0:] - (float(r["e"]), float(r["n"]))).T)
+            if d.min() <= 5:
+                extra.append(n0 + int(np.argmin(d)))
+    return np.union1d(base, extra) if extra else base
 
 
 def replay(m: Model, events: list[dict], policy: str = "removed", extra_joins=()) -> State:
