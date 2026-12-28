@@ -1240,3 +1240,97 @@ sources:
       (origin "adopted (Oksanen 2019, CC BY 4.0)", link ids "ohm~oks:..."), only where they do not follow
       another restricted dataset exactly; where they do, the line is retraced instead. Whole courses are never
       imported. The files are read in place and are not kept in this repository.
+
+  - id: ads_bridges_medieval_england
+    title: "Bridges of Medieval England to c.1250"
+    publisher: "Archaeology Data Service (University of York); copyright UCL Institute of Archaeology"
+    url: https://doi.org/10.5284/1053676
+    stage: 2
+    licence: CC BY 4.0
+    attribution: >-
+      Brookes, S., Rye, E., Oksanen, E. (2019) Bridges of Medieval England to c.1250 [data-set]. York: Archaeology
+      Data Service [distributor] https://doi.org/10.5284/1053676
+    access: open
+    redistribution: permitted
+    format: ["csv", "shp"]
+    crs: EPSG:27700
+    cache_path: ../markets/data/ads-bridges-1250/raw/
+    note: >-
+      Licence confirmed on the collection's Metadata page (ADS, 28 Dec 2026): "licensed under a Creative Commons
+      Attribution 4.0 International License", copyright UCL Institute of Archaeology. The DataCite record's
+      pointer to "ADS Terms of Use and Access" is the access policy, not a restriction on re-use. 258 bridge sites
+      in England; `Built_by` is the latest year by which each stood. Read in place from the markets repository.
+
+  - id: historic_england_nhle_crossings
+    title: "National Heritage List for England: listed bridges, fords and ferries (points and list-entry text)"
+    publisher: Historic England
+    url: https://historicengland.org.uk/listing/the-list/
+    stage: 2
+    licence: Open Government Licence v3
+    attribution: >-
+      © Historic England [2026]. Contains Ordnance Survey data © Crown copyright and database right [2026]. The
+      Historic England GIS Data contained in this material was obtained on [date]. The most publicly available up to
+      date Historic England GIS Data can be obtained from HistoricEngland.org.uk.
+    access: open
+    redistribution: permitted
+    format: ["csv"]
+    crs: EPSG:27700
+    cache_path: ../markets/data/river-crossings/
+    note: >-
+      Points from the NHLE service (name filter) and the "Details" text of 7,771 list entries, harvested into the
+      markets repository on 31 Oct to 1 Nov 2026 (Crawl-delay respected). Construction dates are parsed from the
+      text and are heuristic; this layer accepts a four-digit year only where the sentence puts it where a date goes.
+      Read in place from the markets repository.
+
+  - id: cadw_listed_buildings
+    title: "Cadw: Listed Buildings (Designated Historic Asset GIS Data) and full reports"
+    publisher: "The Welsh Historic Environment Service (Cadw), via DataMapWales"
+    url: https://datamap.gov.wales/layers/inspire-wg:Cadw_ListedBuildings
+    stage: 2
+    licence: Open Government Licence v3
+    attribution: >-
+      Designated Historic Asset GIS Data, The Welsh Historic Environment Service (Cadw), 2026. Contains Ordnance
+      Survey data © Crown copyright and database right.
+    access: open
+    redistribution: permitted
+    format: ["geojson"]
+    crs: EPSG:27700
+    cache_path: data/raw/cadw/
+    note: >-
+      Records whose name says bridge, pont, ford, ferry or weir, from the WFS (inspire-wg:Cadw_ListedBuildings), and
+      the full report of each from the `Report` link the record carries (one request a second), for the date of
+      construction. The licence is that of the layer's DataMapWales metadata page (OGL); the attribution is the
+      one given there.
+
+  - id: wikidata_infrastructure
+    title: "Wikidata: bridges, fords, weirs and watermills in the United Kingdom"
+    publisher: Wikimedia Foundation
+    url: https://query.wikidata.org/
+    stage: 2
+    licence: CC0 1.0
+    attribution: "Wikidata (CC0 1.0), queried 28 Dec 2026. Wikidata is crowd-sourced and unchecked here."
+    access: open
+    redistribution: permitted
+    format: ["csv"]
+    crs: EPSG:4326
+    cache_path: data/raw/wikidata_infrastructure/
+    note: >-
+      Fetched by tools/infrastructure/fetch_wikidata.py (SPARQL: items of the class or a subclass, with a coordinate
+      in the UK). Dates are inception (P571), official opening (P1619) or start time (P580), with their precision.
+      Wikipedia's own text is CC BY-SA 4.0 (share-alike) and is not used.
+
+  - id: viae_regiae_crossings
+    title: "Crossings on Leland's Itinerary (1535-43), Saxton's county maps (1574-78) and Hollar (1660s)"
+    publisher: "Stephen Gadd (the markets project)"
+    url: https://github.com/docuracy/markets
+    stage: 2
+    licence: CC BY 4.0
+    attribution: "Gadd, S. (2026) viae-regiae crossings (Leland, Saxton, Hollar), the markets project, CC BY 4.0."
+    access: open
+    redistribution: permitted
+    format: ["csv"]
+    crs: EPSG:4326
+    cache_path: ../markets/data/river-crossings/
+    note: >-
+      The owner's transcription, under the owner's CC BY 4.0. Leland's (to 1543) are the only map-derived points
+      dated before 1550; Saxton and Hollar are later and never count as pre-1550.
