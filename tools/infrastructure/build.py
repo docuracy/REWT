@@ -43,8 +43,8 @@ OUT = ROOT / "data" / "interim" / "precanal" / "release" / "rewt-c1550-open-infr
 MERGE_M = 120.0
 NEAR_M = 150.0
 CUTOFF = 1550
-RANK = {"nhle": 0, "cadw": 0, "ads": 1, "wikidata": 2, "leland": 3, "saxton": 4, "hollar": 5}
-LICENCE = {"nhle": "OGL v3.0 (Historic England)", "cadw": "OGL v3.0 (Cadw)", "ads": "CC BY 4.0 (Brookes, Rye & Oksanen 2019, ADS)",
+RANK = {"nhle": 0, "cadw": 0, "coflein": 1, "ads": 1, "wikidata": 2, "leland": 3, "saxton": 4, "hollar": 5}
+LICENCE = {"nhle": "OGL v3.0 (Historic England)", "cadw": "OGL v3.0 (Cadw)", "coflein": "OGL v3.0 (RCAHMW, Coflein)", "ads": "CC BY 4.0 (Brookes, Rye & Oksanen 2019, ADS)",
            "wikidata": "CC0 (Wikidata)", "leland": "CC BY 4.0 (project transcription)",
            "saxton": "CC BY 4.0 (project transcription)", "hollar": "CC BY 4.0 (project transcription)"}
 to27 = Transformer.from_crs(4326, 27700, always_xy=True)
@@ -174,6 +174,57 @@ def cadw():
     return out
 
 
+def coflein():
+    """Welsh mills whose Coflein period class includes 'Medieval' (NMRW terrestrial sites, OGL v3.0). A class, not a year:
+    'Medieval' is taken as 1066-1539, 'Early Medieval' as 410-1065. Post-medieval records carry no pre-1550 evidence and
+    are left out (they would be undated candidates only)."""
+    f = ROOT / "data" / "raw" / "coflein" / "mills.json"
+    if not f.exists():
+        return []
+    out = []
+    for ft in json.loads(f.read_text())["features"]:
+        p = ft["properties"]
+        if re.search(r"windmill|mill pond|mill race|mill house|mill stone|millstone|mill leat|mill dam", p["site_type"] or "", re.I):
+            continue
+        per = p["period"] or ""
+        if re.search(r"(?<!Post )(?<!Early )Medieval", per):
+            lo, hi = 1066, 1539
+        elif re.search(r"Early Medieval", per):
+            lo, hi = 410, 1065
+        else:
+            continue
+        x, y = ft["geometry"]["coordinates"]
+        out.append(rec("coflein", f"coflein:{p['nprn']}", "watermill", str(p["name"]).title(), x, y, lo, hi,
+                       f"Coflein site {p['nprn']} ({p['site_type'].lower()}), period class \"{per}\" (a class, not a year)", "listed"))
+    return out
+
+
+def cadw_mills():
+    f = ROOT / "data" / "raw" / "cadw" / "listed_mills.json"
+    r = ROOT / "data" / "raw" / "cadw" / "reports.jsonl"
+    if not f.exists() or not r.exists():
+        return []
+    text = {}
+    for line in r.open():
+        j = json.loads(line)
+        text[j["id"]] = j["text"]
+    out = []
+    for ft in json.loads(f.read_text())["features"]:
+        p = ft["properties"]
+        nm = p["Name"] or ""
+        t = text.get(p["RecordNumber"], "")
+        if not t or re.search(r"windmill|steam|tower mill|mill house|millhouse|farm|cottage|terrace|hall\b|mill street|mill lane|mill road", nm, re.I):
+            continue
+        if not re.search(r"water ?wheel|leat\b|mill ?race|mill ?stream|water[- ]powered|overshot|undershot|breast ?shot|water[- ]?mill|\bweir\b", t, re.I):
+            continue                                   # a listed mill with no water in its report is not taken as a watermill
+        lo, hi, ex = cadw_date(t)
+        x, y = ft["geometry"]["coordinates"][0]
+        out.append(rec("cadw", f"cadw:{p['RecordNumber']}", "watermill", nm, x, y, lo, hi,
+                       f"Cadw listed building {p['RecordNumber']}: \"{ex}\" (fabric date, parsed from the report)" if lo is not None
+                       else "Cadw listing; the report gives no construction date", "listed" if lo is not None else "undated", fabric=lo is not None))
+    return out
+
+
 def wd_range(v, p):
     """(earliest, latest) years from a Wikidata time and its precision (6 millennium, 7 century, 8 decade, 9+ year)."""
     if pd.isna(v) or pd.isna(p):
@@ -255,7 +306,7 @@ def merge(rows):
 
 
 def main() -> None:
-    rows = ads() + viae() + nhle() + cadw() + wikidata()
+    rows = ads() + viae() + nhle() + cadw() + cadw_mills() + coflein() + wikidata()
     ew = gpd.read_file(BDLINE, layer="country_region").to_crs(27700)
     ew = ew[ew["Name"].isin(["England", "Wales"])] if "Name" in ew else ew
     df = merge(rows)

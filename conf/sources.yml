@@ -1334,3 +1334,23 @@ sources:
     note: >-
       The owner's transcription, under the owner's CC BY 4.0. Leland's (to 1543) are the only map-derived points
       dated before 1550; Saxton and Hollar are later and never count as pre-1550.
+
+  - id: coflein_nmrw_mills
+    title: "National Monuments Record of Wales (Coflein): mills (terrestrial sites)"
+    publisher: "Royal Commission on the Ancient and Historical Monuments of Wales (RCAHMW), via DataMapWales"
+    url: https://datamap.gov.wales/layers/geonode:rcahmw_nmrw_terrestrialsites_rcahmw_bng
+    stage: 2
+    licence: Open Government Licence v3
+    attribution: >-
+      This site data is from the National Monuments Record of Wales (NMRW), produced by the Royal Commission on the
+      Ancient and Historical Monuments of Wales (RCAHMW). © Crown Database Right: RCAHMW, licensed under the Open
+      Government Licence 3.0.
+    access: open
+    redistribution: permitted
+    format: ["geojson"]
+    crs: EPSG:27700
+    cache_path: data/raw/coflein/
+    note: >-
+      The 2,408 sites whose type contains "mill", from the WFS (layer geonode:rcahmw_nmrw_terrestrialsites_rcahmw_bng).
+      Only those whose period class includes "Medieval" are used, as 1066-1539 (a class, not a year). The attribution
+      is the layer's own metadata statement (read by a research agent from the metadata page, 28 Dec 2026).
