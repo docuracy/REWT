@@ -1353,4 +1353,6 @@ sources:
     note: >-
       The 2,408 sites whose type contains "mill", from the WFS (layer geonode:rcahmw_nmrw_terrestrialsites_rcahmw_bng).
       Only those whose period class includes "Medieval" are used, as 1066-1539 (a class, not a year). The attribution
-      is the layer's own metadata statement (read by a research agent from the metadata page, 28 Dec 2026).
+      is the layer's own metadata statement (read from the metadata page in a browser, 28 Dec 2026). Coflein's own
+      Legals page says OGL v2.0 while DataMapWales says 3.0; both permit this use with attribution. Coflein's archive
+      records (photographs, documents) are non-commercial only and are not used.
