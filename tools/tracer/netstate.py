@@ -300,6 +300,7 @@ class _Work:
         self.at_node: dict[int, list[int]] = defaultdict(list)    # extra node -> extra rows
         self.decision: dict[int, str] = {}                # feature -> proxy | remove | done
         self.lost_done: set[str] = set()                  # Lost waterways items marked reviewed
+        self.infra: dict[str, dict] = {}                  # crossing id -> what the owner did: add / move / remove
         self.auto: dict[int, str] = {}                    # feature -> why, where the verdict is the rule's suggestion
         self.edited: dict[str, str] = {}
         self.unused: list[dict] = []
@@ -558,6 +559,24 @@ class _Work:
                     self.alias[lid] = r
                 return False
             return True
+        if op == "infra":                                  # a point of the infrastructure layer placed, moved or removed
+            iid, to = str(TR.field(e, "infra_id")), str(TR.field(e, "to"))
+            d = self.infra.setdefault(iid, {})
+            if to == "remove":
+                d["removed"] = True
+            elif to in ("add", "move"):
+                d.pop("removed", None)
+                d["lon"], d["lat"] = float(TR.field(e, "lon")), float(TR.field(e, "lat"))
+                d["x"], d["y"] = _TO_BNG.transform(d["lon"], d["lat"])
+                if to == "add":
+                    d.update(add=True, type=str(TR.field(e, "type", "bridge") or "bridge"), name=str(TR.field(e, "infra_name", "") or ""))
+                    for k in ("earliest", "latest"):
+                        v = TR.field(e, k, None)
+                        d[k] = None if v in (None, "") else int(v)
+            else:
+                self.unused.append({"uuid": e.get("uuid"), "why": f"infra: unknown action {to!r}"})
+                return False
+            return True
         if op == "review":
             fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
             if fid.startswith(("lost:", "task:", "infra:")):          # a Lost waterways item: reviewed, nothing to edit
@@ -650,6 +669,7 @@ class State:
         self.x_form = np.array(w.x["form"], object)
         self.x_ohm = w.x["ohm"]
         self.lost_done = w.lost_done
+        self.infra_ops = w.infra
         self.x_ll = [lonlat(np.asarray(ln.coords)) for ln in w.x["line"]]
         self.x_tree = shapely.STRtree(w.x["line"]) if X else None
         self._feat_km = None
@@ -991,7 +1011,18 @@ class State:
         when a line of the network comes within 150 m of its point, or when it is marked Reviewed."""
         if not self.INFRA.exists():
             return {"kind": "infra", "total": 0, "items": []}
-        items = [it for it in json.loads(self.INFRA.read_text())["items"] if it["feature_id"] not in self.lost_done]
+        items = []
+        for it in json.loads(self.INFRA.read_text())["items"]:
+            if it["feature_id"] in self.lost_done:
+                continue
+            op = self.infra_ops.get(it["feature_id"].split(":", 1)[1], {})
+            if op.get("removed"):
+                continue
+            if "x" in op:                                  # the owner has moved it: judge it where it now is
+                pad = 0.0025
+                it = {**it, "x": op["x"], "y": op["y"], "lon": round(op["lon"], 5), "lat": round(op["lat"], 5),
+                      "bbox": [op["lon"] - pad, op["lat"] - pad, op["lon"] + pad, op["lat"] + pad]}
+            items.append(it)
         live = np.flatnonzero(self.alive & ~self.removed)
         lines = np.concatenate([np.asarray(self.m.net.lines, object), np.array(self.x_lines, object)]) if self.X \
             else np.asarray(self.m.net.lines, object)

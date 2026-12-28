@@ -177,6 +177,62 @@ class Channels:
             self._early = out
         return self._early
 
+    # -- the infrastructure points (bridges, fords, ferries, weirs, mills) --------------------------------
+    INFRA_GPKG = ROOT / "data" / "interim" / "precanal" / "release" / "rewt-c1550-open-infrastructure.gpkg"
+
+    def infra(self, bbox, events, policy=None) -> dict:
+        """Points of the infrastructure layer in `bbox` (lon/lat), with what the owner has added, moved or removed
+        (the `infra` op) applied. Open data throughout, so served in every mode."""
+        import geopandas as gpd
+        import numpy as np
+        from pyproj import Transformer
+        with self.lock:
+            if getattr(self, "_infra", None) is None:
+                if not self.INFRA_GPKG.exists():
+                    self._infra = False
+                else:
+                    g = gpd.read_file(self.INFRA_GPKG)
+                    self._infra = {"id": g["id"].to_numpy(), "x": g.geometry.x.to_numpy(), "y": g.geometry.y.to_numpy(),
+                                   "type": g["type"].to_numpy(), "name": g["name"].fillna("").to_numpy(),
+                                   "latest": g["latest_year"].to_numpy(), "earliest": g["earliest_year"].to_numpy(),
+                                   "pre1550": g["pre1550"].to_numpy(), "flag": g["no_watercourse"].to_numpy(),
+                                   "sources": g["sources"].to_numpy()}
+        if not self._infra:
+            return {"type": "FeatureCollection", "features": [], "available": False}
+        d = self._infra
+        ops = self.state(events, policy).infra_ops if events is not None else {}
+        to27 = Transformer.from_crs(4326, 27700, always_xy=True)
+        to_ll = Transformer.from_crs(27700, 4326, always_xy=True)
+        w, s_, e, n = bbox
+        (x0, x1), (y0, y1) = to27.transform([w, e], [s_, n])
+        x, y = d["x"].copy(), d["y"].copy()
+        keep = np.ones(len(x), bool)
+        pos = {str(i): k for k, i in enumerate(d["id"])}
+        for iid, o in ops.items():
+            k = pos.get(iid)
+            if k is None:
+                continue
+            if o.get("removed"):
+                keep[k] = False
+            elif "x" in o:
+                x[k], y[k] = o["x"], o["y"]
+        feats = []
+        for k in np.flatnonzero(keep & (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)):
+            lon, lat = to_ll.transform(x[k], y[k])
+            feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(lon, 6), round(lat, 6)]},
+                          "properties": {"id": str(d["id"][k]), "type": str(d["type"][k]), "name": str(d["name"][k]),
+                                         "latest": None if d["latest"][k] != d["latest"][k] else int(d["latest"][k]),
+                                         "earliest": None if d["earliest"][k] != d["earliest"][k] else int(d["earliest"][k]),
+                                         "pre1550": bool(d["pre1550"][k]), "flag": bool(d["flag"][k]),
+                                         "sources": str(d["sources"][k]), "moved": str(d["id"][k]) in ops}})
+        for iid, o in ops.items():
+            if o.get("add") and not o.get("removed") and x0 <= o["x"] <= x1 and y0 <= o["y"] <= y1:
+                feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(o["lon"], 6), round(o["lat"], 6)]},
+                              "properties": {"id": iid, "type": o["type"], "name": o["name"], "latest": o.get("latest"),
+                                             "earliest": o.get("earliest"), "pre1550": o.get("latest") is not None and o["latest"] < 1550,
+                                             "flag": False, "sources": "tracer", "moved": False}})
+        return {"type": "FeatureCollection", "features": feats, "available": True}
+
     # -- the restricted set's and Oksanen's courses, as coloured guides (restricted, D-117; --lost only) ---------
     def guides(self, bbox, events=None, policy=None) -> dict:
         """Lines of the restricted set (restricted) and Oksanen (CC BY 4.0, ADS) in `bbox` (lon/lat), for the
@@ -308,6 +364,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return c.state(ev, pol).patch(str(ask["link_id"]))
         if path == "/api/chain":
             return c.state(ev, pol).chain(str(ask["link_id"]), frozenset(c.early()))
+        if path == "/api/infra":
+            return c.infra(ask["bbox"], ask.get("events", []), ask.get("policy"))
         if path == "/api/within":
             return c.state(ev, pol).within(ask["ring"], frozenset(c.early()))
         if path == "/api/guides":
@@ -330,7 +388,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 or (origin and origin != f"http://{host}")):
             self.send_error(403)
             return
-        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides", "/api/chain", "/api/within",
+        if self.path not in ("/api/channels", "/api/summary", "/api/review", "/api/ohm", "/api/guides", "/api/chain", "/api/within", "/api/infra",
                              "/api/reservoir", "/api/diff", "/api/piece"):
             self.send_error(404)
             return

@@ -30,6 +30,7 @@ let RESERVOIR = null; // B2's reservoir outlines, if its module is there (reserv
 let TRACER = null;
 let BACKDROPS = [];
 let CURRENT = null;   // the backdrop being traced on
+let POINTS = null;    // the infrastructure points and their tool (points.js)
 let COUNTIES = null;  // Historic Counties polygons, for masking the first edition
 let BASEMAP = null;   // today's map, drawn under every sheet (backdrops.json `basemap`)
 
@@ -537,6 +538,7 @@ async function startMap() {
     },
     ohmShown: () => Boolean(OHM?.shown?.()),
     guideUnder: (pt) => Boolean(GUIDES?.under?.(pt)),
+    points: () => POINTS,
     onMode: () => clearRefusal(),
   });
 
@@ -568,6 +570,7 @@ async function startMap() {
   OHM = await optional('./ohm.js', (m) => m.initOhm?.({ ...shared, canEdit: () => !TRACER.active,
     say: (text, kind) => (TRACER.active && /^Finish or cancel/.test(text ?? '') ? null
       : shared.say(text, kind)) }));
+  POINTS = await optional('./points.js', (m) => m.initPoints?.({ ...shared, say: (t, k) => shared.say(t, k) }));
   restoreOhm();
   GUIDES = await optional('./guides.js', (m) => m.initGuides?.({ ...shared, canEdit: () => !TRACER.active && !drafting(),
     netAt: (pt) => (pt ? NET.at(pt) : undefined) }));   // the restricted set and Oksanen guides: only if the server offers them
@@ -1136,6 +1139,7 @@ async function goToCut(uuid) {
 
 const OPS = {
   delete: (o) => `taken out by hand: ${o.name || 'unnamed channel'}`,
+  infra: (o) => ({ add: 'placed', move: 'moved', remove: 'removed' }[o.to] ?? 'changed') + `: ${o.type || 'point'} ${o.name || o.infra_id}`,
   rename: (o) => `named by hand: ${o.new_name || '(no name)'}`,
   split: (o) => `split by hand: ${o.name || 'unnamed channel'}`,
   adopt: (o) => (String(o.ohm_id).startsWith('oks:') ? `adopted from Oksanen: ${o.name || o.ohm_id}`

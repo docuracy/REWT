@@ -133,7 +133,7 @@ _TO_BNG = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
 
 
 # The ops of an `edit` event (D-125). One without an `op` is the old form and means `to`.
-OPS = ("split", "realign", "delete", "adopt", "review")
+OPS = ("split", "realign", "delete", "adopt", "review", "infra")
 
 
 def payload(e: dict) -> dict:

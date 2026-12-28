@@ -56,6 +56,7 @@ const TOOLS = {
   area: { key: 'a', hint: 'Area: click the corners of a polygon; Enter (or a click on the first corner) takes out every '
     + 'link lying mostly inside it, in one edit (Ctrl+Z withdraws it); Backspace drops a corner; Esc cancels. '
     + 'Links with early evidence stay in.' },
+  point: { key: 'g', hint: 'Points: click a bridge, ford, ferry, weir or mill to select it (then Move or Remove); click empty map to add one.' },
   delete: { key: 'd', hint: 'Delete: click a link to take it out; click a removed one to put it back.' },
 };
 
@@ -68,6 +69,7 @@ export const KEYS = [
     ['D', 'Delete: click a link to take it out, a removed one to put it back'],
     ['W', 'Wipe: a link of cut-off water, and all the water connected to it'],
     ['A', 'Area: draw a polygon (Enter finishes); every link mostly inside it is removed'],
+    ['G', 'Points: select a bridge, ford, ferry, weir or mill, then Move or Remove; click empty map to add one'],
     ['B', 'Put back: click a removed link'],
     ['I', 'Stand-in: click a canal or reservoir link'],
     ['K', 'Remove: click a link (a canal or reservoir: its whole stretch)'],
@@ -106,7 +108,7 @@ export const KEYS = [
 const NOTICE_MS = 5000;
 
 export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown = () => false,
-                               onMode = () => {}, piece = null, chain = null, within = null, guideUnder = () => false }) {
+                               onMode = () => {}, piece = null, chain = null, within = null, guideUnder = () => false, points = () => null }) {
   const $ = (id) => document.getElementById(id);
   let mode = null;
   let target = null;        // Realign: the link being redrawn (a feature)
@@ -173,6 +175,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
     try {
       if (tracer().active) { tracer().cancel(); tracer().stop(); }
       mode = next;
+      points()?.mode(mode === 'point');
       clearArea();
       target = null;
       net.select(null);
@@ -392,6 +395,7 @@ export function createEditor({ map, tracer, net, record, say, undoLast, ohmShown
 
   map.on('click', async (e) => {
     if (tracer().active) return;                    // a click is a point on the line
+    if (mode === 'point') { await points()?.click(e.lngLat, e.point); return; }
     if (mode === 'area') {
       const first = ring.length >= 3 && map.project(ring[0]).dist(e.point) < 10;
       if (first) await finishArea();

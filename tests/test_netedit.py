@@ -832,3 +832,17 @@ def test_a_crossing_with_no_water_leaves_the_queue_when_a_line_comes_near_or_it_
     assert q >= 0 and "infra:I1" not in [i["feature_id"] for i in got["items"]] and "x" not in got["items"][0]
     ev = {"act": "edit", "op": "review", "feature_id": "infra:I3", "verdict": "done", "uuid": "r1", "seq": 1, "created": "2026-01-01T00:00:00Z"}
     assert "infra:I3" not in [i["feature_id"] for i in NS.replay(model, [ev]).review("infra")["items"]]
+
+    # the owner moves I2 onto the water: it is judged where it now is and leaves the queue; removing I3 drops it too
+    ll = NS._TO_BNG
+    from pyproj import Transformer
+    lon, lat = Transformer.from_crs(27700, 4326, always_xy=True).transform(x + 5, y)
+    mv = {"act": "edit", "payload": {"op": "infra", "infra_id": "I2", "to": "move"}, "lon": lon, "lat": lat,
+          "uuid": "m1", "seq": 2, "created": "2026-01-02T00:00:00Z"}
+    rm = {"act": "edit", "payload": {"op": "infra", "infra_id": "I3", "to": "remove"}, "lon": lon, "lat": lat,
+          "uuid": "m2", "seq": 3, "created": "2026-01-02T00:00:01Z"}
+    ids = [i["feature_id"] for i in NS.replay(model, [mv, rm]).review("infra")["items"]]
+    assert ids == []
+    ad = {"act": "edit", "payload": {"op": "infra", "infra_id": "T1", "to": "add", "type": "ford", "infra_name": "Acorne", "latest": 1300},
+          "lon": lon, "lat": lat, "uuid": "m3", "seq": 4, "created": "2026-01-02T00:00:02Z"}
+    assert NS.replay(model, [ad]).infra_ops["T1"]["type"] == "ford"
