@@ -152,6 +152,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
   }
 
   const current = () => items[at] ?? null;
+  const point = (k) => k === 'infra' || k === 'tasks' || k === 'lost';
 
   function paintItem() {
     const it = current();
@@ -175,7 +176,8 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
     showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
     for (const id of ['reviewproxy', 'reviewremove', 'reviewdone', 'reviewbreak']) $(id).disabled = !it;
-    $('reviewbreak').disabled = !it?.break;
+    $('reviewbreak').disabled = !(it?.break || (point(kind) && Number.isFinite(it?.lon)));
+    $('reviewbreak').textContent = point(kind) ? 'Go to it' : 'Go to the break';
     $('reviewskip').disabled = n < 2 || !it;
     paintTabs();
   }
@@ -293,7 +295,11 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       const restoring = want !== null;
       want = null;
       at = i >= 0 ? i : Math.min(at, Math.max(0, items.length - 1));
-      select(open && fly && !restoring);
+      /* The item on screen may have left the list (an edit of yours settled it). The list then shows the next one,
+         which is somewhere else: go there, and say so, or a "Reviewed" would land on an item you are not looking at. */
+      const replaced = Boolean(keep) && i < 0 && items.length > 0;
+      select(open && (fly || replaced) && !restoring);
+      if (replaced && open) say?.('That item is settled by your edit; moved on to the next one.', 'info');
     } catch (err) {
       if (mine !== asked) return;
       items = [];
@@ -398,6 +404,10 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
     }
     if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || ((kind === 'lost' || kind === 'tasks' || kind === 'infra') && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
+    if (point(kind) && Number.isFinite(it.lon) && !map.getBounds().contains([it.lon, it.lat])) {
+      say('That item is not in view. Press "Go to it" and look at it before marking it reviewed.');
+      return;
+    }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
                              link_ids: (it.link_ids ?? []).slice(0, 3),
                              lon: it.lon, lat: it.lat, kind });
@@ -410,7 +420,8 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
   }
 
   function goBreak() {
-    const b = current()?.break;
+    const it = current();
+    const b = it?.break ?? (point(kind) && Number.isFinite(it?.lon) ? { lon: it.lon, lat: it.lat } : null);
     if (!b || !mayFly()) return;
     map.flyTo({ center: [b.lon, b.lat], zoom: Math.max(map.getZoom(), 15) });
   }
