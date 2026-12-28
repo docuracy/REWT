@@ -128,7 +128,10 @@ def test_the_open_release_export_is_the_open_network_and_says_so(P, net, tmp_pat
     g = gpd.read_file(tmp_path / "rewt-c1550-open.gpkg", layer="links")
     assert len(g) == man["links"] and g.crs.to_epsg() == 27700
     assert abs(g.loc[g["connected"], "length_m"].sum() / 1000 + man["adopted_left_out"]["connected_km"] - man["connected_km"]) < 0.5
-    assert not g["origin"].str.contains("adopted|OpenHistoricalMap", case=False).any()
+    # OHM lines (CC BY-SA) are left out; Oksanen's (CC BY 4.0), adopted one at a time, are kept and say so
+    assert not g["origin"].str.contains("OpenHistoricalMap", case=False).any()
+    assert not (g["origin"] == "adopted").any()
+    assert g["origin"].str.startswith("adopted").sum() == g["origin"].str.contains("Oksanen").sum()
     assert g["link_id"].is_unique
     assert json.loads((tmp_path / "manifest.json").read_text())["cutoff_pieces"] == man["cutoff_pieces"]
     assert man["cutoff_km"] < 1500        # a stand-in suggestion file, when present, has done its work

@@ -1,0 +1,8 @@
+[
+ {"name": "The Malago: reinstate, and join it to the Avon where it belongs",
+  "why": "You took out both long links of the Malago (and its Pigeonhouse Stream); only a 30 m stub at the Avon is left, cut off. Put them back, then draw the mouth to where the Malago met the Avon before the New Cut (1809), not to today's Avon.",
+  "link_ids": ["os:link/13F2A22F-3E36-4844-A361-BB287BD72AA7", "os:link/3D5709F9-A325-40EA-800C-EA38ED0C57B4", "os:link/C398CB73-D3AA-40D7-B24B-063C8F4FBD04"], "until": "connected"},
+ {"name": "Pigeonhouse Stream (tributary of the Malago): put back too?",
+  "why": "Taken out in the same polygon as the Malago (3 links, 3.3 km). Put it back if it should stay; Reviewed if you meant to remove it.",
+  "link_ids": ["os:link/0C546A90-47A1-4A1E-98DE-AEDEB225DD5F", "os:link/5264F567-4570-44FF-9839-F80F7A3F7EA4", "os:link/DACF2F20-9376-4651-931A-2FAFFB8010DF"], "until": "connected"}
+]

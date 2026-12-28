@@ -560,7 +560,7 @@ class _Work:
             return True
         if op == "review":
             fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
-            if fid.startswith("lost:"):          # a Lost waterways item: reviewed, nothing to edit
+            if fid.startswith(("lost:", "task:")):          # a Lost waterways item: reviewed, nothing to edit
                 (self.lost_done.add if verdict == "done" else self.lost_done.discard)(fid)
                 return True
             j = m.feature_no.get(fid)
@@ -855,6 +855,8 @@ class State:
             return self._retrace(limit)
         if kind == "lost":
             return self._lost(limit)
+        if kind == "tasks":
+            return self._tasks(limit)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -979,6 +981,31 @@ class State:
             items = keep
         items = [{k: v for k, v in it.items() if k != "pts"} for it in items]
         return {"kind": "lost", "total": len(items), "items": items[:limit]}
+
+    TASKS = Path(__file__).resolve().parents[2] / "data" / "interim" / "precanal" / "tasks.json"
+
+    def _tasks(self, limit: int) -> dict:
+        """Jobs for the owner after a rebuild (`tools/tracer/gen_tasks.py`). An item leaves when it is
+        settled: `until` "settled" = none of its links is alive and cut off; "connected" = every link
+        is alive and connected to an outlet. Reviewed (`task:<n>`, verdict done) also takes it off."""
+        if not self.TASKS.exists():
+            return {"kind": "tasks", "total": 0, "items": []}
+        pos = {}
+        for i, v in enumerate(self.ids):
+            pos[str(v)] = i
+        keep = []
+        for it in json.loads(self.TASKS.read_text())["items"]:
+            if it["feature_id"] in self.lost_done:
+                continue
+            rows = [pos[i] for i in it.get("link_ids", []) if i in pos]
+            live = [r for r in rows if self.alive[r] and not self.removed[r]]
+            if it.get("until") == "connected":
+                if rows and len(live) == len(rows) and all(self.connected[r] for r in live):
+                    continue
+            elif not any(not self.connected[r] for r in live):
+                continue
+            keep.append({k: v for k, v in it.items() if k != "until"})
+        return {"kind": "tasks", "total": len(keep), "items": keep[:limit]}
 
     def _retrace(self, limit: int) -> dict:
         """Lines adopted from OpenHistoricalMap (CC BY-SA 2.0), to be retraced from the maps so the

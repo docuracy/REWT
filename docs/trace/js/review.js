@@ -33,6 +33,7 @@ const KINDS = [
   { id: 'loose', label: 'Loose ends' },
   { id: 'retrace', label: 'Retrace (OHM)' },
   { id: 'lost', label: 'Lost waterways' },
+  { id: 'tasks', label: 'Tasks' },
 ];
 const ACTS = ['edit', 'trace', 'withdraw'];
 const HILITE = 'review-hilite';             // the one frame round the item's extent
@@ -166,9 +167,9 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
         + (more ? `<br><span id="reviewextra">${esc(more)}</span>` : '')
         + (it.skipped ? '<br><i>skipped this session</i>' : '')
       : 'Nothing left here.';
-    const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost';
+    const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost' || kind === 'tasks';
     showIf($('reviewproxy'), !cut);
-    showIf($('reviewdone'), !cut || kind === 'lost');
+    showIf($('reviewdone'), !cut || kind === 'lost' || kind === 'tasks');
     showIf($('reviewremove'), !cut);
     showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
@@ -388,7 +389,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       select(true);
       return;
     }
-    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || (kind === 'lost' && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
+    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || ((kind === 'lost' || kind === 'tasks') && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
                              link_ids: (it.link_ids ?? []).slice(0, 3),
