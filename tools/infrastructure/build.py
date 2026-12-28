@@ -28,7 +28,6 @@ import hashlib
 import json
 import pathlib
 import re
-import sys
 
 import geopandas as gpd
 import numpy as np
@@ -307,34 +306,6 @@ def merge(rows):
     return pd.DataFrame(out)
 
 
-TRACES = ROOT / "data" / "interim" / "precanal" / "traces"
-
-
-def tracer_ops() -> dict:
-    """What the owner has done to points in the Tracer (the `infra` op: add, move, remove), later events winning and
-    withdrawn ones not counting. {infra_id: {removed | add/type/name/earliest/latest | lon, lat}}."""
-    sys.path.insert(0, str(ROOT / "tools" / "precanal"))
-    import traces as TR
-    events = []
-    for f in sorted(TRACES.glob("*.jsonl")):
-        events += [json.loads(line) for line in f.open() if line.strip()]
-    ops: dict = {}
-    for e in TR.fold(events)[0]:
-        p = e.get("payload") or {}
-        if p.get("op") != "infra":
-            continue
-        d = ops.setdefault(str(p["infra_id"]), {})
-        if p.get("to") == "remove":
-            d["removed"] = True
-        elif p.get("to") in ("add", "move"):
-            d.pop("removed", None)
-            d["lon"], d["lat"] = float(p["lon"]), float(p["lat"])
-            if p["to"] == "add":
-                d.update(add=True, type=p.get("type") or "bridge", name=p.get("infra_name") or "",
-                         earliest=p.get("earliest") or None, latest=p.get("latest") or None)
-    return ops
-
-
 def main() -> None:
     rows = ads() + viae() + nhle() + cadw() + cadw_mills() + coflein() + wikidata()
     ew = gpd.read_file(BDLINE, layer="country_region").to_crs(27700)
@@ -344,30 +315,6 @@ def main() -> None:
     inside = shapely.contains_xy(shapely.buffer(shapely.union_all(ew.geometry.values), 500.0), shapely.get_x(g.geometry.values), shapely.get_y(g.geometry.values)) \
         if len(ew) else np.ones(len(g), bool)
     g = g[inside].reset_index(drop=True)
-    ops = tracer_ops()
-    moved = set()
-    if ops:
-        xs, ys = shapely.get_x(g.geometry.values).copy(), shapely.get_y(g.geometry.values).copy()
-        pos = {i: k for k, i in enumerate(g["id"])}
-        for iid, o in ops.items():
-            k = pos.get(iid)
-            if k is not None and "lon" in o and not o.get("removed"):
-                xs[k], ys[k] = to27.transform(o["lon"], o["lat"])
-                moved.add(iid)
-        g["geometry"] = shapely.points(xs, ys)
-        g = g[~g["id"].isin([i for i, o in ops.items() if o.get("removed")])].reset_index(drop=True)
-        extra = []
-        for iid, o in ops.items():
-            if o.get("add") and not o.get("removed"):
-                x, y = to27.transform(o["lon"], o["lat"])
-                lo, hi = o.get("earliest"), o.get("latest")
-                extra.append({"id": iid, "type": o["type"], "name": o["name"], "earliest_year": lo, "latest_year": hi,
-                              "date_basis": "placed by the project from the maps" if hi is None else f"placed by the project; stood by {hi}",
-                              "fabric_earliest": None, "fabric_latest": None, "sources": "tracer", "n_sources": 1, "source_ids": f"tracer:{iid}",
-                              "licence": "CC BY-NC 4.0 (project)", "confidence": "placed by hand", "geometry": shapely.Point(x, y)})
-        if extra:
-            g = pd.concat([g, gpd.GeoDataFrame(extra, geometry="geometry", crs=27700)], ignore_index=True)
-    g["position"] = ["tracer" if i in moved else "source" for i in g["id"]]
     net = gpd.read_file(NET, layer="links")
     tree = shapely.STRtree(net.geometry.values)
     idx, dist = tree.query_nearest(g.geometry.values, return_distance=True, all_matches=False)
