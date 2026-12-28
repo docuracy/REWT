@@ -11,7 +11,7 @@ ITEMS={'canal':[('c1','Canal A',-1.0,52.0),('c2','Canal B',-1.1,52.05),('c3','Ca
        'isolated':[('i1','Piece I',-0.6,51.7)],
        'loose':[('l1','Loose 1',-0.5,51.6)],
        'retrace':[('o1','OHM 1',-0.4,51.7)],
-       'lost':[('w1','Lost 1',-0.3,51.8)], 'tasks':[('t1','Task 1',-0.3,51.7)]}
+       'lost':[('w1','Lost 1',-0.3,51.8)], 'tasks':[('t1','Task 1',-0.3,51.7)], 'infra':[('i1','Bridge 1',-0.3,51.6)]}
 def ops(events): return [e.get('payload',e) for e in events if e.get('act')=='edit' or 'payload' in e]
 def decided(events):
     d={}

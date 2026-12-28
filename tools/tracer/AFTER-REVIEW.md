@@ -22,7 +22,7 @@ Goal (D-126): an open, fully connected c.1550 England-and-Wales network, then a 
 - 44 basin systems have several outlets (Humber, Severn/Wye/Avon, Thames): needs a per-basin terminal rule, or tidal links as a sink zone.
 - 1,006 nodes divide the flow (braids, distributaries): needs a main-stem or split rule. Do not use `graph.length_above` for accumulation; it double-counts braids.
 - Directions of traced lines, level canals and joins are assigned from the network, not surveyed (`direction_source`). The DEM is a screen only (D-007).
-- Fens and Levels stay as modern drainage (D-123); Till, Tweed and Liddel Water drain through Scotland.
+- Fens and Levels: no blanket treatment since D-134 (only drain/sewer/dyke names, the great Fen cuts and the low Gwent Levels are `managed`); Till, Tweed and Liddel Water drain through Scotland.
 - 13,334 nodes have no elevation, and all nodes made by edits.
 - Strahler or accumulation checks to add: total at the outlets equals network length; Severn, Thames, Trent and Great Ouse mouths carry their basins.
 

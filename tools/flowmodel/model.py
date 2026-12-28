@@ -103,16 +103,15 @@ def main() -> dict:
     via = in_scot | leads[fv]
     # ---- managed land and stand-ins ----
     managed = np.zeros(len(L), bool)
-    if IDD is not None:
-        idd = gpd.read_file(IDD).to_crs(27700)
-        u = shapely.union_all(idd.geometry.values); shapely.prepare(u)
-        managed |= shapely.contains(u, mid)
+    # D-134: lying inside an Internal Drainage District no longer marks a link as managed. Most of what the
+    # districts held that was modern drainage has been taken out by hand, and what is left is old river.
     zf = N.z_m.to_numpy()[fu]
     managed |= shapely.contains(GWENT, mid) & (zf < 8)
     # connectors the survey made to join stranded water (form None), joins, traced and adopted lines, canal proxies
     stand_in = (L.form.isin(["join"]) | L.form.isna() | (L.form == "None") | (L.origin.isin(["traced"]) | L.origin.str.startswith("adopted")) | (L.form == "canal")).to_numpy()
     # the big drained-fen cuts are 17th-century or later, in land the districts do not cover
     managed |= L.name.fillna("").str.contains(DRAINS, case=False, regex=True).to_numpy()
+    managed |= L.name.fillna("").str.contains(r"drain|sewer|\bdyke\b|\bdike\b", case=False, regex=True).to_numpy()
     # ---- the split rule: no water down a stub ----
     # An outlet can stand a few metres down a side branch (a tidal stub at Richmond on the Thames). A branch
     # that reaches an outlet within STUB_M and has a sibling that goes further gets no share (as premodern

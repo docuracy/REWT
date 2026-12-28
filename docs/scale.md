@@ -8,9 +8,9 @@ unavoidable.** The counts are measured; the hours are illustrative, and only mea
 
 ## What has been done
 
-**The c.1550 network is connected.** As built on 27 December 2026 it has 116,640 links and
-94,776 km of channel, and every link has a route to one of 892 outlets. Getting there took
-1,352 hand-traced links (1,075 km), 214 short joins across gaps in the survey, and keeping some
+**The c.1550 network is connected.** As built on 28 December 2026 it has 115,887 links and
+93,854 km of channel, and all but 11 links (1.2 km, being looked at) have a route to one of 891 outlets. Getting there took
+1,512 hand-traced links (1,315 km), 217 short joins across gaps in the survey, and keeping some
 artificial channels as stand-ins.
 
 **Connected is not the same as right.** The [limitations](limitations) list what is still wrong,
@@ -365,7 +365,7 @@ the open-ended category with everything else documentary.
 
 | strand | count | who |
 |---|---|---|
-| the c.1550 network, connected | 116,640 links, none without a route to the sea | done |
+| the c.1550 network, connected | 115,887 links, 11 (1.2 km) without a route to the sea | nearly done |
 | modern network repair | 1,600 corrections applied, 1,038 dead ends outstanding | in house |
 | *Old Course* / *New Cut* traces | ~274 places | in house, ~6 days |
 | reservoir valleys | count not yet earned; 165 impounding reservoirs inventoried | in house or volunteers, months |

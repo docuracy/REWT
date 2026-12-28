@@ -34,9 +34,11 @@ between 1550 and the modern survey is, unless someone noticed, drawn where it ru
 
 ## What the network gets wrong or leaves out
 
-- **The Fens and the Levels are modern drainage.** Most of those channels are later than
-  1550 and have not been undone. Many links there are drains or stand-ins, and the figures on
-  an individual link should not be trusted. [The rebuilt landscapes](regions/) says what
+- **The Fens and the Levels were drained after 1550.** The modern drains there have been taken
+  out by hand and old courses traced in their place, so the network is treated like any other
+  land. Links still named as a drain, sewer or dyke, the great Fen cuts and the low Gwent
+  Levels are marked `managed` and given low confidence. Where the old courses are not known the
+  network is thinner than the land was wet. [The rebuilt landscapes](regions/) says what
   undoing them would take.
 - **Weirs and mills are not modelled.** Nothing represents water held back, ponded or
   diverted by them.

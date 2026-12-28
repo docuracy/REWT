@@ -30,7 +30,7 @@ can be improved by others, so its faults are listed rather than hidden.
 ## Known limitations
 
 - Weirs, mills and water meadows are not modelled.
-- The Fens and the Levels are modern drainage. Figures for single links there are not to be trusted.
+- The Fens and the Levels have had their modern drains taken out and old courses traced in; links still named as drains, sewers or dykes, and the low Gwent Levels, are low confidence.
 - Flow is mean annual flow from drainage area and 1961-1990 rainfall (HadUK-Grid), less evaporation by
   Turc's formula. It is not the climate or the land use of c.1550. There is no abstraction, pumping or regulation.
 - Water is split equally at the 446 places where a channel divides. This is a placeholder.

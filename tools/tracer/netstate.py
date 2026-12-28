@@ -560,7 +560,7 @@ class _Work:
             return True
         if op == "review":
             fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
-            if fid.startswith(("lost:", "task:")):          # a Lost waterways item: reviewed, nothing to edit
+            if fid.startswith(("lost:", "task:", "infra:")):          # a Lost waterways item: reviewed, nothing to edit
                 (self.lost_done.add if verdict == "done" else self.lost_done.discard)(fid)
                 return True
             j = m.feature_no.get(fid)
@@ -857,6 +857,8 @@ class State:
             return self._lost(limit)
         if kind == "tasks":
             return self._tasks(limit)
+        if kind == "infra":
+            return self._infra(limit)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -981,6 +983,23 @@ class State:
             items = keep
         items = [{k: v for k, v in it.items() if k != "pts"} for it in items]
         return {"kind": "lost", "total": len(items), "items": items[:limit]}
+
+    INFRA = Path(__file__).resolve().parents[2] / "data" / "interim" / "precanal" / "infra-flagged.json"
+
+    def _infra(self, limit: int) -> dict:
+        """Crossings dated before 1550 with no water within 150 m (`tools/tracer/gen_infra.py`). An item leaves
+        when a line of the network comes within 150 m of its point, or when it is marked Reviewed."""
+        if not self.INFRA.exists():
+            return {"kind": "infra", "total": 0, "items": []}
+        items = [it for it in json.loads(self.INFRA.read_text())["items"] if it["feature_id"] not in self.lost_done]
+        live = np.flatnonzero(self.alive & ~self.removed)
+        lines = np.concatenate([np.asarray(self.m.net.lines, object), np.array(self.x_lines, object)]) if self.X \
+            else np.asarray(self.m.net.lines, object)
+        tree = shapely.STRtree(lines[live])
+        pts = shapely.points([it["x"] for it in items], [it["y"] for it in items])
+        near = set(tree.query(pts, predicate="dwithin", distance=150.0)[0].tolist()) if len(items) else set()
+        keep = [{k: v for k, v in it.items() if k not in ("x", "y")} for n, it in enumerate(items) if n not in near]
+        return {"kind": "infra", "total": len(keep), "items": keep[:limit]}
 
     TASKS = Path(__file__).resolve().parents[2] / "data" / "interim" / "precanal" / "tasks.json"
 

@@ -34,7 +34,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 ## The files
 
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
-`nodes` layer. It has 116,640 links (94,776 km) and 115,778 nodes, 892 of which are outlets.
+`nodes` layer. It has 115,887 links (93,854 km) and 116,330 nodes, 891 of which are outlets.
 
 The files will be deposited in an archive with a DOI once the site is published; the link will be given here.
 
@@ -84,7 +84,7 @@ read those as *not resolved*.
 | column | links | meaning |
 |---|---:|---|
 | `tidal` | 6,739 | Ordnance Survey calls the link a tidal river. Its flow is fresh water passing through; no tide is modelled. The tide may reach further than the flag does |
-| `managed` | 11,431 | in an Internal Drainage District, on the Gwent Levels, or one of the great Fen drains |
+| `managed` | 3,132 | on the Gwent Levels, or one of the great Fen drains, or named as a drain, sewer or dyke |
 | `stand_in` | 2,503 | a join or connector, a traced or adopted line, or a channel the survey draws as canal |
 | `split_above` | 4,944 | at or below a place where the channel divides, so its share is a placeholder |
 | `stub_branch` | 9 | a very short branch to an outlet, given no water |
@@ -97,9 +97,9 @@ not a measured error.
 
 | `confidence` | links | length | when | what to do |
 |---|---:|---:|---|---|
-| `high` | 96,977 | 77,045 km | none of the cases below | use, within the [general limits](limitations) |
-| `medium` | 13 | 9 km | the heights contradict the direction | check the place first |
-| `low` | 17,762 | 17,224 km | managed land, a stand-in, or below a division | do not rely on the single link; the total passing down is still conserved |
+| `high` | 105,253 | 84,220 km | none of the cases below | use, within the [general limits](limitations) |
+| `medium` | 13 | 8 km | the heights contradict the direction | check the place first |
+| `low` | 10,037 | 9,125 km | managed land, a stand-in, or below a division | do not rely on the single link; the total passing down is still conserved |
 | `excluded` | 584 | 501 km | drains through Scotland | ignore |
 
 **`high` does not mean accurate.** It means that no known problem applies. In particular it
@@ -298,7 +298,7 @@ any place we can quantify.
 ## What it rests on, and the credit each source requires
 
 {% assign all = site.data.sources.sources -%}
-{% assign wanted = "os_open_rivers|the channels, their names and forms;os_open_map_local|the outlines of lakes and reservoirs;os_boundary_line|the extent of England, Wales and Scotland;os_terrain_50|drainage areas, and heights where there is no LiDAR;ea_lidar_composite_dtm_1m|heights in England;nrw_lidar_dtm_1m|heights in Wales;scottish_gov_lidar_dtm|heights in Scotland;haduk_grid_rainfall|rainfall;ada_internal_drainage_districts|which land is managed drainage;eidc_uk_reservoir_inventory|which water bodies are reservoirs;crt_navigation_structures|locks and other structures, in deciding what is a canal;emodnet_bathymetry|where rivers meet the sea, in the modern network;ancient_woodland_england|ground wooded since 1600 in England, in the optional land-cover layer;ancient_woodland_wales|ground wooded since 1600 in Wales, in the optional land-cover layer;gb1900_raw_dump|woodland place-names, in the optional land-cover layer;eot20_ocean_tides|tidal range, in the tidal layer;ar6_sea_level_vlm|land movement, in the sea-level offsets of the tidal layer" | split: ";" -%}
+{% assign wanted = "os_open_rivers|the channels, their names and forms;os_open_map_local|the outlines of lakes and reservoirs;os_boundary_line|the extent of England, Wales and Scotland;os_terrain_50|drainage areas, and heights where there is no LiDAR;ea_lidar_composite_dtm_1m|heights in England;nrw_lidar_dtm_1m|heights in Wales;scottish_gov_lidar_dtm|heights in Scotland;haduk_grid_rainfall|rainfall;eidc_uk_reservoir_inventory|which water bodies are reservoirs;crt_navigation_structures|locks and other structures, in deciding what is a canal;emodnet_bathymetry|where rivers meet the sea, in the modern network;ancient_woodland_england|ground wooded since 1600 in England, in the optional land-cover layer;ancient_woodland_wales|ground wooded since 1600 in Wales, in the optional land-cover layer;gb1900_raw_dump|woodland place-names, in the optional land-cover layer;eot20_ocean_tides|tidal range, in the tidal layer;ar6_sea_level_vlm|land movement, in the sea-level offsets of the tidal layer" | split: ";" -%}
 | Source | Used for | Licence | Credit required |
 |---|---|---|---|
 {% for w in wanted %}{% assign p = w | split: "|" %}{% assign s = all | where: "id", p[0] | first %}| {{ s.title }} | {{ p[1] }} | {{ s.licence }} | {{ s.attribution }} |

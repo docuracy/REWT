@@ -23,8 +23,8 @@ closed, for modelling how late medieval rivers flowed in the absence of pumping,
 and the like. Its faults are listed in [caveats and limitations](limitations), which should be
 read before the data is used. Three matter most:
 
-- The Fens and the Levels are still modern drainage, and single links there are not to be
-  trusted.
+- The Fens and the Levels have had their modern drains taken out and old courses traced in,
+  but links still named as drains, sewers or dykes, and the low Gwent Levels, are low confidence.
 - The effects of weirs, mills and water meadows are not modelled.
 - Flow is estimated from modern rainfall (1961–1990), not the climate of the time.
 
@@ -32,14 +32,14 @@ read before the data is used. Three matter most:
 
 | | |
 |---|---:|
-| links | 116,640 |
-| length | 94,776 km |
-| outlets to the sea | 892 |
-| links with no route to the sea | 0 |
-| hand-traced links | 1,352 (1,075 km) |
-| joins across gaps in the survey | 214 (24 km) |
-| links still drawn as canal | 280 (245 km) |
-| links whose surveyed direction is reversed | 279 (117 km) |
+| links | 115,887 |
+| length | 93,854 km |
+| outlets to the sea | 891 |
+| links with no route to the sea | 11 (1.2 km), being looked at |
+| hand-traced links | 1,512 (1,315 km) |
+| joins across gaps in the survey | 217 (24 km) |
+| links still drawn as canal | 264 (207 km) |
+| links whose surveyed direction is reversed | 304 (156 km) |
 
 <small>From the network as built on 27 December 2026.</small>
 

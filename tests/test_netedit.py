@@ -815,3 +815,20 @@ def test_a_lost_waterway_marked_reviewed_leaves_the_queue_and_an_oksanen_line_is
              "created": "2026-01-01T00:00:00Z", "geometry": {"type": "LineString", "coordinates": [[-1.0, 53.0], [-0.99, 53.0]]}}
     s = NS.replay(model, [adopt])
     assert "oks:D1-0" in s.adopted() and s.review("retrace")["total"] == 0
+
+
+def test_a_crossing_with_no_water_leaves_the_queue_when_a_line_comes_near_or_it_is_reviewed(model, tmp_path, monkeypatch):
+    s0 = NS.replay(model, [])
+    q = int(next(q for q in np.flatnonzero(s0.alive & ~s0.removed & (s0.u != s0.v)) if s0.length[q] > 1))
+    ln = model.net.lines[q] if q < s0.N else s0.x_lines[q - s0.N]
+    x, y = ln.interpolate(0.5, normalized=True).x, ln.interpolate(0.5, normalized=True).y
+    f = tmp_path / "i.json"
+    f.write_text(json.dumps({"items": [
+        {"feature_id": "infra:I1", "name": "bridge: near", "x": x + 20, "y": y, "lon": 0, "lat": 0, "bbox": [0, 0, 1, 1]},
+        {"feature_id": "infra:I2", "name": "bridge: far", "x": x + 5000, "y": y + 5000, "lon": 0, "lat": 0, "bbox": [0, 0, 1, 1]},
+        {"feature_id": "infra:I3", "name": "bridge: far2", "x": x + 9000, "y": y + 9000, "lon": 0, "lat": 0, "bbox": [0, 0, 1, 1]}]}))
+    monkeypatch.setattr(NS.State, "INFRA", f)
+    got = s0.review("infra")
+    assert q >= 0 and "infra:I1" not in [i["feature_id"] for i in got["items"]] and "x" not in got["items"][0]
+    ev = {"act": "edit", "op": "review", "feature_id": "infra:I3", "verdict": "done", "uuid": "r1", "seq": 1, "created": "2026-01-01T00:00:00Z"}
+    assert "infra:I3" not in [i["feature_id"] for i in NS.replay(model, [ev]).review("infra")["items"]]

@@ -34,6 +34,7 @@ const KINDS = [
   { id: 'retrace', label: 'Retrace (OHM)' },
   { id: 'lost', label: 'Lost waterways' },
   { id: 'tasks', label: 'Tasks' },
+  { id: 'infra', label: 'Crossings' },
 ];
 const ACTS = ['edit', 'trace', 'withdraw'];
 const HILITE = 'review-hilite';             // the one frame round the item's extent
@@ -167,9 +168,9 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
         + (more ? `<br><span id="reviewextra">${esc(more)}</span>` : '')
         + (it.skipped ? '<br><i>skipped this session</i>' : '')
       : 'Nothing left here.';
-    const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost' || kind === 'tasks';
+    const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost' || kind === 'tasks' || kind === 'infra';
     showIf($('reviewproxy'), !cut);
-    showIf($('reviewdone'), !cut || kind === 'lost' || kind === 'tasks');
+    showIf($('reviewdone'), !cut || kind === 'lost' || kind === 'tasks' || kind === 'infra');
     showIf($('reviewremove'), !cut);
     showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
@@ -204,6 +205,12 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       const [w, s, e, n] = it.bbox;
       features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString',
         coordinates: [[w, s], [e, s], [e, n], [w, n], [w, s]] } });
+    }
+    if (it?.infra) {                                   // a crossing: a small cross on the point itself
+      const d = 0.0004;
+      for (const c of [[[it.lon - d, it.lat], [it.lon + d, it.lat]], [[it.lon, it.lat - d], [it.lon, it.lat + d]]]) {
+        features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } });
+      }
     }
     map.getSource(HILITE).setData({ type: 'FeatureCollection', features });
   }
@@ -389,7 +396,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       select(true);
       return;
     }
-    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || ((kind === 'lost' || kind === 'tasks') && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
+    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || ((kind === 'lost' || kind === 'tasks' || kind === 'infra') && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     const ev = await record({ op: 'review', feature_id: it.feature_id, verdict: v, name: it.name,
                              link_ids: (it.link_ids ?? []).slice(0, 3),
