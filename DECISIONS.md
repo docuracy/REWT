@@ -5341,3 +5341,5 @@ Stephen, having removed many modern drains and traced old rivers: the Fens and L
 **Several hops (29 Dec 2026).** The continuation rule also looks along up to 12 unnamed stretches (`HOPS` in `State.unnamed_chains`): if the run of unnamed stretches between two links of one name is the only such route (any number of tributaries may join it), the whole run takes that name, in either direction. Where there is more than one route, or the run would take two names, nothing is named. The Afon Claerwen case (six stretches, each with a named tributary joining) is the test case.
 
 **Short connectors are not queued (29 Dec 2026).** A chain under 100 m (`SHORT_M`) with an unnamed OS line at one end and a junction at the other stays unnamed and is left out of the Names queue, like a join across a gap.
+
+**A name carries through unnamed OS links too (29 Dec 2026).** The plain-join continuation walks on from a chain's end over any unnamed live links (traced or OS) while only two links meet, and takes the first name it reaches. Only the traced or adopted chains are named; unnamed OS links keep the OS's own (empty) name.

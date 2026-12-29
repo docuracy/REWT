@@ -1100,12 +1100,33 @@ class State:
                 if names[q] not in at[n]:
                     at[n].append(str(names[q]))
         continues: dict[int, str] = {}
+        inc: dict[int, list[int]] = defaultdict(list)
+        for q in np.flatnonzero(live):
+            inc[int(self.u[q])].append(int(q))
+            inc[int(self.v[q])].append(int(q))
         for k, qs in enumerate(chains):
             ends = defaultdict(int)
             for q in qs:
                 ends[int(self.u[q])] += 1
                 ends[int(self.v[q])] += 1
-            got = {h for n, d in ends.items() if d == 1 and deg[n] == 2 for h in at.get(n, [])}
+            got = set()
+            for n, d in ends.items():
+                if d != 1:
+                    continue
+                # walk on from this end through plain joins (two live links), over unnamed links of any origin,
+                # to the first named link; a junction or a dead end stops the walk with nothing found
+                prev, node, seen = set(qs), n, 0
+                while deg[node] == 2 and seen < 200:
+                    nxt = [int(q) for q in inc.get(node, []) if q not in prev]
+                    if len(nxt) != 1:
+                        break
+                    q = nxt[0]
+                    if names[q] != "":
+                        got.add(str(names[q]))
+                        break
+                    prev.add(q)
+                    node = int(self.v[q]) if int(self.u[q]) == node else int(self.u[q])
+                    seen += 1
             if len(got) == 1:
                 continues[k] = next(iter(got))
                 continue
