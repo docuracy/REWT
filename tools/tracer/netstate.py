@@ -579,7 +579,7 @@ class _Work:
             return True
         if op == "review":
             fid, verdict = str(TR.field(e, "feature_id")), TR.field(e, "verdict")
-            if fid.startswith(("lost:", "task:", "infra:")):          # a Lost waterways item: reviewed, nothing to edit
+            if fid.startswith(("lost:", "task:", "infra:", "names:")):          # a Lost waterways item: reviewed, nothing to edit
                 (self.lost_done.add if verdict == "done" else self.lost_done.discard)(fid)
                 return True
             j = m.feature_no.get(fid)
@@ -881,6 +881,8 @@ class State:
             return self._tasks(limit)
         if kind == "infra":
             return self._infra(limit)
+        if kind == "names":
+            return self._names(limit)
         want = {"canal": CANAL, "reservoir": RESERVOIR}[kind]
         info = m.info()
         live = ~self.dead & (self.feat >= 0) & self.ew
@@ -1058,6 +1060,64 @@ class State:
                 continue
             keep.append({k: v for k, v in it.items() if k != "until"})
         return {"kind": "tasks", "total": len(keep), "items": keep[:limit]}
+
+    def _names(self, limit: int) -> dict:
+        """Hand-traced (and Oksanen-adopted) channels with no name, in the order they were drawn. A run is the
+        unnamed links that touch one another. It leaves when any of its links is named (a rename of the run
+        names all of it), is removed, or is marked Reviewed (`names:<first link id>`: no name to give).
+        `hints` are the names of the live links that touch the run, nearest to hand for a copy and paste."""
+        N = self.N
+        names = np.array([self.name(i) for i in range(len(self.ids))], object)
+        live = self.alive & ~self.removed
+        oks = np.array([str(self.x_ohm[q - N]).startswith("oks:") if q >= N and self.origin[q] == "adopted" else False
+                        for q in range(len(self.ids))], bool)
+        cand = [int(q) for q in np.flatnonzero(live & (names == "")) if q >= N and
+                (self.origin[q] == "traced" or oks[q])]
+        parent = {q: q for q in cand}
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+        first: dict[int, int] = {}
+        for q in cand:
+            for n in (int(self.u[q]), int(self.v[q])):
+                if n in first:
+                    parent[find(q)] = find(first[n])
+                else:
+                    first[n] = q
+        runs: dict[int, list[int]] = defaultdict(list)
+        for q in cand:
+            runs[find(q)].append(q)
+        at: dict[int, list[str]] = defaultdict(list)
+        for q in np.flatnonzero(live & (names != "")):
+            for n in (int(self.u[q]), int(self.v[q])):
+                if names[q] not in at[n]:
+                    at[n].append(str(names[q]))
+        items = []
+        for qs in sorted(runs.values(), key=min):
+            qs = sorted(qs)
+            fid = "names:" + self.link_id(qs[0])
+            if fid in self.lost_done:
+                continue
+            hints: list[str] = []
+            for q in qs:
+                for n in (int(self.u[q]), int(self.v[q])):
+                    for h in at.get(n, []):
+                        if h not in hints:
+                            hints.append(h)
+            pts = np.vstack([np.asarray(self.x_ll[q - N]) for q in qs])
+            mid = np.asarray(self.x_ll[qs[len(qs) // 2] - N])
+            m = mid[len(mid) // 2]
+            items.append({"feature_id": fid, "name": "", "km": round(float(self.length[qs].sum()) / 1000, 2),
+                          "lon": float(m[0]), "lat": float(m[1]),
+                          "bbox": [float(pts[:, 0].min()), float(pts[:, 1].min()), float(pts[:, 0].max()), float(pts[:, 1].max())],
+                          "why": "unnamed " + ("trace" if self.origin[qs[0]] == "traced" else "adopted line")
+                                 + (f"; touches {', '.join(hints[:4])}" if hints else "; touches no named water"),
+                          "hints": hints[:8], "n_links": len(qs),
+                          "link_ids": [self.link_id(q) for q in qs[:LINK_CAP]]})
+        return {"kind": "names", "total": len(items), "items": items[:limit]}
 
     def _retrace(self, limit: int) -> dict:
         """Lines adopted from OpenHistoricalMap (CC BY-SA 2.0), to be retraced from the maps so the

@@ -35,6 +35,7 @@ const KINDS = [
   { id: 'lost', label: 'Lost waterways' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'infra', label: 'Crossings' },
+  { id: 'names', label: 'Names' },
 ];
 const ACTS = ['edit', 'trace', 'withdraw'];
 const HILITE = 'review-hilite';             // the one frame round the item's extent
@@ -79,7 +80,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
     <button id="reviewtoggle" type="button" aria-pressed="false" style="${BTN};width:100%"
       title="List the canal, reservoir and cut-off features not yet reviewed (key V)">Review list (V)</button>
     <div id="reviewbody" hidden>
-      <div id="reviewtabs" style="display:flex;gap:2px;margin:4px 0"></div>
+      <div id="reviewtabs" style="display:flex;flex-wrap:wrap;gap:2px;margin:4px 0"></div>
       <div style="display:flex;gap:4px;align-items:baseline">
         <div id="reviewpos" style="font-weight:600;flex:1 1 auto"></div>
         <button id="reviewnear" type="button" aria-pressed="false" style="${BTN};flex:0 0 auto"
@@ -89,6 +90,14 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       <div style="display:flex;gap:2px">
         <button id="reviewprev" type="button" title="Previous ([)" style="${BTN};flex:1 1 0">&lsaquo; Prev [</button>
         <button id="reviewnext" type="button" title="Next (])" style="${BTN};flex:1 1 0">Next ] &rsaquo;</button>
+      </div>
+      <div id="reviewnaming" hidden style="display:none;margin-top:3px">
+        <div style="display:flex;gap:2px">
+          <input id="reviewname" type="text" autocomplete="off" placeholder="name for this trace"
+            style="flex:1 1 auto;min-width:0;font:12px system-ui,sans-serif;padding:1px 4px">
+          <button id="reviewnameok" type="button" style="${BTN}" title="Give the whole run this name (Enter)">Name it</button>
+        </div>
+        <div id="reviewhints" style="display:flex;flex-wrap:wrap;gap:2px;margin-top:2px"></div>
       </div>
       <div style="display:flex;gap:2px;margin-top:3px">
         <button id="reviewproxy" type="button" title="Keep as a stand-in for a lost channel"
@@ -152,7 +161,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
   }
 
   const current = () => items[at] ?? null;
-  const point = (k) => k === 'infra' || k === 'tasks' || k === 'lost';
+  const point = (k) => k === 'infra' || k === 'tasks' || k === 'lost' || k === 'names';
 
   function paintItem() {
     const it = current();
@@ -169,9 +178,10 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
         + (more ? `<br><span id="reviewextra">${esc(more)}</span>` : '')
         + (it.skipped ? '<br><i>skipped this session</i>' : '')
       : 'Nothing left here.';
-    const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost' || kind === 'tasks' || kind === 'infra';
+    const cut = kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || kind === 'lost' || kind === 'tasks' || kind === 'infra' || kind === 'names';
     showIf($('reviewproxy'), !cut);
-    showIf($('reviewdone'), !cut || kind === 'lost' || kind === 'tasks' || kind === 'infra');
+    showIf($('reviewdone'), !cut || kind === 'lost' || kind === 'tasks' || kind === 'infra' || kind === 'names');
+    paintNaming(it);
     showIf($('reviewremove'), !cut);
     showIf($('reviewbreak'), cut);
     for (const id of ['reviewprev', 'reviewnext']) $(id).disabled = n < 2;
@@ -184,6 +194,38 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
 
   /** The item's links, exactly, in the selection's style (white casing, dark dashed core),
    *  as layers of our own over network.js's source; and one thin neutral frame round them. */
+  let lastName = '';                                   // the name just given, one click from the next item
+  function paintNaming(it) {
+    const on = kind === 'names';
+    showIf($('reviewnaming'), on);
+    if (!on) return;
+    const hints = [...(lastName ? [lastName] : []), ...(it?.hints ?? [])].filter((h, i, a) => a.indexOf(h) === i);
+    const row = $('reviewhints');
+    row.textContent = '';
+    for (const h of hints) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = h; b.style.cssText = `${BTN};font-size:11px`;
+      b.title = h === lastName ? 'The name you gave last' : 'Name of a link touching this trace: click to use';
+      b.onclick = () => { $('reviewname').value = h; $('reviewname').focus(); };
+      row.appendChild(b);
+    }
+    $('reviewname').disabled = $('reviewnameok').disabled = !it;
+  }
+
+  async function nameIt() {
+    const it = current();
+    const text = $('reviewname').value.trim().replace(/\s+/g, ' ');
+    if (!it || kind !== 'names' || !text) return;
+    if (!canEdit()) { say('Finish or abandon the line first.'); return; }
+    const ev = await record({ op: 'rename', link_ids: it.link_ids, new_name: text, name: text, lon: it.lon, lat: it.lat });
+    if (ev === null) return;
+    lastName = text;
+    paintNaming(current());
+    $('reviewname').value = '';
+    if (items.some((x) => x.feature_id === it.feature_id)) await refresh({ fly: true, counts: true });
+    $('reviewname').focus();
+  }
+
   function hilite(it) {
     if (!map.getSource(HILITE)) {
       map.addSource(HILITE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -402,7 +444,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       select(true);
       return;
     }
-    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || ((kind === 'lost' || kind === 'tasks' || kind === 'infra') && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
+    if (kind === 'cutoff' || kind === 'isolated' || kind === 'loose' || kind === 'retrace' || ((kind === 'lost' || kind === 'tasks' || kind === 'infra' || kind === 'names') && v !== 'done')) return;   // a piece has no verdict (see the header); a lost waterway may be marked reviewed
     if (!canEdit()) { say('Finish or abandon the line first.'); return; }
     if (point(kind) && Number.isFinite(it.lon) && !map.getBounds().contains([it.lon, it.lat])) {
       say('That item is not in view. Press "Go to it" and look at it before marking it reviewed.');
@@ -434,6 +476,8 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
   $('reviewdone').onclick = () => verdict('done');
   $('reviewskip').onclick = () => verdict('skip');
   $('reviewbreak').onclick = goBreak;
+  $('reviewnameok').onclick = nameIt;
+  $('reviewname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameIt(); } });
   $('reviewnear').onclick = () => setNear(!near);
   document.addEventListener('review:changed', (e) => {
     if (open && e.detail?.from === 'reservoir') refresh({ fly: true, counts: true });
