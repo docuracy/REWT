@@ -1136,6 +1136,49 @@ class State:
                 gap.add(k)
         return {"chains": chains, "names": names, "touch": at, "continues": continues, "gap": gap}
 
+    def _pair_order(self, c: dict, queue: list[int]) -> list[int]:
+        """The Names queue in the order drawn, except that stretches on either side of a single unnamed stretch
+        come one after the other, then that stretch: name the two with the same name and the one between takes it
+        (the shared-name rule), so it never needs asking. `queue` and the result are chain indexes."""
+        chains = c["chains"]
+        inq = set(queue)
+        ends: dict[int, list[int]] = {}
+        at_node: dict[int, list[int]] = defaultdict(list)
+        for k in queue:
+            cnt: dict[int, int] = defaultdict(int)
+            for q in chains[k]:
+                cnt[int(self.u[q])] += 1
+                cnt[int(self.v[q])] += 1
+            ends[k] = [n for n, d in cnt.items() if d == 1]
+            for n in ends[k]:
+                at_node[n].append(k)
+        mids: dict[int, list[tuple[int, list[int]]]] = defaultdict(list)   # chain -> [(middle, chains on the far side)]
+        middle: set[int] = set()
+        for m in queue:
+            if len(ends[m]) != 2:
+                continue
+            a, b = ([x for x in at_node[n] if x != m] for n in ends[m])
+            if a and b:
+                middle.add(m)
+                for x in a:
+                    mids[x].append((m, b))
+                for y in b:
+                    mids[y].append((m, a))
+        order, seen = [], set()
+        for seed in [k for k in queue if k not in middle] + [k for k in queue if k in middle]:
+            todo = [seed]
+            while todo:
+                k = todo.pop(0)
+                if k in seen or k not in inq:
+                    continue
+                seen.add(k)
+                order.append(k)
+                follow = []
+                for m, far in mids.get(k, []):
+                    follow += [y for y in far if y not in seen and y not in middle] + [m]
+                todo = follow + todo
+        return order
+
     def _names(self, limit: int) -> dict:
         """Hand-traced (and Oksanen-adopted) channels with no name, one chain between confluences at a time, in the
         order they were drawn. A chain that simply continues a named river leaves the list: it is named at the next
@@ -1152,6 +1195,13 @@ class State:
                 continue
             if k in c["gap"] or fid in self.lost_done:
                 continue
+            items.append((k, qs))
+        keep = self._pair_order(c, [k for k, _ in items])
+        by_k = dict(items)
+        items = [(k, by_k[k]) for k in keep]
+        out = []
+        for k, qs in items:
+            fid = "names:" + self.link_id(qs[0])
             hints: list[str] = []
             for q in qs:
                 for n in (int(self.u[q]), int(self.v[q])):
@@ -1161,14 +1211,14 @@ class State:
             pts = np.vstack([np.asarray(self.x_ll[q - N]) for q in qs])
             mid = np.asarray(self.x_ll[qs[len(qs) // 2] - N])
             m = mid[len(mid) // 2]
-            items.append({"feature_id": fid, "name": "", "km": round(float(self.length[qs].sum()) / 1000, 2),
+            out.append({"feature_id": fid, "name": "", "km": round(float(self.length[qs].sum()) / 1000, 2),
                           "lon": float(m[0]), "lat": float(m[1]),
                           "bbox": [float(pts[:, 0].min()), float(pts[:, 1].min()), float(pts[:, 0].max()), float(pts[:, 1].max())],
                           "why": "unnamed " + ("trace" if self.origin[qs[0]] == "traced" else "adopted line")
                                  + (f"; touches {', '.join(hints[:4])}" if hints else "; touches no named water"),
                           "hints": hints[:8], "n_links": len(qs),
                           "link_ids": [self.link_id(q) for q in qs[:LINK_CAP]]})
-        return {"kind": "names", "total": len(items), "items": items[:limit], "continued": continued}
+        return {"kind": "names", "total": len(out), "items": out[:limit], "continued": continued}
 
     def _retrace(self, limit: int) -> dict:
         """Lines adopted from OpenHistoricalMap (CC BY-SA 2.0), to be retraced from the maps so the

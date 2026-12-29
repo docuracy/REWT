@@ -160,3 +160,37 @@ def test_naming_chains_stop_at_confluences_and_a_continued_name_leaves_the_queue
         assert "names:" + s.link_id(c["chains"][k][0]) not in queue
     for k in c["continues"]:
         assert "names:" + s.link_id(c["chains"][k][0]) not in queue
+
+
+def test_names_queue_puts_the_stretches_either_side_of_an_unnamed_one_before_it():
+    import netstate as NS
+    import release as R
+    try:
+        model, events = R.build()
+    except Exception as e:
+        pytest.skip(str(e))
+    s = NS.replay(model, events, "removed")
+    c = s.unnamed_chains()
+    base = [k for k in range(len(c["chains"])) if k not in c["continues"] and k not in c["gap"]
+            and "names:" + s.link_id(c["chains"][k][0]) not in s.lost_done]
+    order = s._pair_order(c, base)
+    assert sorted(order) == sorted(base)
+    pos = {k: i for i, k in enumerate(order)}
+    ends = {}
+    for k in base:
+        cnt = {}
+        for q in c["chains"][k]:
+            for n in (int(s.u[q]), int(s.v[q])):
+                cnt[n] = cnt.get(n, 0) + 1
+        ends[k] = [n for n, d in cnt.items() if d == 1]
+    def sides(m):
+        return [[x for x in base if x != m and n in ends[x]] for n in ends[m]]
+    mids = {m for m in base if len(ends[m]) == 2 and all(sides(m))}
+    checked = 0
+    for m in mids:
+        near = sides(m)[0] + sides(m)[1]
+        if all(x in mids for x in near):       # a run of middles has no outer stretch to come first
+            continue
+        checked += 1
+        assert any(pos[x] < pos[m] for x in near), "a middle stretch came before all its neighbours"
+    assert checked > 100
