@@ -57,7 +57,7 @@ def main() -> None:
         km = sum(s.length[q] for q in qs) / 1000
         total = sum(s.length[q] for q in qs)
         if k in c["continues"]:
-            picked.append((qs, c["continues"][k], "continues the river that meets it where nothing else joins", km))
+            picked.append((qs, c["continues"][k], "continues a named river (a plain join, or the one name both its ends share)", km))
             continue
         ov = collections.Counter()
         for q in qs:

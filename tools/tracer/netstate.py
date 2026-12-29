@@ -1107,6 +1107,14 @@ class State:
             got = {h for n, d in ends.items() if d == 1 and deg[n] == 2 for h in at.get(n, [])}
             if len(got) == 1:
                 continues[k] = next(iter(got))
+                continue
+            # Between two junctions: a name carried by links at both ends is the stretch's own (a side channel or
+            # braid of that river), if it is the only name the two ends share.
+            free = [n for n, d in ends.items() if d == 1]
+            if len(free) >= 2:
+                common = set.intersection(*[set(at.get(n, [])) for n in free])
+                if len(common) == 1:
+                    continues[k] = next(iter(common))
         # A chain whose two ends each meet only unnamed OS Open Rivers links is just the join across a gap in the OS
         # data: there is nothing to name it from, and the owner asked for those not to be queued.
         gap: set[int] = set()
