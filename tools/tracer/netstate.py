@@ -1115,6 +1115,44 @@ class State:
                 common = set.intersection(*[set(at.get(n, [])) for n in free])
                 if len(common) == 1:
                     continues[k] = next(iter(common))
+        # Several hops: a short run of unnamed chains (at most HOPS) that is the only way between two links of one
+        # name takes that name, whichever way it flows. A river is not renamed across a tributary or two.
+        HOPS = 12
+        free: dict[int, list[int]] = {}
+        by_node: dict[int, list[int]] = defaultdict(list)
+        for k, qs in enumerate(chains):
+            cnt: dict[int, int] = defaultdict(int)
+            for q in qs:
+                cnt[int(self.u[q])] += 1
+                cnt[int(self.v[q])] += 1
+            free[k] = [n for n, d in cnt.items() if d == 1]
+            for n in free[k]:
+                by_node[n].append(k)
+        found: dict[tuple, list[list[int]]] = defaultdict(list)       # (nodes, name) -> the paths between them
+
+        def walk(node, name, start, path, nodes):
+            for k in by_node.get(node, []):
+                if k in path:
+                    continue
+                for far in free[k]:
+                    if far == node or far in nodes:
+                        continue
+                    if name in at.get(far, []):
+                        found[(frozenset((start, far)), name)].append(path + [k])
+                    elif len(path) + 1 < HOPS:
+                        walk(far, name, start, path + [k], nodes | {far})
+        for t in [n for n in by_node if at.get(n)]:
+            for name in at[t]:
+                walk(t, name, t, [], {t})
+        multi: dict[int, set[str]] = defaultdict(set)
+        for (_, name), paths in found.items():
+            uniq = {tuple(sorted(p)) for p in paths}
+            if len(uniq) == 1:
+                for k in paths[0]:
+                    multi[k].add(name)
+        for k, got in multi.items():
+            if k not in continues and len(got) == 1:
+                continues[k] = next(iter(got))
         # A chain whose two ends each meet only unnamed OS Open Rivers links is just the join across a gap in the OS
         # data: there is nothing to name it from, and the owner asked for those not to be queued.
         gap: set[int] = set()
