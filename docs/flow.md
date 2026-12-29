@@ -34,7 +34,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 ## The files
 
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
-`nodes` layer. It has 115,887 links (93,854 km) and 116,330 nodes, 891 of which are outlets.
+`nodes` layer. It has 115,829 links (93,819 km) and 114,955 nodes, 892 of which are outlets.
 
 The files will be deposited in an archive with a DOI once the site is published; the link will be given here.
 
@@ -97,13 +97,13 @@ not a measured error.
 
 | `confidence` | links | length | when | what to do |
 |---|---:|---:|---|---|
-| `high` | 105,253 | 84,220 km | none of the cases below | use, within the [general limits](limitations) |
-| `medium` | 13 | 8 km | the heights contradict the direction | check the place first |
-| `low` | 10,037 | 9,125 km | managed land, a stand-in, or below a division | do not rely on the single link; the total passing down is still conserved |
+| `high` | 104,845 | 83,818 km | none of the cases below | use, within the [general limits](limitations) |
+| `medium` | 12 | 8 km | the heights contradict the direction | check the place first |
+| `low` | 10,388 | 9,493 km | managed land, a stand-in, or below a division | do not rely on the single link; the total passing down is still conserved |
 | `excluded` | 584 | 501 km | drains through Scotland | ignore |
 
 **`high` does not mean accurate.** It means that no known problem applies. In particular it
-does not take account of a reversed direction: 195 of the 279 reversed links are rated
+does not take account of a reversed direction: 248 of the 303 reversed links are rated
 `high`. If direction matters to you, filter on `direction_confidence` as well.
 
 ### Nodes
