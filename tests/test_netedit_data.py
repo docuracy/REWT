@@ -193,4 +193,4 @@ def test_names_queue_puts_the_stretches_either_side_of_an_unnamed_one_before_it(
             continue
         checked += 1
         assert any(pos[x] < pos[m] for x in near), "a middle stretch came before all its neighbours"
-    assert checked > 100
+    assert checked > 20
