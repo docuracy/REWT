@@ -339,7 +339,15 @@ class _Work:
 
     def new_node(self, x: float, y: float) -> int:
         self.nodes.append((float(x), float(y)))
-        return self.m.net.n + len(self.nodes) - 1
+        k = len(self.nodes)
+        buf = getattr(self, "_nbuf", None)                # the same points as an array, grown by doubling,
+        if buf is None or k > len(buf):                   # so a join can measure them all at once
+            new = np.empty((max(1024, 2 * k), 2))
+            if buf is not None:
+                new[:len(buf)] = buf
+            buf = self._nbuf = new
+        buf[k - 1] = (x, y)
+        return self.m.net.n + k - 1
 
     def add(self, **kw) -> int:
         for k in self.x:
@@ -418,17 +426,29 @@ class _Work:
             d = float(np.hypot(*(m.net.xy[n] - (x, y))))
             if d < best[0] and any(self.kept(r) and r not in exclude for r in self.touching(int(n))):
                 best = (d, int(n))
-        for j, (nx, ny) in enumerate(self.nodes):
-            n = m.net.n + j
-            d = float(np.hypot(nx - x, ny - y))
-            if d <= snap and d < best[0] and any(self.kept(r) and r not in exclude
-                                                 for r in self.touching(n)):
-                best = (d, n)
+        if self.nodes:                           # the drawn nodes: those within snap, nearest first (ties: earliest)
+            dd = np.hypot(self._nbuf[:len(self.nodes), 0] - x, self._nbuf[:len(self.nodes), 1] - y)
+            for j in sorted(np.flatnonzero(dd <= snap), key=lambda j: (dd[j], j)):
+                n, d = m.net.n + int(j), float(dd[j])
+                if d >= best[0]:
+                    break
+                if any(self.kept(r) and r not in exclude for r in self.touching(n)):
+                    best = (d, n)
+                    break
         near = [(float(shapely.distance(m.net.lines[i], p)), int(i)) for i in
                 m.tree.query(p, predicate="dwithin", distance=snap)]
         if self.x["line"]:                       # the drawn lines, in one vectorised test
-            drawn = np.empty(len(self.x["line"]), object)
-            drawn[:] = self.x["line"]
+            k = len(self.x["line"])                  # the lines as an array, kept and grown between calls
+            buf, have = getattr(self, "_lbuf", (None, 0))
+            if buf is None or k > len(buf):
+                grown = np.empty(max(1024, 2 * k), object)
+                if buf is not None:
+                    grown[:have] = buf[:have]
+                buf = grown
+            if have < k:
+                buf[have:k] = self.x["line"][have:k]
+            self._lbuf = (buf, k)
+            drawn = buf[:k]
             near += [(float(shapely.distance(drawn[j], p)), self.N + int(j))
                      for j in np.flatnonzero(shapely.dwithin(drawn, p, snap))]
         near = [(d, r) for d, r in near if r not in exclude and self.kept(r)]
@@ -1485,12 +1505,45 @@ def _traced_outlets(base: np.ndarray, xy: np.ndarray, n0: int) -> np.ndarray:
     return np.union1d(base, extra) if extra else base
 
 
-def replay(m: Model, events: list[dict], policy: str = "removed", extra_joins=()) -> State:
-    """THE function: the network for this log. Used by the server and by `bin/rewt precanal`."""
+def _fork(w: _Work) -> _Work:
+    """A copy of a half-made network that can be edited without touching the original (the model is shared)."""
+    import copy
+    memo = {id(w.m): w.m}
+    for ln in w.x["line"]:                      # lines are never changed once made: share them
+        memo[id(ln)] = ln
+    c = object.__new__(_Work)
+    for k, v in w.__dict__.items():
+        c.__dict__[k] = v if k == "m" else copy.deepcopy(v, memo)
+    return c
+
+
+def base_work(m: Model, base: list[dict], policy: str = "removed") -> dict:
+    """The network after the base log alone, kept so that a request need only replay what it adds
+    (`replay(..., resume=...)`). Replaying thousands of drawn lines on every edit was the slow part."""
+    w = _Work(m, policy)
+    folded = TR.fold(base)[0]
+    n = 0
+    for e in folded:
+        n += bool(w.apply(e))
+    return {"m": m, "policy": policy, "work": w, "n": n, "uuids": [e["uuid"] for e in folded]}
+
+
+def replay(m: Model, events: list[dict], policy: str = "removed", extra_joins=(), resume: dict | None = None) -> State:
+    """THE function: the network for this log. Used by the server and by `bin/rewt precanal`.
+    `resume`: a `base_work` result; used only if the folded log begins with exactly its events,
+    otherwise (a withdrawal of a base event, an edit dated before one) the whole log is replayed."""
     assert policy in ("removed", "present"), policy
+    folded = TR.fold(events)[0]
+    if resume and resume["m"] is m and resume["policy"] == policy:
+        ids = resume["uuids"]
+        if len(folded) >= len(ids) and [e["uuid"] for e in folded[:len(ids)]] == ids:
+            w, n = _fork(resume["work"]), resume["n"]
+            for e in folded[len(ids):]:
+                n += bool(w.apply(e))
+            return State(m, w, n, extra_joins)
     w = _Work(m, policy)
     n = 0
-    for e in TR.fold(events)[0]:
+    for e in folded:
         n += bool(w.apply(e))
     return State(m, w, n, extra_joins)
 

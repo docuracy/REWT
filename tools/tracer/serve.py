@@ -123,7 +123,12 @@ class Channels:
         with self.lock:
             hit = self.cache.pop(stamp, None)
             if hit is None:
-                hit = NS.replay(self.model, self.base + mine, flagged)
+                if not hasattr(self, "_bw"):
+                    self._bw = {}                                 # the network after the base log alone, per policy
+                bw = self._bw.get(flagged)
+                if bw is None:
+                    bw = self._bw[flagged] = NS.base_work(self.model, self.base, flagged)
+                hit = NS.replay(self.model, self.base + mine, flagged, resume=bw)
             self.cache[stamp] = hit                       # most recent last
             while len(self.cache) > KEEP:
                 del self.cache[next(iter(self.cache))]

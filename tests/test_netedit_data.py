@@ -194,3 +194,26 @@ def test_names_queue_puts_the_stretches_either_side_of_an_unnamed_one_before_it(
         checked += 1
         assert any(pos[x] < pos[m] for x in near), "a middle stretch came before all its neighbours"
     assert checked > 20
+
+
+def test_resuming_from_the_base_log_gives_the_same_network_as_replaying_it_all():
+    import netstate as NS
+    import release as R
+    sys.path.insert(0, str(paths.ROOT / "tools" / "precanal"))
+    import traces as TR
+    try:
+        model, events = R.build()
+    except Exception as e:
+        pytest.skip(str(e))
+    folded = TR.fold(events)[0]
+    base = folded[:-25]
+    bw = NS.base_work(model, base, "removed")
+    a = NS.replay(model, events, "removed")
+    b = NS.replay(model, events, "removed", resume=bw)
+    c = NS.replay(model, base, "removed", resume=bw)         # the resume must leave the base untouched
+    d = NS.replay(model, base, "removed")
+    for x, y in ((a, b), (c, d)):
+        assert list(x.ids) == list(y.ids)
+        for k in ("u", "v", "alive", "removed", "connected"):
+            assert np.array_equal(getattr(x, k), getattr(y, k)), k
+        assert np.allclose(x.length, y.length)
