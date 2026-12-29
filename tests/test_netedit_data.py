@@ -153,6 +153,8 @@ def test_naming_chains_stop_at_confluences_and_a_continued_name_leaves_the_queue
         for n in set(nodes):
             if nodes.count(n) == 2:                      # a node inside the chain joins two of its links only
                 assert deg[n] == 2, "a chain runs through a confluence"
-    queue = {i["feature_id"] for i in s.review("names")["items"]}
+    r = s.review("names")
+    queue = {i["feature_id"] for i in r["items"]}
+    assert len(r["continued"]) == len(c["continues"])
     for k in c["continues"]:
         assert "names:" + s.link_id(c["chains"][k][0]) not in queue

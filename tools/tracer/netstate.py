@@ -1117,10 +1117,13 @@ class State:
         `hints` are the names of the live links that touch the chain."""
         N = self.N
         c = self.unnamed_chains()
-        items = []
+        items, continued = [], {}
         for k, qs in enumerate(c["chains"]):
             fid = "names:" + self.link_id(qs[0])
-            if fid in self.lost_done or k in c["continues"]:
+            if k in c["continues"]:
+                continued[fid] = c["continues"][k]
+                continue
+            if fid in self.lost_done:
                 continue
             hints: list[str] = []
             for q in qs:
@@ -1138,7 +1141,7 @@ class State:
                                  + (f"; touches {', '.join(hints[:4])}" if hints else "; touches no named water"),
                           "hints": hints[:8], "n_links": len(qs),
                           "link_ids": [self.link_id(q) for q in qs[:LINK_CAP]]})
-        return {"kind": "names", "total": len(items), "items": items[:limit]}
+        return {"kind": "names", "total": len(items), "items": items[:limit], "continued": continued}
 
     def _retrace(self, limit: int) -> dict:
         """Lines adopted from OpenHistoricalMap (CC BY-SA 2.0), to be retraced from the maps so the

@@ -194,6 +194,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
 
   /** The item's links, exactly, in the selection's style (white casing, dark dashed core),
    *  as layers of our own over network.js's source; and one thin neutral frame round them. */
+  let continued = {};                                  // names: feature id -> the river it now continues
   let lastName = '';                                   // the name just given, one click from the next item
   function paintNaming(it) {
     const on = kind === 'names';
@@ -301,7 +302,8 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
     if (!r.ok) throw new Error(String(r.status));
     const j = await r.json();
     const list = Array.isArray(j) ? j : (j.items ?? []);      // the contract says "a list"
-    list.total = j.total ?? list.length;                      // the server may cap the list
+    list.total = j.total ?? list.length;
+    list.continued = j.continued ?? {};                       // names: chains that now continue a named river                      // the server may cap the list
     return list;
   }
 
@@ -333,6 +335,7 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
       if (mine !== asked) return;
       items = order(list);
       counts[kind] = list.total;
+      continued = list.continued ?? {};
       const i = keep ? items.findIndex((x) => x.feature_id === keep) : -1;
       const restoring = want !== null;
       want = null;
@@ -341,7 +344,9 @@ export function initReview({ map, events, record, say = () => {}, canEdit = () =
          which is somewhere else: go there, and say so, or a "Reviewed" would land on an item you are not looking at. */
       const replaced = Boolean(keep) && i < 0 && items.length > 0;
       select(open && (fly || replaced) && !restoring);
-      if (replaced && open) say?.('That item is settled by your edit; moved on to the next one.', 'info');
+      const was = keep && continued[keep];
+      if (replaced && open) say?.(was ? `Not marked reviewed: your edit made that river continue ${was} (it meets only that river), so it will be named ${was}. Moved on to the next one. Rename it by hand if that is wrong.`
+        : 'That item is settled by your edit; moved on to the next one.', 'info');
     } catch (err) {
       if (mine !== asked) return;
       items = [];
