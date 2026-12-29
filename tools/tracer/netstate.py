@@ -55,6 +55,7 @@ _TO_WGS = Transformer.from_crs(27700, 4326, always_xy=True)
 CANAL, RESERVOIR = 1, 2
 FLAG_NAME = {0: "", CANAL: "canal", RESERVOIR: "reservoir"}
 NEW_ORIGINS = ("traced", "adopted")
+SHORT_M = 100.0          # metres: a connector this short between an unnamed OS line and a junction is not queued for a name
 
 
 def _u8(e: dict) -> str:
@@ -1171,6 +1172,27 @@ class State:
                     ok = False
                     break
             if ok:
+                gap.add(k)
+        # A very short chain (under SHORT_M) joining an unnamed OS line to a junction is a connector, not a river: it
+        # stays unnamed and is not queued.
+        for k, qs in enumerate(chains):
+            if k in gap or k in continues or sum(self.length[q] for q in qs) >= SHORT_M:
+                continue
+            ends = defaultdict(int)
+            for q in qs:
+                ends[int(self.u[q])] += 1
+                ends[int(self.v[q])] += 1
+            free = [n for n, d in ends.items() if d == 1]
+            if len(free) != 2:
+                continue
+            kinds = []
+            for n in free:
+                other = [int(q) for q in np.flatnonzero(live & ((self.u == n) | (self.v == n))) if q not in qs]
+                if other and all(names[q] == "" and self.origin[q] not in NEW_ORIGINS for q in other):
+                    kinds.append("os")
+                else:
+                    kinds.append("junction" if deg[n] >= 3 else "")
+            if sorted(kinds) == ["junction", "os"]:
                 gap.add(k)
         return {"chains": chains, "names": names, "touch": at, "continues": continues, "gap": gap}
 
