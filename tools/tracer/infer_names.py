@@ -6,8 +6,11 @@ Writes `data/interim/precanal/traces/rewt-inferred-names-auto.jsonl` (the first,
 is frozen beside it as `rewt-inferred-names-v1.jsonl` and is applied first): one `rename` event per run of
 unnamed traced links. It is a pure function of the hand traces (this file's own events are left
 out when it reads them), so re-running gives the same file, and a name you give by hand is never
-touched (only links still unnamed are candidates). A run is named when
+touched (only links still unnamed are candidates). Runs are chains between
+confluences (`State.unnamed_chains`). A chain is named when
 
+  * it continues a named river: an end meets a named link at a node where only those two meet
+    (and the ends do not disagree), so a name carries on as far as the next confluence; or
   * at least half of it lies within 30 m of a removed, named course (the line it replaced), and
     that name is also carried by a live link touching the run; or
   * its free ends all touch links of one and the same name.
@@ -42,39 +45,20 @@ def main() -> None:
     events = [e for e in events if e.get("author") != AUTHOR]
     s = NS.replay(model, events, "removed")
     N, M = s.N, len(s.ids)
-    names = np.array([s.name(i) for i in range(M)], object)
-    live = s.alive & ~s.removed
-    at = collections.defaultdict(set)
-    for q in np.flatnonzero(live & (names != "")):
-        at[s.u[q]].add(names[q])
-        at[s.v[q]].add(names[q])
-    cand = np.flatnonzero(live & (names == "") & (np.arange(M) >= N) & np.isin(s.origin, ["traced", "adopted"]))
+    c = s.unnamed_chains()
+    names, at, chains = c["names"], c["touch"], c["chains"]
     lines = s.m.net.lines
     line = lambda q: s.x_lines[q - N]  # noqa: E731
-
-    # runs of unnamed traced links that touch at a node
-    parent = {int(q): int(q) for q in cand}
-    def find(a):
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]
-            a = parent[a]
-        return a
-    first = {}
-    for q in map(int, cand):
-        for n in (int(s.u[q]), int(s.v[q])):
-            if n in first:
-                parent[find(q)] = find(first[n])
-            else:
-                first[n] = q
-    runs = collections.defaultdict(list)
-    for q in map(int, cand):
-        runs[find(q)].append(q)
-
+    cand = [q for qs in chains for q in qs]
+    runs = dict(enumerate(chains))
     removed_named = s.removed & (names != "") & (np.arange(M) < N)
     picked = []
-    for qs in runs.values():
+    for k, qs in runs.items():
         km = sum(s.length[q] for q in qs) / 1000
         total = sum(s.length[q] for q in qs)
+        if k in c["continues"]:
+            picked.append((qs, c["continues"][k], "continues the river that meets it where nothing else joins", km))
+            continue
         ov = collections.Counter()
         for q in qs:
             ln = line(q)
@@ -84,11 +68,11 @@ def main() -> None:
                     ov[names[i]] += ln.intersection(shapely.buffer(lines[i], NEAR)).length
         deg = collections.Counter(int(n) for q in qs for n in (s.u[q], s.v[q]))
         nodes = set(deg)
-        bn = set().union(*[at.get(n, set()) for n in nodes]) if nodes else set()
+        bn = set().union(*[set(at.get(n, [])) for n in nodes]) if nodes else set()
         ends = [n for n, d in deg.items() if d == 1]
         both = None
         if len(ends) >= 2:
-            common = set.intersection(*[at.get(n, set()) for n in ends])
+            common = set.intersection(*[set(at.get(n, [])) for n in ends])
             if len(common) == 1:
                 both = next(iter(common))
         best, o = (ov.most_common(1)[0] if ov else (None, 0.0))

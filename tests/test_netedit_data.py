@@ -135,3 +135,24 @@ def test_the_open_release_export_is_the_open_network_and_says_so(P, net, tmp_pat
     assert g["link_id"].is_unique
     assert json.loads((tmp_path / "manifest.json").read_text())["cutoff_pieces"] == man["cutoff_pieces"]
     assert man["cutoff_km"] < 1500        # a stand-in suggestion file, when present, has done its work
+
+
+def test_naming_chains_stop_at_confluences_and_a_continued_name_leaves_the_queue():
+    import netstate as NS
+    import release as R
+    try:
+        model, events = R.build()
+    except Exception as e:  # no built network here
+        pytest.skip(str(e))
+    s = NS.replay(model, events, "removed")
+    c = s.unnamed_chains()
+    live = s.alive & ~s.removed
+    deg = np.bincount(np.concatenate([s.u[live], s.v[live]]), minlength=s.n)
+    for qs in c["chains"]:
+        nodes = [int(n) for q in qs for n in (s.u[q], s.v[q])]
+        for n in set(nodes):
+            if nodes.count(n) == 2:                      # a node inside the chain joins two of its links only
+                assert deg[n] == 2, "a chain runs through a confluence"
+    queue = {i["feature_id"] for i in s.review("names")["items"]}
+    for k in c["continues"]:
+        assert "names:" + s.link_id(c["chains"][k][0]) not in queue

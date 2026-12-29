@@ -1061,18 +1061,19 @@ class State:
             keep.append({k: v for k, v in it.items() if k != "until"})
         return {"kind": "tasks", "total": len(keep), "items": keep[:limit]}
 
-    def _names(self, limit: int) -> dict:
-        """Hand-traced (and Oksanen-adopted) channels with no name, in the order they were drawn. A run is the
-        unnamed links that touch one another. It leaves when any of its links is named (a rename of the run
-        names all of it), is removed, or is marked Reviewed (`names:<first link id>`: no name to give).
-        `hints` are the names of the live links that touch the run, nearest to hand for a copy and paste."""
+    def unnamed_chains(self) -> dict:
+        """The unnamed traced (and Oksanen-adopted) links, grouped into chains that run between confluences: two
+        links belong to one chain only if they meet at a node where exactly two live links meet, so a chain
+        never crosses a confluence. Also, for each chain, the name it simply continues: a chain end at such a
+        node whose other link is named (a river is not renamed where nothing joins it), unless the two ends
+        disagree. Returns {"chains": [[row...]...] in drawing order, "names": array of per-link names,
+        "touch": {node: [names of live links there]}, "continues": {chain index: name}}."""
         N = self.N
         names = np.array([self.name(i) for i in range(len(self.ids))], object)
         live = self.alive & ~self.removed
-        oks = np.array([str(self.x_ohm[q - N]).startswith("oks:") if q >= N and self.origin[q] == "adopted" else False
-                        for q in range(len(self.ids))], bool)
-        cand = [int(q) for q in np.flatnonzero(live & (names == "")) if q >= N and
-                (self.origin[q] == "traced" or oks[q])]
+        deg = np.bincount(np.concatenate([self.u[live], self.v[live]]), minlength=self.n)
+        oks = {q for q in range(N, len(self.ids)) if self.origin[q] == "adopted" and str(self.x_ohm[q - N]).startswith("oks:")}
+        cand = [int(q) for q in np.flatnonzero(live & (names == "")) if q >= N and (self.origin[q] == "traced" or q in oks)]
         parent = {q: q for q in cand}
 
         def find(a):
@@ -1080,31 +1081,51 @@ class State:
                 parent[a] = parent[parent[a]]
                 a = parent[a]
             return a
-        first: dict[int, int] = {}
+        first: dict[int, list[int]] = defaultdict(list)
         for q in cand:
             for n in (int(self.u[q]), int(self.v[q])):
-                if n in first:
-                    parent[find(q)] = find(first[n])
-                else:
-                    first[n] = q
+                if deg[n] == 2:
+                    first[n].append(q)
+        for qs in first.values():
+            for q in qs[1:]:
+                parent[find(q)] = find(qs[0])
         runs: dict[int, list[int]] = defaultdict(list)
         for q in cand:
             runs[find(q)].append(q)
+        chains = sorted((sorted(v) for v in runs.values()), key=min)
         at: dict[int, list[str]] = defaultdict(list)
         for q in np.flatnonzero(live & (names != "")):
             for n in (int(self.u[q]), int(self.v[q])):
                 if names[q] not in at[n]:
                     at[n].append(str(names[q]))
+        continues: dict[int, str] = {}
+        for k, qs in enumerate(chains):
+            ends = defaultdict(int)
+            for q in qs:
+                ends[int(self.u[q])] += 1
+                ends[int(self.v[q])] += 1
+            got = {h for n, d in ends.items() if d == 1 and deg[n] == 2 for h in at.get(n, [])}
+            if len(got) == 1:
+                continues[k] = next(iter(got))
+        return {"chains": chains, "names": names, "touch": at, "continues": continues}
+
+    def _names(self, limit: int) -> dict:
+        """Hand-traced (and Oksanen-adopted) channels with no name, one chain between confluences at a time, in the
+        order they were drawn. A chain that simply continues a named river leaves the list: it is named at the next
+        rebuild (`infer_names.py`), so naming one stretch settles those downstream as far as the next confluence.
+        It also leaves when any of its links is named, removed, or marked Reviewed (`names:<first link id>`).
+        `hints` are the names of the live links that touch the chain."""
+        N = self.N
+        c = self.unnamed_chains()
         items = []
-        for qs in sorted(runs.values(), key=min):
-            qs = sorted(qs)
+        for k, qs in enumerate(c["chains"]):
             fid = "names:" + self.link_id(qs[0])
-            if fid in self.lost_done:
+            if fid in self.lost_done or k in c["continues"]:
                 continue
             hints: list[str] = []
             for q in qs:
                 for n in (int(self.u[q]), int(self.v[q])):
-                    for h in at.get(n, []):
+                    for h in c["touch"].get(n, []):
                         if h not in hints:
                             hints.append(h)
             pts = np.vstack([np.asarray(self.x_ll[q - N]) for q in qs])
