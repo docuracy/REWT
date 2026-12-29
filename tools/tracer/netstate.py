@@ -1107,7 +1107,26 @@ class State:
             got = {h for n, d in ends.items() if d == 1 and deg[n] == 2 for h in at.get(n, [])}
             if len(got) == 1:
                 continues[k] = next(iter(got))
-        return {"chains": chains, "names": names, "touch": at, "continues": continues}
+        # A chain whose two ends each meet only unnamed OS Open Rivers links is just the join across a gap in the OS
+        # data: there is nothing to name it from, and the owner asked for those not to be queued.
+        gap: set[int] = set()
+        for k, qs in enumerate(chains):
+            ends = defaultdict(int)
+            for q in qs:
+                ends[int(self.u[q])] += 1
+                ends[int(self.v[q])] += 1
+            free = [n for n, d in ends.items() if d == 1]
+            if len(free) < 2:
+                continue
+            ok = True
+            for n in free:
+                other = [int(q) for q in np.flatnonzero(live & ((self.u == n) | (self.v == n))) if q not in qs]
+                if not other or any(names[q] != "" or self.origin[q] in NEW_ORIGINS for q in other):
+                    ok = False
+                    break
+            if ok:
+                gap.add(k)
+        return {"chains": chains, "names": names, "touch": at, "continues": continues, "gap": gap}
 
     def _names(self, limit: int) -> dict:
         """Hand-traced (and Oksanen-adopted) channels with no name, one chain between confluences at a time, in the
@@ -1123,7 +1142,7 @@ class State:
             if k in c["continues"]:
                 continued[fid] = c["continues"][k]
                 continue
-            if fid in self.lost_done:
+            if k in c["gap"] or fid in self.lost_done:
                 continue
             hints: list[str] = []
             for q in qs:

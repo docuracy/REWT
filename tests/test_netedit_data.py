@@ -156,5 +156,7 @@ def test_naming_chains_stop_at_confluences_and_a_continued_name_leaves_the_queue
     r = s.review("names")
     queue = {i["feature_id"] for i in r["items"]}
     assert len(r["continued"]) == len(c["continues"])
+    for k in c["gap"]:                                  # a join across a gap between unnamed OS lines is never queued
+        assert "names:" + s.link_id(c["chains"][k][0]) not in queue
     for k in c["continues"]:
         assert "names:" + s.link_id(c["chains"][k][0]) not in queue
