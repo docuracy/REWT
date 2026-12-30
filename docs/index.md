@@ -39,11 +39,11 @@ read before the data is used. Three matter most:
 | hand-traced links | 1,568 (1,395 km) |
 | joins across gaps in the survey | 216 (24 km) |
 | links still drawn as canal | 250 (197 km) |
-| links whose surveyed direction is reversed | 303 (155 km) |
+| links whose surveyed direction is reversed | 294 (152 km) |
 
 <small>From the network as built on 27 December 2026.</small>
 
-The hand-traced lines are licensed CC BY-NC 4.0; see [the flow files](flow#what-it-rests-on-and-the-credit-each-source-requires). The files will be deposited in an archive once the site is published.
+The hand-traced lines are licensed CC BY-NC 4.0; see [the flow files](flow#what-it-rests-on). The files are deposited in an archive: [doi:10.5281/zenodo.22248272](https://doi.org/10.5281/zenodo.22248272){:target="_blank"} always resolves to the newest edition.
 
 ## Why a network, and not a map of lines
 
@@ -82,4 +82,4 @@ work](epochs), and none has been built.
 
 ---
 
-*Stephen Gadd — [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Institute of Historical Research, University of London](https://www.history.ac.uk/people/stephen-gadd); [Docuracy Ltd](https://docuracy.co.uk).*
+*Stephen Gadd: [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Institute of Historical Research, University of London](https://www.history.ac.uk/people/stephen-gadd); [Docuracy Ltd](https://docuracy.co.uk).*

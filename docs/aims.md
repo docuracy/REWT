@@ -37,12 +37,12 @@ method. It is a way of deciding where to look, not an assessment of any site.
 
 **On that last point, because it is the reason the modern network is worth publishing at
 all.** The open national product, [OS Open Rivers](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}, ships a topologically structured
-link-and-node network and is the base this project builds on — but Ordnance Survey's own
+link-and-node network and is the base this project builds on, but Ordnance Survey's own
 documentation says detailed analysis is *not supported* in it and directs anyone wanting that
 to a licensed product. This project's measurements agree: the topology is there and the
 traversability is not. The open datasets that *are* routable at national scale are global and
-**derived from elevation** — [HydroRIVERS](https://www.hydrosheds.org/products/hydrorivers){:target="_blank"} is extracted from a 15-arc-second gridded
-surface — which is a hydrological model of where water would run, not a record of the
+**derived from elevation**, [HydroRIVERS](https://www.hydrosheds.org/products/hydrorivers){:target="_blank"} is extracted from a 15-arc-second gridded
+surface: which is a hydrological model of where water would run, not a record of the
 channels that are there.
 
 **The closed products are the other way round.** The Environment Agency's Detailed River
@@ -52,7 +52,7 @@ MasterMap and built into a topologically correct network with automated rules an
 survey, and the UKCEH network was digitised from OS 1:50,000 mapping and then used to *define
 the flow paths in* CEH's terrain model rather than being derived from it. So the gap this
 project fills is not methodological. **Good routable survey-based hydrographies of England
-and Wales exist. What their licences restrict is re-use, derivation and publication — which
+and Wales exist. What their licences restrict is re-use, derivation and publication: which
 is the whole of what this project does.**
 
 **And every one of them is a map of the present.** So is the repaired modern network here:
@@ -66,7 +66,7 @@ pumping, abstraction and regulation of the present.** That is the reason for pub
 ## In what order
 
 These are kept separate, and confusing them would mean publishing nothing until the
-research is finished — which is to say never.
+research is finished: which is to say never.
 
 | | |
 |---|---|
@@ -75,27 +75,15 @@ research is finished — which is to say never.
 | **Flow** | mean annual flow on every link of the c.1550 network, from drainage area and modern rainfall. [How, and how far to trust it](flow). |
 | **Later, proposed** | a [dated series](epochs): the same network at several dates, each cross-section a separate build, released only when its evidence supports it. Not being built now. |
 
-**Why c.1550.** It is the eve of the canals: work on the Exeter Canal, the first of them,
-began in 1564, so a network labelled with an earlier date can have every canal taken out. It
+**Why c.1550.** It is the eve of the canals: work on the Exeter Canal, the first of the post-medieval canals
+([Gadd (2019)](https://doi.org/10.1080/01440365.2019.1576348){:target="_blank"}), began in 1564, so a network labelled with an earlier date can have every canal taken out. It
 is a label for that state of things: almost no evidence from before 1565 is held. Canals
 and the larger reservoirs can be identified nationally from open evidence. The great
-drainage schemes cannot be undone the same way — each region is its own problem — and
+drainage schemes cannot be undone the same way, each region is its own problem, and
 [are set out separately](regions/).
 
 **A cross-section is published when its evidence supports it and not before.** An empty
 medieval map is worse than no medieval map, because it looks like a finding.
-
-## Publication
-
-**A paper is intended to announce the c.1550 network.** Venue and collaborators are not yet
-decided, and this page will name them when they are.
-
-**And it is meant to bring people in.** [The scale of the work](scale) sets out which strands
-can be finished in house and which cannot, and the ones that cannot — the mill channels, and
-the regional documentary research — need people who already know a region or a record class
-and will be faster at it by an order of magnitude than anyone learning it. Contribution is
-wanted at both ends of that range: a reader who can correct one stretch of river matters as
-much as a collaborator who can take on a county.
 
 ## What this is not
 

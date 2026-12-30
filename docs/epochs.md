@@ -4,13 +4,15 @@
 c.1550](limitations#c1550-is-a-label-not-a-date), which carries no dates. A series of dated
 networks is what the project's name promises, and it is proposed here as later work.
 
+**The major scholarly work that would inform it is Max Satchell's GIS of the navigable waterways of England and Wales.** It dates the waterways it records, which is what a temporal model needs and what this network lacks, and it is one of the principal sources that Oksanen's pre-1348 synthesis draws on. Its existence is acknowledged here, and extending this network in due course into a temporal model, informed by it, is the proposal. Nothing from it is included in the present network.
+
 A series has to say which years it would draw, and why not all of them. The rest of this page is
 that proposal and its reasoning.
 
 ## Why a continuum is not publishable
 
 **Flow is modelled *on* the network.** The water balance is resolved over the network
-itself, so changing which channels exist changes where the water goes — not merely which
+itself, so changing which channels exist changes where the water goes: not merely which
 lines are drawn. An epoch is therefore **a complete run of the pipeline, not a query over a
 built one.**
 
@@ -34,6 +36,7 @@ rather than a moment mid-transformation.
 | late-medieval retreat | 14th–15th c. | works decay; some channels revert |
 | statutory river improvement begins | 1539–1620s | the legislative record starts; navigation works |
 | **the great drainage schemes** | **1626–1660s** | Vermuyden; the Great Level and Hatfield Chase rebuilt |
+| **water meadows** | 17th–19th c. | floated meadows laid across valley floors, with carriers, drains and hatches; a river's flow is divided and returned, and its valley floor changes |
 | river navigations | 1660–1760 | locks, cuts, made rivers |
 | **the canal age** | **1760–1830** | wholly new channels on new lines |
 | parliamentary enclosure and land drainage | 1760–1850 | field drainage; warping |
@@ -51,7 +54,7 @@ rather than a moment mid-transformation.
 
 **These are candidates, not holdings.** The project holds no evidence of the kind that would let
 it draw a network at any of the earlier dates. Domesday Book, for instance, counts mills by
-manor and [does not place them](evidence#the-map-record), and says nothing of where a channel ran.
+manor and [does not place them](evidence#mills), and says nothing of where a channel ran.
 
 
 
@@ -59,7 +62,7 @@ manor and [does not place them](evidence#the-map-record), and says nothing of wh
 takes out canals and reservoirs and leaves the great drainage schemes largely as the modern
 survey draws them, so it is a pre-canal network rather than a cross-section at any one date.
 The **modern network** is the datum the whole series would be worked back from. It is not an
-epoch in the sense used here — it makes no historical claim and needs no evidence beyond the survey — but it is
+epoch in the sense used here, it makes no historical claim and needs no evidence beyond the survey, but it is
 the cross-section every other one would be measured against, and it is dated by the issue of the
 Ordnance Survey product it repairs rather than by a year in the past.
 
@@ -73,7 +76,7 @@ rebuilt, and the single most useful cross-section in the series.
 
 An earlier reference year of 1348 was not a historical judgement. It was the terminus of
 the navigation synthesis the work leaned on, which carries **no start date on any of its
-652 records** — so 1348 was the one year at which every course it attests is attested *by*
+652 records**: so 1348 was the one year at which every course it attests is attested *by*
 the date being drawn. The datum was fixed by the weakest constraint in the evidence.
 
 Once courses are traced from dated sources, each carries its own bounds and that constraint
@@ -114,7 +117,7 @@ medieval map is worse than no medieval map, because it looks like a finding.
 first misreading to invite. It is the modern survey repaired, so the honest date for it is the
 survey's own issue and not a year in the past. The c.1550 network built from it is named for
 what it takes out, not for any evidence of that year. 1900 is the earliest date the *map* record
-reaches and the first cross-section that has to be reconstructed — which makes it second-edition
+reaches and the first cross-section that has to be reconstructed: which makes it second-edition
 work, not first.
 
 ## What varies between epochs, and what must not
@@ -123,7 +126,7 @@ work, not first.
 transcribed Holocene sea-level curves exist; and which attestations are in force.
 
 **Not varying: identity.** A stretch present in 1600 and in 1700 must carry the same
-identifier in both. Epochs are cross-sections of *one* network, not seven networks —
+identifier in both. Epochs are cross-sections of *one* network, not seven networks:
 anything else makes change between them impossible to measure, which is the main reason to
 publish a series at all.
 
@@ -135,8 +138,8 @@ discovered later:
 - **Every line should carry its status**, so a reader can take the first edition and ask which
   parts later editions have superseded. Additions are marked as such, never substituted
   silently.
-- **The audit should be published with the data** — dead ends, unreached length, flow
-  anomalies — in the release notes of every edition, so improvement is visible and regression is caught
+- **The audit should be published with the data**, dead ends, unreached length, flow
+  anomalies, in the release notes of every edition, so improvement is visible and regression is caught
   by the reader as well as by the pipeline.
 
 ## How a date is recorded
@@ -155,18 +158,18 @@ knows one and not the other:
 |---|---|
 | a mill on a map surveyed in 1824 | `start: {latest: 1824}` |
 | a channel labelled on a sheet surveyed in 1899 | `start: {latest: 1899}`, `end: {earliest: 1899}` |
-| a reservoir completed in 1869 | `start: {in: 1869}` — and the drowned channel's `end: {in: 1869}` |
+| a reservoir completed in 1869 | `start: {in: 1869}`, and the drowned channel's `end: {in: 1869}` |
 | a valley drawn as river on the 1st edition and water on the 2nd | `end: {earliest: 1854, latest: 1894}` |
 | a declared year built that is visibly rounded | `start: {earliest: 1870, latest: 1880}`, `certainty: less-certain` |
 | an attestation with no start date at all | `end` only, **`start` absent** |
 
 The last row is the argument for the whole scheme. **A model that requires a start date
-forces every source to invent the half it does not have** — which is precisely how a datum
+forces every source to invent the half it does not have**: which is precisely how a datum
 can come to be fixed by the weakest constraint in the evidence. An absent `start` says
 *nobody knows when this began*, which is true and is a publishable fact.
 
 **It also puts a finding into the data instead of a footnote.** The whole point about the
-pre-Ordnance-Survey mill mapping is that its year is the *map's* year and not the mill's — a
+pre-Ordnance-Survey mill mapping is that its year is the *map's* year and not the mill's: a
 terminus ante quem. `start: {latest: 1824}` says that structurally. A `date` column says the
 opposite and needs a paragraph to undo it.
 
@@ -178,13 +181,13 @@ drawn, it is drawn explicitly.
 **Two things this must not become.** It is not a licence to interpolate: a bound is a bound,
 and a stretch with `start: {latest: 1600}` and nothing else must not be drawn at 1540 because
 the arithmetic permits it. And **documentary uncertainty must not be blended with model
-uncertainty** — how confident we are that a channel existed in 1700 is a different quantity
+uncertainty**: how confident we are that a channel existed in 1700 is a different quantity
 from how confident we are in a modelled flow along it, and one "confidence" number over both
 is worse than neither.
 
 > **On convergence.** The choice is deliberate rather than convenient. Linked Places is the
 > interchange format for historical gazetteer work, and its current draft both relaxes the
-> requirement for a `start` and carries `certainty` on the timespan — which is exactly what
+> requirement for a `start` and carries `certainty` on the timespan: which is exactly what
 > evidence of this kind needs. The [PLATO](https://github.com/docuracy/place-attestation-ontology){:target="_blank"} attestation ontology expresses the same
 > information as a four-date model, `startEarliest` / `startLatest` / `endEarliest` /
 > `endLatest`, aligned with PeriodO, and adds a precision term and an explicit flag for a

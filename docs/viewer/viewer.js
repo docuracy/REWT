@@ -15,18 +15,32 @@ const LAYERS = ['small', 'middle', 'major'];            // drawn in this order, 
 
 /* flow (m3/s) -> colour, and -> line width in pixels at zoom 8; both read by the legend too */
 const RAMP = [[0, '#c9ddec'], [0.05, '#a3c8e2'], [0.3, '#6fb0d8'], [1, '#3f8fc6'], [5, '#1f66ad'],
-              [20, '#0b3f86'], [100, '#071f5a']];
-const WIDTH = [[0, 0.5], [0.05, 0.8], [0.3, 1.2], [1, 1.9], [5, 3.2], [20, 5.2], [100, 8.5]];
+              [20, '#0b3f86'], [100, '#071f5a'], [1000, '#2a0a5e'], [10000, '#4a0a4a']];
+const WIDTH = [[0, 0.5], [0.05, 0.8], [0.3, 1.2], [1, 1.9], [5, 3.2], [20, 5.2], [100, 8.5], [1000, 10], [10000, 13]];
 const ZSCALE = [[4, 0.3], [6, 0.55], [8, 0.9], [12, 2.0], [15, 3.2]];  // zoom -> multiplier on WIDTH
 
+/* Which flow is drawn. Two switches:
+ *   land  (default on)  the land use of c.1550: less town, a different woodland (`q`); off: today's (`q0`)
+ *   tides (default off) on tidal reaches, the peak flow on the ebb of an average tide, tide and river
+ *                       together and added up down the network (`qt`)
+ */
+const mode = { land: true, tides: false };
 const flat = (stops) => stops.flat();
-const q = ['to-number', ['get', 'q'], 0];
-
-function widthExpr(scale = 1) {
-  return ['interpolate', ['linear'], ['zoom'],
-    ...ZSCALE.flatMap(([z, m]) => [z, ['interpolate', ['linear'], q, ...flat(WIDTH.map(([v, w]) => [v, w * m * scale]))]])];
+const num = (f) => ['to-number', ['get', f], 0];
+function flowExpr() {
+  const base = num(mode.land ? 'q' : 'q0');
+  return mode.tides ? ['case', ['==', ['get', 'tidal'], 1], num('qt'), base] : base;
 }
-const colourExpr = ['interpolate', ['linear'], q, ...flat(RAMP)];
+
+function widthExpr() {
+  const q = flowExpr();
+  return ['interpolate', ['linear'], ['zoom'],
+    ...ZSCALE.flatMap(([z, m]) => [z, ['interpolate', ['linear'], q, ...flat(WIDTH.map(([v, w]) => [v, w * m]))]])];
+}
+const colourExpr = () => ['interpolate', ['linear'], flowExpr(), ...flat(RAMP)];
+let marked = false;
+const lineColour = () => (marked
+  ? ['match', ['get', 'kind'], ['traced', 'join', 'adopted'], '#e8590c', colourExpr()] : colourExpr());
 
 const style = {
   version: 8,
@@ -43,7 +57,7 @@ const style = {
       paint: { 'raster-saturation': -0.85, 'raster-brightness-min': 0.55, 'raster-opacity': 0.55 } },
     ...LAYERS.map((l) => ({ id: l, type: 'line', source: 'net', 'source-layer': l,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': colourExpr, 'line-width': widthExpr(), 'line-opacity': 0.95 } })),
+      paint: { 'line-color': lineColour(), 'line-width': widthExpr(), 'line-opacity': 0.95 } })),
   ],
 };
 
@@ -59,13 +73,13 @@ const KIND = { os: 'Ordnance Survey line', traced: 'traced by hand from historic
 
 function legend() {
   const el = document.getElementById('legend');
-  const steps = [[100, '100 and over'], [20, '20'], [5, '5'], [1, '1'], [0.3, '0.3'], [0.05, '0.05'], [0.01, 'under 0.05']];
+  const steps = [[10000, '10,000'], [1000, '1,000'], [100, '100 and over'], [20, '20'], [5, '5'], [1, '1'], [0.3, '0.3'], [0.05, '0.05'], [0.01, 'under 0.05']];
   const w = (v) => { let lo = WIDTH[0], hi = WIDTH.at(-1);
     for (let i = 0; i < WIDTH.length - 1; i++) if (v >= WIDTH[i][0] && v <= WIDTH[i + 1][0]) { lo = WIDTH[i]; hi = WIDTH[i + 1]; break; }
     return v >= hi[0] ? hi[1] : lo[1] + (hi[1] - lo[1]) * (v - lo[0]) / (hi[0] - lo[0]); };
   const c = (v) => { let out = RAMP[0][1]; for (const [x, col] of RAMP) if (v >= x) out = col; return out; };
-  el.innerHTML = '<div class="unit">Mean annual flow, m³/s</div>' + steps.map(([v, t]) =>
-    `<div class="step"><span class="sw"><i style="height:${Math.max(1.5, w(v) * 1.1)}px;background:${c(v)}"></i></span><span class="lab">${t}</span></div>`).join('');
+  el.innerHTML = '<div class="unit">Flow, m³/s (mean annual)</div>' + steps.map(([v, t]) =>
+    `<div class="step${v >= 1000 ? ' tideonly' : ''}"><span class="sw"><i style="height:${Math.max(1.5, w(v) * 1.1)}px;background:${c(v)}"></i></span><span class="lab">${t}</span></div>`).join('');
 }
 
 function start() {
@@ -86,11 +100,14 @@ function start() {
       status.textContent = ''; });
 
   const set = (id, fn) => document.getElementById(id).addEventListener('change', (e) => fn(e.target.checked));
+  const repaint = () => LAYERS.forEach((l) => {
+    map.setPaintProperty(l, 'line-color', lineColour());
+    map.setPaintProperty(l, 'line-width', widthExpr());
+  });
   set('shade', (on) => map.setPaintProperty('osm', 'raster-opacity', on ? 0.55 : 1));
-  set('mark', (on) => LAYERS.forEach((l) => map.setPaintProperty(l, 'line-color', on
-    ? ['match', ['get', 'kind'], ['traced', 'join', 'adopted'], '#e8590c', colourExpr] : colourExpr)));
-  set('tides', (on) => LAYERS.forEach((l) => map.setPaintProperty(l, 'line-opacity', on
-    ? ['case', ['==', ['get', 'tidal'], 1], 0.35, 0.95] : 0.95)));
+  set('land', (on) => { mode.land = on; repaint(); });
+  set('tides', (on) => { mode.tides = on; repaint(); document.getElementById('legend').classList.toggle('tides', on); });
+  set('mark', (on) => { marked = on; repaint(); });
 
   const popup = new maplibregl.Popup({ closeButton: true, maxWidth: '300px' });
   map.on('click', (e) => {
@@ -102,7 +119,8 @@ function start() {
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     popup.setLngLat(e.lngLat).setHTML(
       `<b>${p.name ? esc(p.name) : 'unnamed stretch'}</b><br>` +
-      `Mean annual flow: <b>${fmtQ(p.q)} m³/s</b>${+p.scotland ? ' (at least: the basin drains through Scotland)' : ''}<br>` +
+      `Mean annual flow: <b>${fmtQ(mode.land ? p.q : p.q0)} m³/s</b> (${mode.land ? 'c.1550 land use' : "today's land use"})${+p.scotland ? ', at least: the basin drains through Scotland' : ''}<br>` +
+      `${+p.tidal ? `Peak ebb of an average tide, river and tide together: <b>${fmtQ(p.qt)} m³/s</b><br>` : ''}` +
       `Catchment above its foot: ${(+p.area).toLocaleString('en-GB', { maximumSignificantDigits: 3 })} km²<br>` +
       `${KIND[p.kind] || p.kind}${+p.tidal ? '; tidal reach' : ''}`).addTo(map);
   });

@@ -12,21 +12,21 @@ construction: take [Oksanen's routes](evidence#before-1348) and splice them into
 
 **What grew it was a cartographic decision, not a difficulty.** A national river map is
 unreadable and enormous unless the smallest streams are dropped, and it is uninformative
-unless a river is drawn at a width that means something — so flow had to be *computed*,
+unless a river is drawn at a width that means something, so flow had to be *computed*,
 first to clip low-flow channels reliably and second to give every drawn line a width
 indicative of what it carried. That is a modest requirement with an immodest consequence:
 **flow is modelled on the network, so the water has to be able to move through it.** The
-modern survey, it turned out, does not let it — water cannot be followed from every stretch
-to the sea — and a flow model over a network the water cannot leave returns confident
+modern survey, it turned out, does not let it, water cannot be followed from every stretch
+to the sea: and a flow model over a network the water cannot leave returns confident
 numbers about nothing.
 
 So the three or four days became the finding that
 [sets the order of everything since](methodology#the-finding-that-sets-the-order): repair the
 modern network first, because nothing downstream of it means anything until it is sound. The
-splice itself was dropped for a separate reason — where the synthesis's courses are derived
+splice itself was dropped for a separate reason: where the synthesis's courses are derived
 from parish boundaries they sit a median 236 m from the modern channel, so merging them would
 have reconciled two orders of accuracy silently at every junction. The project now
-[declines to do the thing it was asked for](methodology#go-to-the-sources-not-to-the-synthesis),
+[declines to do the thing it was asked for](methodology#oksanens-courses-and-what-lies-behind-them),
 and the reasoning behind that refusal is most of what it has to offer.
 
 **That work is not public**, and this page is the account of it. What it established, and
@@ -36,7 +36,7 @@ produced have been rewritten for this project and are [the rebuilt landscapes](r
 ## What it established
 
 **That the thing is buildable.** A national network can be assembled from open sources,
-dated, and modelled — and published as a map that a reader can interrogate.
+dated, and modelled: and published as a map that a reader can interrogate.
 
 **That the modern survey is the problem.** This is the finding that reorders everything.
 Defect after defect turned out to be a fault in the modern network's topology rather than

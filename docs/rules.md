@@ -1,11 +1,11 @@
 # The rules
 
 **Every general rule this project works to, in the order they apply to the network.**
-This page is generated from `conf/rules.yml` — the file the build itself reads — so it
+This page is generated from `conf/rules.yml`, the file the build itself reads, so it
 cannot say the build does something the build does not do. Nothing here is typed by hand.
 
 **It is not in the navigation, deliberately.** The rules are working material rather than
-an argument, and the pages that make the argument — [Methodology](methodology) above all —
+an argument, and the pages that make the argument, [Methodology](methodology) above all,
 link to individual rules by identifier. This is where those links land.
 
 ## Why there is a list at all
@@ -17,7 +17,7 @@ and unexamined everywhere else, and it leaves no way to tell the two apart after
 
 So an observation becomes a *rule*, stated generally, applied across the network, and
 recorded with the reasoning that produced it. What was observed stays in `rules/` in the
-words of whoever observed it, and is never edited to match the rule it produced — the
+words of whoever observed it, and is never edited to match the rule it produced: the
 intake and the conclusion are different things and each is worth keeping.
 
 **A rule carries no threshold.** Where a rule needs a number it names the parameter by its
@@ -86,7 +86,7 @@ cannot resolve `rewt:basin/54261d5c6c` and the count is the part that bears on w
 believe the rule. The same goes for the modules a rule is implemented by and the
 parameters it reads.
 
-`conf/rules.yml` also carries {{ site.data.rules.instance_count }} *instance*{% if site.data.rules.instance_count != 1 %}s{% endif %} — a
+`conf/rules.yml` also carries {{ site.data.rules.instance_count }} *instance*{% if site.data.rules.instance_count != 1 %}s{% endif %}: a
 specific feature someone has claimed is wrong, with the rules it is an instance of. An
 instance is not a rule and does not become one by being reported; it is the raw material a
 rule is generalised from.

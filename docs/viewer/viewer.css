@@ -20,3 +20,7 @@ h1 { font-size: 20px; margin: 0 0 6px; }
   #panel { position: static; width: auto; max-height: 38vh; }
   #map { inset: auto; position: absolute; top: 38vh; left: 0; right: 0; bottom: 0; }
 }
+
+.hint { display: block; font-size: 12px; color: #55626f; margin-left: 22px; }
+#legend .step.tideonly { display: none; }
+#legend.tides .step.tideonly { display: flex; }

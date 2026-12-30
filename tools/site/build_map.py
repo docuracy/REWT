@@ -7,9 +7,13 @@ PMTiles archive with GDAL (no tippecanoe needed). The links go into three layers
 streams only appear when the map is zoomed in, and the big rivers are always there. Nothing is dropped at
 any zoom beyond that: a stream that is not drawn yet is in a later layer, not lost.
 
-What the tiles carry: name, q (mean annual flow, m3/s, 3 significant figures), area (catchment, km2),
-kind (how the line got into the network: os, traced, join, adopted), tidal, scotland (the flow is only
-part of the story: the basin drains through Scotland, so the value is a lower bound).
+What the tiles carry: name, area (catchment, km2), kind (how the line got into the network: os, traced,
+join, adopted), tidal, scotland (the basin drains through Scotland, so the flow is a lower bound), and
+three flows in m3/s to 3 significant figures:
+  q   mean annual flow with the land use of c.1550 (less town, a different woodland): the map's default
+  q0  mean annual flow with today's land use (`q_mean_m3s`)
+  qt  on tidal reaches, the peak flow on the ebb of an average tide, tide and river together, added up
+      down the network (`q_ebb_peak_mean_m3s`); elsewhere the same as q
 """
 from __future__ import annotations
 
@@ -40,9 +44,14 @@ def sig3(x: float) -> float:
 def main(out: Path = OUT) -> None:
     g = gpd.read_file(SRC, layer="links")
     kind = g["origin"].map(KIND).fillna("adopted")
+    q = g["q_mean_landcover_m3s"].fillna(g["q_mean_m3s"]).fillna(0).to_numpy()
+    qt = np.where(g["q_ebb_peak_mean_m3s"].notna(), g["q_ebb_peak_mean_m3s"].fillna(0).to_numpy(), q)
     t = gpd.GeoDataFrame({
         "name": g["name"].fillna("").astype(str),
-        "q": [sig3(v) for v in g["q_mean_m3s"].fillna(0).to_numpy()],
+        "q": [sig3(v) for v in q],
+        "q0": [sig3(v) for v in g["q_mean_m3s"].fillna(0).to_numpy()],
+        "qt": [sig3(v) for v in qt],
+        "qmax": [sig3(v) for v in np.maximum(np.maximum(q, qt), g["q_mean_m3s"].fillna(0).to_numpy())],
         "area": [sig3(v) for v in g["area_km2"].fillna(0).to_numpy()],
         "kind": kind,
         "tidal": g["tidal"].fillna(False).astype(int),
@@ -55,8 +64,8 @@ def main(out: Path = OUT) -> None:
         tmp = Path(d) / "layers.gpkg"
         hi = np.inf
         for name, lo, z in LAYERS:
-            sub = t[(t["q"] >= lo) & (t["q"] < hi)] if lo > 0 else t[t["q"] < hi]
-            sub.to_file(tmp, layer=name, driver="GPKG")
+            sub = t[(t["qmax"] >= lo) & (t["qmax"] < hi)] if lo > 0 else t[t["qmax"] < hi]
+            sub.drop(columns="qmax").to_file(tmp, layer=name, driver="GPKG")
             conf[name] = {"target_name": name, "minzoom": z, "maxzoom": MAXZOOM}
             print(f"{name}: {len(sub):,} links, {g.length_m[sub.index].sum() / 1000:,.0f} km, from zoom {z}")
             hi = lo

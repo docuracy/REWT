@@ -3,8 +3,6 @@
 **What the figures on each link mean, and which of them to trust.** This page is for a reader
 who is going to use the data. Read [the caveats and limitations](limitations) with it.
 
-## In one paragraph
-
 Every patch of ground is assigned to the first channel its water would reach. The rain that
 falls there, less an estimate of what evaporates, becomes that channel's own runoff. The
 runoff is then added up down the network, link by link, to the sea. The result is a **mean
@@ -36,7 +34,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
 `nodes` layer. It has 115,806 links (93,806 km) and 114,927 nodes, 892 of which are outlets.
 
-The files will be deposited in an archive with a DOI once the site is published; the link will be given here.
+The files are deposited in an archive, [doi:10.5281/zenodo.25794529](https://doi.org/10.5281/zenodo.25794529){:target="_blank"} for this edition. The concept DOI, [10.5281/zenodo.22248272](https://doi.org/10.5281/zenodo.22248272){:target="_blank"}, always resolves to the newest edition; a result computed from this one should cite the edition's own DOI.
 
 ### The link itself
 
@@ -136,7 +134,7 @@ most where towns are: about 11% on the Thames and 21% on the Lea, and less in th
 Medway, Arun and Wey (3 to 7%). These are the effects of the assumptions, not measurements. They are not
 calibrated to any gauge, and the urban term is the more generous of the two guesses.
 
-### The woodland assumption, stated plainly
+### The woodland assumption
 
 Nobody measured the woodland of England and Wales in 1550. The layer needs two things it cannot look up:
 how much woodland there was, and where it stood. Each is an assumption, and this is the reasoning.
@@ -295,7 +293,7 @@ changed the area of water, and so the prism, in ways this layer does not try to 
 make the c.1550 prism larger than the figures given here, the lower sea smaller; the two do not cancel in
 any place we can quantify.
 
-## What it rests on, and the credit each source requires
+## What it rests on
 
 {% assign all = site.data.sources.sources -%}
 {% assign wanted = "os_open_rivers|the channels, their names and forms;os_open_map_local|the outlines of lakes and reservoirs;os_boundary_line|the extent of England, Wales and Scotland;os_terrain_50|drainage areas, and heights where there is no LiDAR;ea_lidar_composite_dtm_1m|heights in England;nrw_lidar_dtm_1m|heights in Wales;scottish_gov_lidar_dtm|heights in Scotland;haduk_grid_rainfall|rainfall;eidc_uk_reservoir_inventory|which water bodies are reservoirs;oksanen_navigation|141 links adopted from his pre-1348 navigable courses;crt_navigation_structures|locks and other structures, in deciding what is a canal;emodnet_bathymetry|where rivers meet the sea, in the modern network;ancient_woodland_england|ground wooded since 1600 in England, in the optional land-cover layer;ancient_woodland_wales|ground wooded since 1600 in Wales, in the optional land-cover layer;gb1900_raw_dump|woodland place-names, in the optional land-cover layer;eot20_ocean_tides|tidal range, in the tidal layer;ar6_sea_level_vlm|land movement, in the sea-level offsets of the tidal layer" | split: ";" -%}

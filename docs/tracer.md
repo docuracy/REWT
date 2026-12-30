@@ -1,10 +1,10 @@
 # The tracer
 
 **The tool that lets a reader draw a channel off a Victorian sheet, and the reasons it is
-built the way it is.** [The scale of the work](scale) says why it has to exist: the
-labelled mill channels alone are some 4,068 places, an order of magnitude larger than
-everything above them on that page, and there is no route to finishing them that does not
-involve many hands.
+built the way it is.** [The scale of the work](scale) says why it exists: the
+regional documentary research and the courses that only the maps can recover are large
+enough that more hands would help, and a tool that records who drew what, on which sheet,
+is what makes pooled work trustworthy.
 
 > **In use by the project, and not open to contributors.** The hand-traced lines of the
 > [c.1550 network](limitations) were drawn with it, by the project itself. It runs on the
@@ -22,7 +22,7 @@ involve many hands.
 One place, one sheet, one channel. A task is a place where the Ordnance Survey lettered
 *Old Course*, *New Cut* or a mill leat; the tool shows the historic sheet for it and asks for
 two things: the line the sheet draws, and a statement of what that line replaces. **The
-handing out is not built** — the [work
+handing out is not built**: the [work
 queue](scale#old-courses-the-victorian-surveyors-labelled) that would turn those labelled places
 into tasks.
 
@@ -31,9 +31,9 @@ split and join channels, which is how the c.1550 network was worked through. A c
 draw a channel that a sheet shows, and could not move or delete anything in the published
 network.
 
-**Nobody types a year.** The tool computes the bound the evidence actually supports — a
+**Nobody types a year.** The tool computes the bound the evidence actually supports, a
 sheet surveyed in 1885 establishes that a channel was there *by* 1885, and nothing about
-when it began — and shows that back in words before recording it: *this says the channel
+when it began, and shows that back in words before recording it: *this says the channel
 existed by 1885, and nothing about when it began.* A free-text year field invites a guess,
 and a guess is indistinguishable from evidence once it is in the file.
 [How a date is recorded](epochs#how-a-date-is-recorded) is the model behind that.
@@ -48,7 +48,7 @@ an explicit unknown.
 one failure and opens another, in the direction nobody watches: not a contributor inventing
 a date, but the tool inventing one on their behalf and presenting it as measured. A missing
 survey year that coerces to zero yields a perfectly well-formed bound asserting the channel
-existed by the year nought — plausible in shape, checkable by nothing, and far more
+existed by the year nought: plausible in shape, checkable by nothing, and far more
 convincing on a screen than a guess a person typed. The refusals have to be tested, not
 designed.
 
@@ -77,7 +77,7 @@ Work is handed out **a basin at a time**, and a contributor holds it while they 
 
 The basin is the unit because it is the unit a *person* learns: its drainage pattern, the
 sheets that cover it, the local vocabulary for a mill channel. The second hour in a basin is
-faster than the first, and scattering somebody across the country throws that away — forty
+faster than the first, and scattering somebody across the country throws that away: forty
 places in forty valleys are forty unrelated ten-minute puzzles, where forty places in one
 valley are an afternoon's work in a landscape you have come to know.
 
@@ -92,7 +92,7 @@ Whether the screen shows a **name** or only *someone else* is a setting, and the
 to say about it is that showing less is a **courtesy and not a protection**: the record is
 readable by anyone with access to the repository, so not rendering a name changes what is
 polite and not what is disclosed. What a contributor needs in order to act is *someone holds
-this, and for how long* — the name is useful in a small named group and is exposure in a large
+this, and for how long*: the name is useful in a small named group and is exposure in a large
 one.
 
 **The interface never says *locked*.** It says who holds it and how long is left, because
@@ -103,14 +103,14 @@ double-work; it does not prevent the deliberate kind, which is [how the agreemen
 two tracings is measured](#why-snapping-exists-and-what-it-is-not) and is arranged when the
 work is handed out rather than by anyone overriding anything. A reader who meets the hold
 without meeting the overlap would conclude the tool forbids two people on one channel. It
-does not — it arranges that on purpose, blind, and reports the distance between what they
+does not: it arranges that on purpose, blind, and reports the distance between what they
 draw.
 
 ## How the ink is followed
 
 **Most of these sheets are monochrome outline editions**, so a detector looking for blue
 water finds nothing on them. The tool therefore decides which method applies **from the
-pixels in front of it rather than from the sheet's name** — and on a monochrome sheet the ink
+pixels in front of it rather than from the sheet's name**: and on a monochrome sheet the ink
 it follows describes roads, railways and parish boundaries just as readily as rivers, which
 is why it may only search among ink the contributor has already pointed at. It is confined
 to what a person indicated; it does not go looking.
@@ -119,7 +119,7 @@ to what a person indicated; it does not go looking.
 two banks, it finds the middle between them and measures how wide the channel is at that
 point, across several transects rather than one. Where there is no middle to find, it says so
 and leaves the vertex where the hand put it. **Both answers are reported in words as the line
-is drawn**, so a contributor can see which one they just got — and a reach where the tool
+is drawn**, so a contributor can see which one they just got: and a reach where the tool
 keeps declining is telling them something about the sheet.
 
 <figure class="sheet-figure narrow">
@@ -129,7 +129,7 @@ keeps declining is telling them something about the sheet.
   </div>
   <figcaption><strong>The assist choosing itself, vertex by vertex.</strong> The Lea
   at Ware past the wharves, on the six-inch. <strong>Seven vertices are left where the hand put
-  them; six are moved to the middle and drawn hollow.</strong> That split is the honest part —
+  them; six are moved to the middle and drawn hollow.</strong> That split is the honest part:
   a frame in which every vertex had been moved would be a frame of a tool that had stopped
   discriminating. <strong>Ink-following produced nothing here, and was right not to:</strong>
   this reach is drawn as two banks, so the ink is the edges and not the middle. The clicks are
@@ -144,13 +144,13 @@ keeps declining is telling them something about the sheet.
 
 **Both operations belong on the six-inch**, then, chosen per reach rather than per sheet:
 Ordnance Survey draws a channel as one line below a certain *ground* width and as two banks
-above it, so a single sheet carries both — a leat as one stroke, a navigable river as a pair
+above it, so a single sheet carries both: a leat as one stroke, a navigable river as a pair
 of banks. A tool that decided between them by which sheet was loaded would be wrong on every
 wide river.
 
 **Two reasons the six-inch is the surface**, and neither is about resolution. The
 [work queue](scale#old-courses-the-victorian-surveyors-labelled) is a transcription of the
-six-inch's *own* labels, so every task points at something lettered on those sheets — send a
+six-inch's *own* labels, so every task points at something lettered on those sheets: send a
 contributor to a different survey and they are hunting for a caption that is not there. And
 the six-inch is served seamlessly across England and Wales where the 25-inch is county by
 county, so a national queue meets a national sheet. **Finer is the wrong axis; the sheet that
@@ -160,9 +160,9 @@ The interface says as much where a contributor will read it: *a leat is a single
 navigable river is a pair of banks, often on the same sheet.*
 
 **And here is the limit, which is not a bug to be tuned away.** Two roughly parallel lines a
-constant distance apart are a channel — and are also a lane, a gap between terraces, a
+constant distance apart are a channel, and are also a lane, a gap between terraces, a
 railway. **No test of the local pixels separates them.** Asked for the strongest such feature
-anywhere in Ware, the assist returns a railway — and is correct about the geometry in every
+anywhere in Ware, the assist returns a railway, and is correct about the geometry in every
 particular. What supplies the missing knowledge is the
 contributor, who knows they are following a watercourse. Nothing in the raster does.
 
@@ -173,7 +173,7 @@ contributor, who knows they are following a watercourse. Nothing in the raster d
   </div>
   <figcaption><strong>The same assist, asked everywhere instead of where a contributor
   points.</strong> Every blue mark is a place it accepted as a channel and measured a width
-  for. It finds the Lea and the New River — and the terraces, the railway and the malthouse
+  for. It finds the Lea and the New River: and the terraces, the railway and the malthouse
   ranges, because those are also two roughly parallel lines a constant distance apart, and
   it is not wrong about the geometry. <strong>This is the argument for confining it, made
   in one picture</strong>: the knowledge that separates a channel from a street is the
@@ -193,7 +193,7 @@ to be inferred. Three consequences follow, and they are design rules and not cav
   The tool refuses rather than obliges.
 - **Which vertices were placed by hand and which by the algorithm is visible while
   tracing**, not only recorded in the file. A machine-placed vertex looks more authoritative
-  than a drawn one and is not — it is a reading of ink a person pointed at. The
+  than a drawn one and is not: it is a reading of ink a person pointed at. The
   person most likely to over-trust it is the contributor, in the moment, and a provenance
   field only a later reader sees does nothing for them. **This one is built**: a hand's
   vertex, a moved one and a followed one each draw differently, and a machine-laid run is
@@ -202,19 +202,19 @@ to be inferred. Three consequences follow, and they are design rules and not cav
 ## What happens between the clicks
 
 A channel bends, and two clicks are two points. **Whatever the tool draws between them is an
-assertion nobody made** — a straight segment says the channel runs straight from one to the
+assertion nobody made**: a straight segment says the channel runs straight from one to the
 other, which round a meander is simply false. So the question was never whether to infer
 something between the clicks, but which inference is least wrong, and how a reader is told
 which one was used.
 
 **The first answer did not work, and it is on this page for that reason.** A curve that
 guessed the bend from the neighbouring clicks measured **between three per cent worse and
-seven per cent better** than plain straight segments on two genuinely sinuous reaches — which
+seven per cent better** than plain straight segments on two genuinely sinuous reaches, which
 is to say it did nothing, and saved nobody a click. What was missing was information rather
 than smoothing: a guess made from points a meander's width apart carries nothing about the
 bend between them. So the tool now lets a contributor **state** the direction the water leaves
 a point instead of inferring it, and that does measurably better. It is deliberately not a
-precision instrument — pointing roughly the right way is enough, and an interface that
+precision instrument, pointing roughly the right way is enough, and an interface that
 demanded more would put the tool out of reach of the people it exists for. It cannot rescue
 clicking too sparsely, and that limit was predicted before the gesture was built rather than
 discovered afterwards as a disappointment.
@@ -233,7 +233,7 @@ person and another.
 ## Who may use it
 
 At present, only the project. If it is opened, access would be controlled: invited contributors,
-with their traces recorded [under their own names](aims#publication). That is a disclosure as well
+with their traces recorded [under their own names](aims). That is a disclosure as well
 as a credit, and would be said when they sign up rather than discovered afterwards. How a
 contributor would be admitted is not settled.
 

@@ -24,7 +24,7 @@ The hand-traced lines are released under CC BY-NC 4.0, which forbids commercial 
 ## "c.1550" is a label, not a date
 
 It means *before the canals and the reservoirs*. Work on the Exeter Canal, the first of the
-canals, began in 1564, so the label names the state of things just before that.
+post-medieval canals ([Gadd (2019)](https://doi.org/10.1080/01440365.2019.1576348){:target="_blank"}), began in 1564, so the label names the state of things just before that.
 
 **It is not a dated reconstruction.** Almost no evidence from before 1565 is held. The
 network rests on a modern survey, on nineteenth-century maps and on judgements about which
@@ -48,10 +48,10 @@ between 1550 and the modern survey is, unless someone noticed, drawn where it ru
   survey, may remain as the modern map draws them.
 - **Some directions are assigned, not surveyed.** Traced lines, joins and level canals
   carry no direction of their own, so they were given the one that lets the water drain.
-- **Some surveyed directions are reversed.** 279 links (117 km) run against the direction
+- **Some surveyed directions are reversed.** 294 links (152 km) run against the direction
   Ordnance Survey gives, because the water could not otherwise reach the sea or would have
   gone round in a loop. Each is flagged, with the reason.
-- **Some links run uphill.** On 560 links (366 km) the downstream end is more than 2 m higher
+- **Some links run uphill.** On 592 links (494 km) the downstream end is more than 2 m higher
   than the upstream end, by the heights held. Some of these are errors in the heights and
   some may be errors in the direction. The rise is recorded on the link.
 
@@ -88,12 +88,12 @@ the figures are plausible. **Nothing has been calibrated to them.**
 | Gauges with a catchment of 100 km² or more | 830 |
 | of which within 400 m of a link that could be compared | 408 |
 | Drainage area within 5% of the gauge's, taking the nearest link | **57%** |
-| Drainage area within 20%, taking the nearest link | **60%** |
+| Drainage area within 20%, taking the nearest link | **61%** |
 | Gauges with no recorded influence on their flow, used to compare flow | 27 |
 | Modelled flow ÷ gauged flow, median of the 27 | **0.91** |
 | Modelled flow within a factor of 1.5 of the gauged, of the 27 | 85% |
 | Typical error in flow (median absolute log error) | 0.19 |
-| The same error with the rainfall shuffled at random between links | 0.40 to 0.46 |
+| The same error with the rainfall shuffled at random between links | 0.45 to 0.59 |
 
 **The area result is not a good one.** At about two gauges in five the nearest link does not
 have the gauge's drainage area. Some of that is matching, because the nearest link can be a

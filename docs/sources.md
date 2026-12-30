@@ -1,8 +1,8 @@
 # Sources
 
 **Every dataset registered for use here, who made it, and the credit its licence
-requires.** This page is generated from `conf/sources.yml` — the file the code itself
-reads — so it cannot fall behind what the build is declared to use. Nothing is typed
+requires.** This page is generated from `conf/sources.yml`, the file the code itself
+reads, so it cannot fall behind what the build is declared to use. Nothing is typed
 here by hand.
 
 **An unregistered source is a hard error rather than a warning.** A stage that reaches for
@@ -13,13 +13,13 @@ credit added later is a credit that was owed in the interval.
 **Registered is not the same as used**, and the difference is worth stating rather than
 leaving in a column. {{ site.data.sources.count }} sources are declared;
 {{ site.data.sources.verified_count }} have been fetched and pinned so far. A declaration
-comes first — the licence researched, the attribution recorded, the terms settled — and the
+comes first, the licence researched, the attribution recorded, the terms settled, and the
 fetch follows, sometimes by months. So this is the list of what may be used and on what
 terms, not a claim that every line of it is in the current build.
 
 What each source can and cannot say is argued on [Evidence](evidence). Which of them the c.1550
 network and its flow figures rest on is set out with [the flow
-model](flow#what-it-rests-on-and-the-credit-each-source-requires).
+model](flow#what-it-rests-on).
 
 ## The credit each source requires
 
@@ -28,7 +28,7 @@ an attribution, the wording is reproduced exactly as the publisher requires it, 
 travels with every derived file rather than living only on this page.
 
 **What a given release actually owes is narrower than this list**, and is published with the
-data as `published/ATTRIBUTION.md` — restricted to the sources that release's build genuinely
+data as `published/ATTRIBUTION.md`: restricted to the sources that release's build genuinely
 consumed, because crediting a registered-but-unused source is itself a false statement about
 where the data came from. Both are generated from the same manifest, and each is checked
 against it rather than against the other: two renderings that agree with one another and
@@ -37,7 +37,7 @@ disagree with the manifest is exactly the case that credits the wrong people.
 {% for s in site.data.sources.sources %}{% if s.attribution %}
 **{{ s.title }}**
 : {{ s.attribution }}{% if s.attribution_constructed %} *(Assembled by this project from the
-  publisher's citation guidance rather than quoted from a stated attribution string — so it
+  publisher's citation guidance rather than quoted from a stated attribution string: so it
   is our reading of what is required, and a correction to it is welcome.)*{% endif %}
 {% endif %}{% endfor %}
 
@@ -53,7 +53,7 @@ disagree with the manifest is exactly the case that credits the wrong people.
 **Redistribution is the field that matters**, because it governs the only thing this project
 does that a reader sees: publishing a derived file. *Permitted* means a dataset built on that
 source can be released openly under this project's own terms, with the attribution above
-carried through. *Not established* means it cannot — the source may be read and worked
+carried through. *Not established* means it cannot: the source may be read and worked
 against, but nothing derived from it may be published until a term is found or granted.
 
 {% if site.data.sources.unsettled_count > 0 %}
@@ -64,7 +64,7 @@ against, but nothing derived from it may be published until a term is found or g
 {% endfor %}
 
 Until that is resolved, such a source is usable for reading the ground and unusable for
-anything published — a distinction the
+anything published: a distinction the
 [Evidence](evidence#licensing-and-why-this-repository-is-structured-as-it-is) page sets out
 in full, because it shapes how this repository is arranged rather than merely what it ships.
 {% else %}
@@ -72,14 +72,14 @@ in full, because it shapes how this repository is arranged rather than merely wh
 {% endif %}
 
 **`use_constraint` is narrower than a licence and is not one.** Where it appears, the
-publisher permits redistribution but forbids a *purpose* — the bathymetry carries
+publisher permits redistribution but forbids a *purpose*: the bathymetry carries
 `DO NOT USE FOR NAVIGATION`, which is why the sea structure built from it is named for the
 clearance it was measured at rather than for anything a vessel could do with it.
 
 **Status is about this project, not about the source.** *Verified* means these bytes have
 been fetched here and their checksum recorded, so a rebuild gets the same input or fails
 loudly. *Unverified* means the declaration has been researched and the fetch has not yet
-happened — the terms are established, the file is not yet pinned.
+happened: the terms are established, the file is not yet pinned.
 
 ## Why the list is short
 
@@ -91,7 +91,7 @@ reasoning is recorded on [Evidence](evidence).
 ---
 
 *Generated from `{{ site.data.sources.generated_from }}` by `{{ site.data.sources.generator }}`.
-To correct an attribution, edit the manifest and regenerate — an edit to the page is
+To correct an attribution, edit the manifest and regenerate: an edit to the page is
 overwritten at the next build.*
 
 ---
