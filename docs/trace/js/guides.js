@@ -7,7 +7,7 @@
  *   the restricted set (restricted, D-117): dashes, purple. Popup: name, class, opened / closed.
  *   Oksanen (CC BY 4.0, ADS): dots, teal. Popup: name and his evidence class (direct / indirect).
  *
- * A the restricted set date of 1600 is the earliest slice of his data, not an opening date: the waterway
+ * A restricted-set date of 1600 is the earliest slice of his data, not an opening date: the waterway
  * was navigable by then.
  */
 
@@ -46,7 +46,7 @@ export async function initGuides({ map, events = null, record = null, say = () =
   box.style.cssText = 'margin-top:8px;padding:4px;font:12px/1.4 system-ui,sans-serif';
   box.innerHTML = `
     <button id="gsat" type="button" aria-pressed="false" style="width:100%;opacity:1;font-size:12px;white-space:nowrap"
-      title="the restricted set's waterways, a guide only (restricted)">${swatch(COLOURS.restricted_set, '5 3')} the restricted set</button>
+      title="Restricted canal lines, a guide only">${swatch(COLOURS.restricted_set, '5 3')} Restricted</button>
     <button id="gok" type="button" aria-pressed="false" style="width:100%;opacity:1;font-size:12px;white-space:nowrap"
       title="Oksanen's navigable courses before 1348, a guide only (CC BY 4.0)">${swatch(COLOURS.oksanen, '1 3.5')} Oksanen</button>
     <div id="gnote" hidden style="font-size:11px"></div>`;
@@ -102,7 +102,7 @@ export async function initGuides({ map, events = null, record = null, say = () =
   box.querySelector('#gok').addEventListener('click', () => { on.oksanen = !on.oksanen; apply(); });
 
   const words = (p) => (p.src === 'restricted_set'
-    ? `the restricted set: ${p.name || 'unnamed'} (${p.cls}${p.opened ? `, ${p.opened === 1600 ? 'navigable by 1600' : `opened ${p.opened}`}` : ', undated'}${p.closed ? `, closed ${p.closed}` : ''})`
+    ? `Restricted: ${p.name || 'unnamed'} (${p.cls}${p.opened ? `, ${p.opened === 1600 ? 'navigable by 1600' : `opened ${p.opened}`}` : ', undated'}${p.closed ? `, closed ${p.closed}` : ''})`
     : `Oksanen: ${p.name || 'unnamed'} (before 1348, ${p.cls} evidence${p.evidence ? ` ${p.evidence}` : ''})`
       + (p.adopted === true || p.adopted === 'true' ? ' (adopted: now a link of our network)'
         : record ? ' (click to adopt)' : ''));

@@ -833,6 +833,16 @@ sources:
       asserting a licence we cannot source (D-023). A judgement citing a sheet should
       name the sheet, not a date range inferred from the layer.
 
+      CHECKED 30 Dec 2026 (maps.nls.uk/copyright.html; geo.nls.uk/maps/api/). NLS-owned
+      images and the Historic Maps API layers are CC BY (the API: CC BY 3.0 Unported),
+      NOT OGL; the condition is credit, "Reproduced with the permission of the National
+      Library of Scotland" (the GIS guide asks for "Courtesy of the National Library of
+      Scotland"), with the credit repeated in the documentation of any derivative work.
+      Commercial use of the GIS tile endpoints is banded and charged; non-commercial use
+      is free. The underlying OS first-edition maps are long out of Crown copyright. The
+      lines published here are hand-drawn by eye from them, and carry no image: the
+      credit is given in README.md and docs/evidence.md.
+
       County names in the first-edition layer's URL are NLS's own filenames, which
       differ from the Historic Counties Standard in three places. D-034 governs: refer
       to counties by the Standard, and map to the filename at the point of use.

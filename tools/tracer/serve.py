@@ -146,7 +146,7 @@ class Channels:
 
     def early(self) -> dict:
         """link_id -> "restricted_set" | "oksanen" for survey links named drain, sewer, dyke or dike that lie along
-        a the restricted set line dated before 1600 (1600 itself is his earliest slice, not a date) or along one of
+        a restricted-set line dated before 1600 (1600 itself is his earliest slice, not a date) or along one of
         Oksanen's courses (navigable before 1348). Empty unless --lost: the evidence is restricted."""
         if not getattr(self, "lost", False):
             return {}
@@ -238,7 +238,7 @@ class Channels:
                                              "flag": False, "sources": "tracer", "moved": False}})
         return {"type": "FeatureCollection", "features": feats, "available": True}
 
-    # -- the restricted set's and Oksanen's courses, as coloured guides (restricted, D-117; --lost only) ---------
+    # -- The restricted set's and Oksanen's courses, as coloured guides (restricted, D-117; --lost only) ---------
     def guides(self, bbox, events=None, policy=None) -> dict:
         """Lines of the restricted set (restricted) and Oksanen (CC BY 4.0, ADS) in `bbox` (lon/lat), for the
         tracer's guide layers. Served only with --lost or in full mode; otherwise {"enabled": false}."""
@@ -430,8 +430,7 @@ def main() -> None:
     Handler.channels.lost = lost or mode == "full"
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", port), functools.partial(Handler, directory=str(ROOT / "docs")))
-    print(f"Tracer:  http://localhost:{port}/trace/#cls=canal\n"
-          f"         http://localhost:{port}/trace/#cls=reservoir\nCtrl-C stops it.", flush=True)
+    print(f"Tracer:  http://localhost:{port}/trace/\nCtrl-C stops it.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

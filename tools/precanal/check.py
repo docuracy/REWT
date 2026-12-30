@@ -10,7 +10,7 @@ None of these sources decides a verdict in `run.py`, so each is an independent c
   per the WMS, a commercial fee per the dataset page, so a check only and never
   exported). An `adapted`, `replaced` or `river` stretch mostly off alluvium and tidal
   deposits disagrees; a `cut` there agrees. A cut on alluvium proves nothing.
-- **the restricted set's waterways**, for the open mode: where the restricted set speaks, does the open
+- **The restricted set's waterways**, for the open mode: where the restricted set speaks, does the open
   verdict say the same? (Counts only; nothing of the restricted set is printed per place.)
 - **GB1900** "old course" labels (CC0) near a `cut` stretch are listed, as places to
   look; they are not scored.

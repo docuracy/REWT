@@ -257,7 +257,7 @@ _RESTRICTED_SET = {
     "converted": ("adapted", "a river course the restricted set records as converted to a canal"),
     "replaced": ("replaced", "a canal the restricted set records as bypassing a river course, now lost, "
                              "beside it"),
-    "conflict": ("undetermined", "the restricted set records both a river navigation and a canal here"),
+    "conflict": ("undetermined", "The restricted set records both a river navigation and a canal here"),
 }
 
 
@@ -324,7 +324,7 @@ def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
     # Dates, for what was made (D-116): the restricted set, then OHM, then the gazetteers.
     v["opened"], v["opened_source"] = np.nan, ""
     built = v["made"].isin(["cut", "replaced"])
-    for col, src in (("sat_opened", "the restricted set (restricted, D-117)"), ("ohm_opened", None)):
+    for col, src in (("sat_opened", "The restricted set (restricted, D-117)"), ("ohm_opened", None)):
         if col not in ev:
             continue
         fill = built & v["opened"].isna() & ev[col].notna()
@@ -346,7 +346,7 @@ def decide(net: Network, key: pd.Series, mode: str, st: pd.DataFrame,
     v.loc[early, "why"] = [f"opened {int(y)}, before {before}" for y in v.loc[early, "opened"]]
     v.loc[early, ["made", "decided_by"]] = ["earlier", "date"]
     v["restricted"] = v["decided_by"].isin(RESTRICTED) | v["opened_source"].str.startswith(
-        ("the restricted set", "OpenHistoricalMap, CC BY-SA"))
+        ("The restricted set", "OpenHistoricalMap, CC BY-SA"))
     if mode == "open":
         assert not v["restricted"].any(), "open mode used restricted evidence"
     return v

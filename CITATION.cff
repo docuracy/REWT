@@ -8,10 +8,10 @@ message: "If you use this dataset, please cite the VERSION below. The DOI in
   result computed from a particular edition becomes uncheckable when cited
   against it."
 title: >-
-  REWT — Rivers of England and Wales, Temporally (Stage 1: a traversable modern
-  network)
+  REWT — Rivers of England and Wales, Temporally (the c.1550 network, with mean
+  annual flow)
 type: dataset
-version: v0.2.0-alpha
+version: v0.3.0
 license: CC-BY-4.0
 authors:
   - family-names: Gadd
@@ -23,8 +23,7 @@ identifiers:
     value: 10.5281/zenodo.22248272
     description: The concept DOI, resolving to the newest edition
 abstract: >-
-  A modern river network for England and Wales made traversable, so that water
-  can be followed from any stretch to the sea. Stage 1 makes no historical claim
-  whatever: it is the present-day network and the machinery for correcting it,
-  and nothing in it dates anything. Corrections are overwhelmingly made by rule
-  rather than adjudicated at the place; each records which it is.
+  A connected network of the rivers of England and Wales as an approximation to
+  how they stood before the canals and the reservoirs (labelled c.1550, which is
+  a label and not a date), in which water can be followed from every stretch to
+  the sea, with an estimate of the mean annual flow on every link.

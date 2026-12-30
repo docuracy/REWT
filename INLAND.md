@@ -92,7 +92,7 @@ country. **Basins remain the unit for dividing the human work** and for reportin
 
 Everything in `tools/router/` and `docs/router/`; R-01, R-03, R-13 and the full R-02 fix;
 `rules/H3-002.md` (sea network only); `rules/WEIR-LITIGATION.md` (Stage 2); tooling aimed
-at the the restricted set approach; tracer phases 2–7; viewer polish (R-10, R-11).
+at the restricted set approach; tracer phases 2–7; viewer polish (R-10, R-11).
 
 ## Decided (7 December 2026)
 

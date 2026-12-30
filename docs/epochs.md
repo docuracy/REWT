@@ -4,10 +4,6 @@
 c.1550](limitations#c1550-is-a-label-not-a-date), which carries no dates. A series of dated
 networks is what the project's name promises, and it is proposed here as later work.
 
-**One dataset would bear on it directly.** the restricted canal dataset of the navigable waterways of
-England and Wales exists, and extending this network into a dated, temporal model is a proposal
-for later work. No data from it are included in the present network.
-
 A series has to say which years it would draw, and why not all of them. The rest of this page is
 that proposal and its reasoning.
 

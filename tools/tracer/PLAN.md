@@ -97,7 +97,7 @@ the licence position. The six-inch first edition was surveyed in the 1840s–90s
 underlying Ordnance Survey mapping is out of Crown copyright**. What NLS holds is over
 their *scans and georeferencing*, not over the survey. A line a contributor draws after
 looking at a scan is a new record **about the ground** — not a reproduction of the scan.
-That is the same principle that unblocked the the restricted set deposit: the finding travels, the
+That is the same principle that unblocked the restricted set deposit: the finding travels, the
 file does not.
 
 **So the rule the tool is built to, whatever NLS answer: log the trace and the sheet

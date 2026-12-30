@@ -136,14 +136,9 @@ can make, whoever in fact made it.
 
 ## Looking at it
 
-**[The sightline surface on the map]({{ '/viewer/#5.5/54.5/-4&l=sightline' | relative_url }}){:target="_blank" rel="noopener"}** — that
-link opens the viewer on this layer alone, with the river network and every other overlay
-switched off, because the default view does not illustrate anything on this page.
-
-The map draws the same file this page is generated from, so a figure quoted here and a cell
-clicked there cannot disagree. What the map adds is the thing prose is worst at: the *shape*
-of the surface — where sight reaches far out and where it clings to the shore — which is one
-picture and several paragraphs.
+**The surface is not drawn on the site's map.** The [map]({{ '/viewer/' | relative_url }}) shows the c.1550 river network and its
+flows. A picture of this surface, where sight reaches far out and where it clings to the shore, was part
+of an earlier build of the map and is not in this release.
 
 ---
 

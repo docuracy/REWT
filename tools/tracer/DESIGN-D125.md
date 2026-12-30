@@ -16,7 +16,7 @@ Stephen's brief, 9 Dec 2026 (the task-by-task tracer is superseded):
   ADOPTS it into our network.
 * A LIST of unreviewed canal / reservoir features that can be stepped through.
 
-Everything is local (`bin/trace`, 127.0.0.1). restricted-set-derived answers never leave this
+Everything is local (`bin/trace`, 127.0.0.1). Restricted-set-derived answers never leave this
 machine (D-117, D-123). The event log (IndexedDB + export, `docs/trace/js/log.js`) is the
 only record; the server writes nothing and replays the log it is sent. Run from repo root with
 `.venv/bin/python`. DuckDB is single-writer: only `Network()` in `tools/precanal/run.py`
@@ -99,7 +99,7 @@ in `tests/test_precanal.py` (or a new `tests/test_netedit.py`).
   England & Wales waterways only, from whatever OHM extract is already in `data/`; see memory
   `ohm-waterways-england-wales.md`) and `tools/tracer/reservoirs.py`
   (`features(net) -> list[dict(feature_id,name,polygon_27700,link_idx:np.ndarray)]`, the water
-  bodies of `gen_reservoirs.py` plus the links through them), and the restricted set-canal features:
+  bodies of `gen_reservoirs.py` plus the links through them), and restricted-set canal features:
   `canal_features(net, key, v) -> list[dict(feature_id,name,link_idx,km)]` grouping flagged links
   into reviewable stretches (reuse `precanal/run.py` verdicts; do not change its rules).
 

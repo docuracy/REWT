@@ -25,6 +25,8 @@ for tracing. The surveyors sometimes state which of two channels is superseded �
 those sheets, makes those statements findable. A label is an assertion by someone who
 was there, which is worth more than an inference from the modern line.
 
+The hand-traced lines in this network were drawn by eye with reference to these sheets, courtesy of the [National Library of Scotland](https://maps.nls.uk/). No map image is reproduced.
+
 **Pre-Ordnance-Survey mill mapping** — county maps, estate maps and the Roy Military
 Survey of 1729–1836, gathered by [Mills of Britain](https://maps.nls.uk/projects/mills-of-britain/){:target="_blank"} (Jonell, Jones, Lucas and
 Naylor, CC BY 4.0; its companion layer is derived from GB1900 and carries that dataset's

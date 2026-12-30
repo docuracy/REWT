@@ -146,7 +146,7 @@ export function initNetwork({ map, events, policy, onSummary, onDetail, say }) {
       paint: { 'line-color': color, 'line-width': width, 'line-opacity': 1 } });
     /* A hint for removal: a channel that reaches an outlet and has drain, sewer, dyke or dike in its name
        (Hobhole Drain, Sixteen Foot Drain...) is drawn pink over the blue. A hint only: nothing is decided
-       by it. Where the server holds evidence that it is early (a the restricted set line dated before 1600, or
+       by it. Where the server holds evidence that it is early (a restricted-set line dated before 1600, or
        one of Oksanen's pre-1348 courses; only with --lost) it stands on a wider casing in that source's
        colour, a hint to keep and look. */
     const dn = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];

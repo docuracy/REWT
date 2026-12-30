@@ -128,120 +128,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # THE DATA CANNOT BE BUILT HERE. It needs OS Open Rivers, Terrain 50, EMODnet
-          # and the hours the terrain stage takes; a documentation deploy is not the
-          # place for any of that. So `rewt viewer-data` builds it beside a finished
-          # published/, `rewt release` attaches it, and this step brings it in.
-          #
-          # The hop through this workflow is the point, not an inconvenience. Release
-          # assets send no CORS header, so a browser cannot read one; Pages sends CORS
-          # AND honours Range, which is what lets a PMTiles archive be read a viewport
-          # at a time instead of downloaded whole. Downloading server-side and serving
-          # from Pages is what makes the WHOLE network loadable rather than an extract.
+          # The map reads one file, rewt-c1550-flow.pmtiles (tools/site/build_map.py), attached to
+          # each release and never committed. Without a release the page says its data is absent.
           mkdir -p docs/viewer/data
           tag=$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)
           if [ -z "$tag" ]; then
             echo "::warning::No release yet, so the map deploys without its data."
-            echo "::warning::The viewer NAMES each absent layer on the page rather than"
-            echo "::warning::drawing an empty map — an absent layer and an empty one are"
-            echo "::warning::opposite things and must not look alike. This is that path."
             exit 0
           fi
-          if ! gh release download "$tag" --pattern 'viewer-data.tar' --dir /tmp; then
-            echo "::warning::Release $tag carries no viewer-data.tar; deploying without it."
+          if ! gh release download "$tag" --pattern 'rewt-c1550-flow.pmtiles' --dir docs/viewer/data; then
+            echo "::warning::Release $tag carries no rewt-c1550-flow.pmtiles; deploying without it."
             exit 0
           fi
-          tar -xf /tmp/viewer-data.tar -C docs/viewer/data
-
-          # WHICH RELEASE THIS DATA IS, recorded here because this is the only place
-          # that knows. `rewt viewer-data` stamps summary.json's citation with the
-          # version in CITATION.cff AT BUILD TIME, and cutting a release bumps that file
-          # — so the first deploy of v0.1.1-alpha carried a citation reading v0.1.0-alpha
-          # and told readers to cite an edition its numbers did not come from. The
-          # fourteen minutes between building the asset and tagging it is enough.
-          #
-          # Additive rather than a patch to summary.json: the stamped version is what
-          # the build believed and is worth keeping, and the tag is what the asset was
-          # actually attached to. The viewer prefers the tag and says so.
-          printf '{"tag": "%s"}\n' "$tag" > docs/viewer/data/release.json
-
-          # THE ASSET MUST BE THE SAME BUILD AS THE PROVENANCE BESIDE IT.
-          #
-          # D-049's rule one layer out: an archive can be internally consistent and
-          # still come from a different pass than the record that describes it. rewt-6a
-          # found exactly that locally — a tar ninety minutes older than the tiles, with
-          # counts that agreed — and `release-check` catches it there. Nothing checked it
-          # HERE, where the artefact is actually served, and the tracer is about to bind
-          # contributed evidence to `link_id`s read out of this archive: a stale
-          # identifier scheme would not draw a wrong map, it would attach a historical
-          # claim to identifiers the source no longer mints. Raised by rewt-2b.
-          #
-          # WHAT IT PROVES AND WHAT IT DOES NOT. `config_fingerprint` digests
-          # conf/sources.yml and conf/params.yml, so agreement proves the tiles and the
-          # deposited provenance came from one configuration. It does NOT prove the asset
-          # was built by the code in this tree, and it must not try: `main` advances past
-          # every release by design, so comparing against the checked-out tree would fail
-          # every deploy after any commit. The TAG is what both artefacts claim, and this
-          # checks that they agree about it.
-          gh release download "$tag" --pattern 'provenance.json' --dir /tmp --clobber
-          want=$(python3 -c "import json;print(json.load(open('/tmp/provenance.json'))['config_fingerprint'])")
-          got=$(python3 -c "import json;print(json.load(open('docs/viewer/data/summary.json'))['provenance']['config_fingerprint'])")
-          if [ "$want" != "$got" ]; then
-            echo "::error::viewer-data.tar was built under configuration $got, while"
-            echo "::error::release $tag deposits provenance for $want. The map and the"
-            echo "::error::record published beside it are different builds. Refusing to"
-            echo "::error::deploy: this fails rather than warns, by design."
-            exit 1
-          fi
-          echo "configuration fingerprint $got matches the release's provenance"
-          echo "from release $tag:"
           ls -la docs/viewer/data
-
-      - name: Write the viewer's key file
-        env:
-          MAPTILER_API_KEY: ${{ secrets.MAPTILER_API_KEY }}
-          CARTO_API_KEY: ${{ secrets.CARTO_API_KEY }}
-        run: |
-          # THE ONLY CREDENTIAL THAT REACHES THE PUBLISHED SITE, and it is written here
-          # rather than committed. The eight historic backdrops are the National Library
-          # of Scotland's own Historic Maps API layers, delivered through MapTiler, and a
-          # browser-side tile request cannot be made without the key being in the page.
-          #
-          # So the question is not whether the key is public — it will be — but whether it
-          # is also in the repository's history. It is not. A key in a public repository
-          # can be rotated but never withdrawn from every clone and cache of the history;
-          # a key written at deploy time is replaced by rotating the secret and running
-          # this again. That is the whole reason for the step.
-          #
-          # WHAT ACTUALLY PROTECTS THE KEY IS THE ORIGIN RESTRICTION on it, not secrecy:
-          # it is limited by Allowed HTTP Origins to https://docuracy.github.io and
-          # returns 403 anywhere else, including localhost. The step above this one
-          # refuses to deploy a credential found in docs/ and must keep running BEFORE
-          # this, which is why this is here and not earlier.
-          #
-          # No secret is the normal case for a fork. The viewer hides every keyed
-          # backdrop when the file is absent or empty, so it offers OpenStreetMap and the
-          # three CARTO grounds rather than eight entries that can only draw blank tiles.
-          # Each provider independently. A missing CARTO key must not cost the map its
-          # historic layers, and a missing MapTiler key must not cost it the modern
-          # grounds — the two have nothing to do with each other and an all-or-nothing
-          # file would have coupled them.
-          #
-          # CARTO's key is what removes a watermark rather than what grants access: the
-          # unkeyed tiles come back 200 with API KEY REQUIRED across them. So an absent
-          # CARTO secret must HIDE those layers, not fall back to unkeyed ones.
-          keys=""
-          [ -n "$MAPTILER_API_KEY" ] && keys="$keys\"maptiler\":\"$MAPTILER_API_KEY\","
-          [ -n "$CARTO_API_KEY" ] && keys="$keys\"carto\":\"$CARTO_API_KEY\","
-          if [ -z "$keys" ]; then
-            echo "::warning::Neither MAPTILER_API_KEY nor CARTO_API_KEY is set, so only"
-            echo "::warning::OpenStreetMap is offered as a backdrop. The viewer hides"
-            echo "::warning::keyed layers rather than listing ones that cannot draw."
-            echo "::warning::This is that path, not a failure."
-            exit 0
-          fi
-          printf '{%s}\n' "${keys%,}" > docs/viewer/keys.json
-          echo "docs/viewer/keys.json written for: $(echo "${keys%,}" | grep -o '\"[a-z]*\":' | tr -d '\":' | tr '\n' ' ')"
 
       - uses: ruby/setup-ruby@v1
         with:

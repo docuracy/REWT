@@ -38,9 +38,10 @@
      It is a literal DOI rather than a repository id, so it needs editing if the concept
      ever changes — which is the cost of it pointing where it is supposed to. -->
 
-A routable reconstruction of the river network of England and Wales, built so that the
-water in it can reach the sea, and worked backwards from the present-day channel to a
-series of dated cross-sections between Domesday and 1900.
+A connected network of the rivers of England and Wales, as an approximation to how they stood
+**before the canals and the reservoirs**, in which water can be followed from every stretch to the
+sea, with an estimate of the mean annual flow in each. It is labelled **c.1550**, which is a label
+rather than a date. [Release notes](RELEASE-NOTES.md) say what is in it and what is wrong with it.
 
 **Working here?** Run `./bin/rewt` for the commands, and `./bin/rewt team claim` to take a
 role — this
@@ -48,83 +49,53 @@ repository is worked by six parallel agents with hard directory ownership, and
 [TEAM.md](TEAM.md) is how to start them. `AGENTS.md` is how to work; `PLAN.md` is what is
 being built.
 
-**The baseline is modern, not Victorian.** Everything rests on OS Open Rivers, which is
-reissued twice a year and describes the network as it is now — the build in this
-repository is running against the **April 2026 issue**. The first deliverable is that
-modern network made traversable, and it makes no historical claim at all; the dated
-cross-sections are reconstructed backwards from it, and 1900 is the earliest date the
-*map* record reaches, not the latest date the dataset covers.
-
-The website is switched off for now (D-123); its pages are in [`docs/`](docs/index.md).
-Read the [aims](docs/aims.md), [methodology](docs/methodology.md),
-[evidence and its licensing](docs/evidence.md)
-and the [proof-of-concept work this follows](docs/background.md).
+**How it is made.** It starts from OS Open Rivers (the April 2026 issue). Canals, other artificial
+channels and reservoirs are taken out wherever they are not needed for every stretch to reach the sea;
+some are kept as stand-ins for lost medieval channels, some lines are traced by hand from historic maps,
+and gaps in the survey are joined. The flow on each link is estimated from its drainage area and
+1961 to 1990 rainfall. Read the [aims](docs/aims.md), [methodology](docs/methodology.md),
+[evidence and its licensing](docs/evidence.md) and the [limitations](docs/limitations.md).
 
 ---
 
 ## Where to start
 
-**[PLAN.md](PLAN.md) — Stage 1: a traversable modern network.** The specification.
-Scoped to one thing and written to be picked up cold.
+**[RELEASE-NOTES.md](RELEASE-NOTES.md)** says what the release is, its files and its known limitations.
+**[docs/flow.md](docs/flow.md)** describes every column and where the flow comes from.
 
 **[DECISIONS.md](DECISIONS.md) — why the build is the way it is.** Every judgement that
 could reasonably have gone the other way, with what it cost. Several entries record
 mistakes rather than choices, because a decision log that only holds the good calls is
 a sales document.
 
-**`published/`** — the deliverable, produced by the build and committed nowhere. The
-network, the corrections as their own file so the difference from the survey can be
-opened, the audit, and every source's required attribution statement in full.
+**[PLAN.md](PLAN.md)** is the original specification (a traversable modern network, the first stage).
 
 ## Running it
 
-```
-rewt build          # empty checkout to published outputs, one command
-rewt release-check  # refuse a release that is stale, dirty, or not green
-```
-
-The build fetches its own inputs, records what it fetched, and fails if an input has
-moved under a pin. It is deliberately coarse about caching: touching a module that many
-stages import rebuilds nearly everything, because an unnecessary rebuild costs an hour
-and a cached artefact built by code that no longer exists costs the reproducibility
-guarantee silently.
+The c.1550 network is made by a chain of steps, run from the repository root with `.venv/bin/python`:
+`tools/tracer/infer_names.py`, `tools/tracer/release.py export`, `tools/tracer/flow.py`,
+`tools/flowmodel/postprocess` (with `--write-ledger LABEL` at a release), then the flow model
+(`condition`, `catchments`, `model`, `landcover`, `tidal`, `model`).
+[tools/tracer/AFTER-REVIEW.md](tools/tracer/AFTER-REVIEW.md) gives the order and the checks. The hand
+edits live in the tracer's event log, which is the only record of them, and every build replays it.
+`tools/site/build_map.py` makes the tiles for the site's map. Inputs are fetched and recorded, and the
+OS Open Rivers input is pinned.
 
 ## Status
 
-**Stage 1 is built.** A traversable modern network for England and Wales, reproducible
-from an empty checkout by one command, with the test suite running inside the build and
-failing it.
+**An early release.** The c.1550 network is built: 115,806 links, 93,806 km, 892 outlets, and every link
+has a route to the sea. Each link carries an estimated mean annual flow and a confidence. It is imperfect,
+and its faults are listed in [caveats and limitations](docs/limitations.md), which should be read before
+the data is used. Flow is a plausibility check against modern gauges, not a calibration: the gauges
+measure today's regulated rivers.
 
-At the current edition, **93.80% of the in-scope network can reach tidal water** — and
-the remaining **6,552 km cannot**, which is the honest measure of what Stage 1 has not
-finished. That remainder is named per place rather than summarised: the audit lists
-every dead end, ranked by the length actually stranded above it.
+**Not yet:** dated cross-sections (the name's "Temporally"), the effects of weirs, mills and water
+meadows, and the climate and land use of the time. Every link has a permanent identifier (`rewt_id`)
+recorded in `conf/link_ids.csv`.
 
-**The sea is now a test rather than a definition.** A network over the water itself —
-one connected structure of 4,183 routes around the coast, derived from bathymetry
-rather than drawn — lets a river mouth be shown to connect, or shown not to. **Both
-readings are published side by side, deliberately.** *Reaches tidal water* is true by
-construction; *reaches tidal water that reaches the sea* is a test a mouth can fail.
-The second is currently an upper bound with a known discontinuity and **is not
-independent confirmation of the first** — the reasoning is in
-[DECISIONS.md](DECISIONS.md) D-061, and a reader who treats the two as agreeing has
-been misled by a true statement.
-
-**Figures move between editions; the audit is the authority.** Every number above comes
-from `published/audit/audit.md`, which the build regenerates. Nothing here is typed by
-hand into a release.
-
-**The network is frozen on the OS Open Rivers 2026-04 issue and will not take
-reissues.** OS states that its identifiers are not persistent between product versions,
-so stability is bought by refusing updates rather than by minting our own, and the build
-fails if the input moves. The cost is real: no correction OS makes reaches this network
-until the pin is moved deliberately.
-
-**Nothing here makes a historical claim.** The dated cross-sections are later stages.
-Stage 1 is the present-day channel and the machinery for correcting it.
-
-Material from the private scoping exercise (*Premodern Rivers*) is carried across
-**selectively and deliberately**, under exemptions recorded one at a time.
+**The network is frozen on the OS Open Rivers 2026-04 issue.** OS states that its identifiers are not
+persistent between product versions, so stability is bought by refusing updates; no correction OS makes
+reaches this network until the pin is moved deliberately.
 
 ## Repository conventions
 
@@ -194,9 +165,8 @@ is what a paper about the project cites. **A result computed from a particular e
 must cite that edition's version DOI** — the concept DOI makes the figure uncheckable
 the moment the next edition lands, and the figures do move between editions.
 
-Release notes are generated from `published/audit/`, never written by hand. A note that
-quotes a figure from memory is right once and wrong at the next edition, and reads as
-authoritative in both states.
+Release notes quote figures from the build's own checks (`flow.json`, `flowmodel.json`), never from
+memory: a figure typed from memory is right once and wrong at the next edition.
 
 ## Licence
 
@@ -208,6 +178,12 @@ and nothing that flows through it.
 [Sources](https://docuracy.github.io/REWT/sources) lists every dataset used and the credit
 it requires; [Evidence](https://docuracy.github.io/REWT/evidence) sets out the reasoning.
 
+Hand-traced lines were drawn by eye with reference to the Ordnance Survey six-inch first-edition maps, georeferenced by and shown courtesy of the [National Library of Scotland](https://maps.nls.uk/). No map image is included here, and the lines are this project's own work.
+
+## Later work
+
+The its owner navigable-waterways GIS (Max the restricted set) exists, and a future goal is to incorporate it, extending this network in due course into a temporal network model. Nothing from it is included here.
+
 ## Contact
 
-Stephen Gadd — [University of Cambridge](https://www.cam.ac.uk/); [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Institute of Historical Research, University of London](https://www.history.ac.uk/people/stephen-gadd); [Docuracy Ltd](https://docuracy.co.uk).
+Stephen Gadd — [Faculty of History, University of Cambridge](https://www.hist.cam.ac.uk/people/dr-stephen-gadd); Technical Director, [World Historical Gazetteer (WHG)](https://whgazetteer.org/); [Institute of Historical Research, University of London](https://www.history.ac.uk/people/stephen-gadd); [Docuracy Ltd](https://docuracy.co.uk).

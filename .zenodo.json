@@ -55,7 +55,7 @@
     "drainage network"
   ],
   "deposit_excludes": [
-    "viewer-data.tar"
+    "rewt-c1550-flow.pmtiles"
   ],
   "concept_recid": 22248272
 }

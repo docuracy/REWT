@@ -2,7 +2,7 @@
 
     .venv/bin/python tools/tracer/gen_lost.py
 
-the restricted set's lines dated 1600 or earlier (or undated) that lie, for more than half their length, more
+The restricted set's lines dated 1600 or earlier (or undated) that lie, for more than half their length, more
 than 150 m from every OS Open Rivers line and every line of this network. They are where a lost
 channel MAY have been; the owner retraces what the maps show, from the maps. Written to
 `data/interim/precanal/lost-waterways.json`, which the tracer reads only in `--mode full`. Each item
@@ -88,7 +88,7 @@ def main() -> None:
         why = (f"{r.cls.capitalize()} {when}{', closed ' + str(r.CLOSED) if r.CLOSED else ''}. "
                f"No line of the network lies within 150 m.{ok_txt} "
                f"Its vertices are about {round(L / max(n - 1, 1))} m apart, so a retrace from the maps would be finer. "
-               "the restricted set and Oksanen can be shown as guides (buttons, top left); draw only what the maps show.")
+               "The restricted set and Oksanen can be shown as guides (buttons, top left); draw only what the maps show.")
         items.append({"feature_id": "lost:" + str(_), "name": str(r.NAME or ""), "km": round(L / 1000, 2),
                       "lon": round((lw + le) / 2, 5), "lat": round((ls + ln) / 2, 5),
                       "bbox": [round(min(lw, le) - .002, 5), round(min(ls, ln) - .002, 5),
@@ -97,7 +97,7 @@ def main() -> None:
                       "break": {"lon": round(lon, 5), "lat": round(lat, 5), "where": "one end of the line"},
                       "pts": [[round(float(x), 1), round(float(y), 1)] for x, y in pts]})
     items.sort(key=lambda d: -d["km"])
-    OUT.write_text(json.dumps({"made": "tools/tracer/gen_lost.py", "restricted": "restricted-set-derived (D-117): never commit",
+    OUT.write_text(json.dumps({"made": "tools/tracer/gen_lost.py", "restricted": "Restricted-set-derived (D-117): never commit",
                                "items": items}))
     print(len(items), "items,", round(sum(i["km"] for i in items)), "km ->", OUT)
 

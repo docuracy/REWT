@@ -29,6 +29,15 @@
  * coordinate and the task id, exactly like a trace.
  */
 
+/* Quick-skip reasons that earlier exports carry from a canal class this release no longer
+   offers. tools/precanal/traces.py still reads them from old logs, and a test holds the
+   words to this file. */
+const LEGACY_CANAL_SKIPS = [
+  'The sheet already shows the canal here, and no earlier course',
+  'The stream passes under the canal, drawn as continuing',
+  'The canal was this stream\'s channel, so the mark is wrong',
+];
+
 const CLASSES = {
   reservoir: {
     file: './tasks/reservoirs.json',
@@ -46,50 +55,6 @@ const CLASSES = {
       t_evidence: 'the sheet named in this record draws it where there is water today',
       t_note: '',
     }),
-  },
-  canal: {
-    file: './tasks/restricted/severed.json',
-    label: 'Cut off by the canals',
-    blurb: 'Water that has no way out once the canals are taken out (D-114). On the first '
-         + 'edition, trace the course this water takes from where the canal cut it (the '
-         + 'ringed point) to water that still connects (blue). If the sheet cannot give you '
-         + 'one, skip and say why: that is a finding too. Press ▶ when the place is done. '
-         + '(OS Open Rivers, OGL v3.)',
-    stay: true,
-    skips: [
-      'The sheet already shows the canal here, and no earlier course',
-      'The stream passes under the canal, drawn as continuing',
-      'The canal was this stream\'s channel, so the mark is wrong',
-    ],
-    prefill: (task) => ({
-      t_name: '',
-      t_reason: 'course of water cut off where the canal is removed: '
-              + task.captions[0].replace(/^Cut off by /, ''),
-      t_evidence: 'the sheet named in this record draws the course',
-      t_note: '',
-    }),
-    /* What a person needs to see to answer, each switchable, drawn in this order (first
-       lowest). The keys are the task file's `layers`. `snap` marks the water a traced
-       point may snap onto; the removed canal is not, since a trace must not end on it. */
-    overlays: [
-      { id: 'water', snap: true, label: 'Water that still connects', type: 'line',
-        paint: { 'line-color': '#1971c2', 'line-width': 2.2, 'line-opacity': 0.85 },
-        swatch: 'border-top:3px solid #1971c2' },
-      { id: 'canal', label: 'The canal, taken out', type: 'line',
-        paint: { 'line-color': '#343a40', 'line-width': 3, 'line-dasharray': [1.2, 1.2],
-                 'line-opacity': 0.8 },
-        swatch: 'border-top:3px dotted #343a40' },
-      { id: 'joins', snap: true, label: 'Short joins already made', type: 'line',
-        paint: { 'line-color': '#2b8a3e', 'line-width': 4, 'line-opacity': 0.9 },
-        swatch: 'border-top:4px solid #2b8a3e' },
-      { id: 'severed', snap: true, label: 'Cut-off water: trace on from here', type: 'line',
-        paint: { 'line-color': '#9c36b5', 'line-width': 3.5, 'line-opacity': 0.85 },
-        swatch: 'border-top:4px solid #9c36b5' },
-      { id: 'cuts', snap: true, label: 'Where the canal cut it', type: 'circle',
-        paint: { 'circle-radius': 8, 'circle-color': 'rgba(0,0,0,0)',
-                 'circle-stroke-color': '#000', 'circle-stroke-width': 2.5 },
-        swatch: 'width:10px;height:10px;border:2.5px solid #000;border-radius:50%;vertical-align:-1px' },
-    ],
   },
   assertion: {
     file: './tasks/assertions.json',

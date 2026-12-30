@@ -1,157 +1,45 @@
 <!doctype html>
-<!-- NO YAML FRONT MATTER, EVER, in anything under docs/viewer/.
-     Jekyll runs Liquid only over files that carry front matter and copies everything
-     else byte-for-byte. A Liquid opening delimiter inside a JS template string would
-     otherwise be eaten, and an empty `---`/`---` pair is the switch that turns that on.
-     Do not add one. (This comment avoids writing those delimiters literally, so that
-     adding front matter later fails on your code rather than on this warning about it.)
-     Same rule as docs/trace/, and for the same reason. -->
+<!-- NO YAML FRONT MATTER, EVER, in anything under docs/viewer/. Jekyll runs Liquid only over files that
+     carry front matter and copies everything else byte-for-byte; a Liquid delimiter inside a JavaScript
+     template string would otherwise be eaten. Same rule as docs/trace/. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>REWT — the network as currently assembled</title>
-<!-- The site's mark, linked by hand. Every other page gets this from
-     docs/_layouts/default.html, but this page carries no YAML front matter — on
-     purpose, so that Jekyll copies it byte-for-byte instead of running Liquid over
-     the JavaScript — and a page without front matter gets no layout, so it got no
-     icon either. A plain relative path rather than a `relative_url` filter, for the
-     same reason. -->
+<title>REWT: the c.1550 network, drawn by estimated flow</title>
 <link rel="icon" href="../assets/rewt-mark.svg" type="image/svg+xml">
-<!-- SUBRESOURCE INTEGRITY. The version tag pins WHICH release; the digest pins the
-     BYTES. That is the same distinction that made the build pin EMODnet by manifest
-     digest rather than by coverage id — an identifier cannot say what you actually
-     built against, so the digest does. unpkg serves immutable versioned paths, which
-     makes this belt and braces rather than a fix; but a third party executing script
-     in a published page is exactly where belt and braces belongs, and the browser
-     refuses the file rather than running something else. -->
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
       integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V"
       crossorigin="anonymous">
 <link rel="stylesheet" href="viewer.css">
 </head>
 <body>
-
 <aside id="panel">
-  <header>
-    <h1>The network as currently assembled</h1>
-    <p class="sub">Stage 1. A modern river network, made traversable. It makes no
-      historical claim whatever.</p>
-    <p class="sub" id="built">reading…</p>
-  </header>
+  <h1>The c.1550 network</h1>
+  <p class="sub">Rivers of England and Wales without the canals and reservoirs, each stretch drawn by its
+    estimated <b>mean annual flow</b>: wider and darker means more water.</p>
 
-  <div id="warn" class="banner bad" hidden></div>
+  <div id="legend" aria-label="Flow legend"></div>
 
-  <section class="block" id="figures">
-    <div class="tally">
-      <!-- The label is written by viewer.js, because which question the number answers
-           depends on whether the build tested the sea at all. -->
-      <div><b id="f-share">—</b><span id="f-share-label">of in-scope length</span></div>
-      <div><b id="f-defects">—</b><span>dead ends that are the work</span></div>
-    </div>
-    <p class="note" id="f-detail"></p>
-  </section>
+  <label class="row"><input type="checkbox" id="shade" checked> Fade the background map</label>
+  <label class="row"><input type="checkbox" id="mark"> Mark hand-traced lines and joins</label>
+  <label class="row"><input type="checkbox" id="tides"> Show tidal reaches faintly</label>
 
-  <section class="block">
-    <label class="field"><span>Backdrop</span><select id="backdrop"></select></label>
-    <label class="field inline"><span>Backdrop strength</span>
-      <input type="range" id="backdrop-opacity" min="0" max="100" step="5"></label>
-    <label class="field" id="county-field" hidden><span id="county-label">Sheet</span>
-      <select id="county"></select></label>
-    <p class="note" id="backdrop-note" hidden></p>
-    <p class="note warnnote" id="historic-note" hidden></p>
-
-    <!-- TEMPORALITY. Not a caption promising dates later: the real control, with its
-         real stops, one of which is reachable. A map of rivers under a title ending
-         "Temporally", with no time control at all, invites exactly the inference the
-         whole repository is written to prevent. -->
-    <div class="field" id="epochs">
-      <span>Epoch</span>
-      <div class="steps" id="epoch-steps"></div>
-      <p class="note" id="epoch-note"></p>
-    </div>
-
-    <label class="field"><span>Colour the network by</span>
-      <select id="theme">
-        <option value="reach">whether it reaches tidal water</option>
-        <!-- Removed by viewer.js when the tiles do not carry `reaches_sea`, rather than
-             left to paint a flat map that looks like a data fault. -->
-        <option value="seareach">tidal water and the sea, cross-tabulated</option>
-        <option value="form">form — river, canal, lake, tidal</option>
-        <option value="origin">whose geometry it is</option>
-        <option value="scope">why it is in scope</option>
-        <option value="lake">lakes, named and unnamed</option>
-      </select></label>
-  </section>
-
-  <section class="block">
-    <h2>Layers</h2>
-    <div id="layers"></div>
-  </section>
-
-  <!-- Collapsed by default: it is a list of 334 and it was pushing the layers, which
-       are what most readers came for, below the fold. -->
-  <details class="block" id="basin-block">
-    <summary><h2>Basins <span class="hint">least reaching the sea first</span></h2></summary>
-    <input type="search" id="basin-filter" placeholder="Filter by name…">
-    <ul id="basin-list" class="rows"></ul>
-  </details>
-
-  <!-- Hidden unless the audit actually published findings; an empty list headed
-       "The audit's own findings" reads as "the audit found nothing", and it found 232.
-       Collapsed for the same reason the basin list is: it is a long list, and it was
-       pushing the layer switches — what most readers came for — below the fold. -->
-  <details class="block" id="findings-block" hidden>
-    <summary><h2>The audit's own findings <span class="hint">worst first</span></h2></summary>
-    <select id="finding-kind"></select>
-    <ul id="finding-list" class="rows"></ul>
-  </details>
-
-  <footer>
-    <button type="button" id="copy-link">Copy a link to this view</button>
-    <p class="note" id="copied" hidden></p>
-    <p class="note links">
-      <a href="../" target="_blank" rel="noopener">About this project</a> ·
-      <a href="../epochs" target="_blank" rel="noopener">Why these dates</a> ·
-      <a href="https://github.com/docuracy/REWT" target="_blank" rel="noopener">Code on GitHub</a> ·
-      <!-- A button, not an <a href="#">: this page keeps its whole state in the hash,
-           and a link to "#" would overwrite the reader's view with an empty one on any
-           path where preventDefault did not run first. -->
-      <button type="button" class="linkish" id="open-about">How to read this map</button>
-    </p>
-  </footer>
+  <p class="note" id="status">Loading the network…</p>
+  <p class="note">Flow is estimated from modern rainfall (1961 to 1990), not the climate of the time, and
+    ignores weirs, mills and water meadows. Fen and Levels values are low confidence. A basin that drains
+    through Scotland carries only the part that falls in England and Wales. Click a stretch for its
+    values. <a href="../limitations">Caveats and limitations</a> · <a href="../flow">How flow is
+    estimated</a> · <a href="../">Home</a></p>
 </aside>
-
 <div id="map"></div>
-<div id="legend"></div>
-<!-- The drawer handle. Present at every width and hidden by CSS above 720px,
-     rather than created in script: a control that only exists once JavaScript
-     has run is a control that is missing exactly when the page is struggling. -->
-<button id="panel-toggle" type="button" aria-controls="panel" aria-expanded="false"
-        hidden>Panel</button>
-
-<!-- The loading state. Painting 195,690 links takes long enough that a reader cannot
-     tell a slow map from a broken one, and twenty seconds of a blank country is
-     indistinguishable from a crash. -->
-<div id="loading"><div class="spin"></div><p id="loading-what">Fetching the network…</p></div>
-
-<div id="about" hidden>
-  <div class="sheet">
-    <button type="button" id="about-close" aria-label="Close">×</button>
-    <div id="about-body"></div>
-  </div>
-</div>
-
-<!-- Classic scripts, so both arrive as globals. pmtiles' ESM build has a bare `fflate`
-     import that no bundler-less page can resolve; maplibre is loaded the same way for
-     consistency and because the order matters — the protocol must be registered
-     before any style referencing it is created. -->
+<div id="fallback" hidden></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"
         integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj"
         crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.0.6/dist/pmtiles.js"
         integrity="sha384-4sbA4B4Oqxkzs6apu8HaZcGrL3BySmt0tO/LQf6al3hkgq8ijZFxkTkvxxZZ/3PU"
         crossorigin="anonymous"></script>
-<script type="module" src="viewer.js"></script>
+<script src="viewer.js"></script>
 </body>
 </html>

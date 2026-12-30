@@ -227,7 +227,7 @@ def test_events_load_from_a_git_ref_and_a_directory(tmp_path):
 
 
 def test_open_mode_never_reads_restricted_evidence_and_full_splits_a_waterway(net):
-    """the restricted set is the only restricted source. Hand both modes a frame in which it calls
+    """The restricted set is the only restricted source. Hand both modes a frame in which it calls
     the canal a river navigation: the open verdicts must not move, and the full ones must
     split the waterway, keeping the aqueduct stretch as cut."""
     key = P.waterways(net)

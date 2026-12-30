@@ -365,8 +365,8 @@ the open-ended category with everything else documentary.
 
 | strand | count | who |
 |---|---|---|
-| the c.1550 network, connected | 115,829 links, 6 (0.1 km) without a route to the sea | nearly done |
-| modern network repair | 1,600 corrections applied, 1,038 dead ends outstanding | in house |
+| the c.1550 network, connected | 115,806 links, every one with a route to the sea | done |
+| modern network repair | first-stage figures (8 December 2026): 1,600 corrections, 1,038 dead ends; the c.1550 network has none | done in the c.1550 network |
 | *Old Course* / *New Cut* traces | ~274 places | in house, ~6 days |
 | reservoir valleys | count not yet earned; 165 impounding reservoirs inventoried | in house or volunteers, months |
 | mill channels | ~4,068 places | volunteers, or publish undated |

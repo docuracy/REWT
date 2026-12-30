@@ -3,7 +3,7 @@
 Every source here is read as it lies under `data/`, and each row it yields says whether
 it may leave `data/`:
 
-- **the restricted set's waterways** (restricted deposit, D-117): read from `data/raw/restricted_set/`, the
+- **The restricted set's waterways** (restricted deposit, D-117): read from `data/raw/restricted_set/`, the
   three national tracings and the fourth ID-only one, joined to `canalsattributes` in the
   TimeSlices database (read with `mdb-export`). **Restricted**: nothing derived from it
   may be committed, put under `docs/` or `published/`. Used only in the `full` mode.
@@ -46,7 +46,7 @@ GAZETTEERS = ROOT / "data" / "interim" / "canal-dates-draft.csv"
 
 OPEN_OHM = {"CC0", "CC BY (NLS)"}
 
-# the restricted set's WATERWAY_TYPE, read as what the navigation was. A river type is a river
+# The restricted set's WATERWAY_TYPE, read as what the navigation was. A river type is a river
 # made navigable; a canal type is a navigation built as a channel. Neither says what the
 # bed had been before, which is why a canal type is not by itself `cut` where a river
 # course lies lost beside it.
@@ -70,22 +70,22 @@ def _samples(lines: np.ndarray, step: float = 20.0) -> tuple[np.ndarray, np.ndar
     return shapely.line_interpolate_point(lines[owner], frac, normalized=True), owner
 
 
-# --------------------------------------------------------------------------- the restricted set
+# --------------------------------------------------------------------------- The restricted set
 
 
 def restricted_set_available() -> tuple[bool, str]:
     missing = [f for f in RESTRICTED_SET_FILES.values() if not (RESTRICTED_SET / f).exists()]
     if missing:
-        return False, f"the restricted set's tracings are not under {RESTRICTED_SET}: {missing[0]}"
+        return False, f"The restricted set's tracings are not under {RESTRICTED_SET}: {missing[0]}"
     if not RESTRICTED_SET_DB.exists():
-        return False, f"the restricted set's attribute database is missing: {RESTRICTED_SET_DB}"
+        return False, f"The restricted set's attribute database is missing: {RESTRICTED_SET_DB}"
     if shutil.which("mdb-export") is None:
         return False, "mdb-export (mdbtools) is not installed, so canalsattributes cannot be read"
     return True, ""
 
 
 def restricted_set_lines():
-    """the restricted set's lines, deduplicated, with their attributes and a class each:
+    """The restricted set's lines, deduplicated, with their attributes and a class each:
     `canal`, `river`, `converted` (a river course turned into a canal) or `unattributed`.
     Restricted (D-117): the frame never leaves this process except under `data/`."""
     import geopandas as gpd
@@ -140,7 +140,7 @@ def restricted_set_evidence(lines: np.ndarray, names: list[str], every_line: np.
                       sat=None, within: float = 50.0, lost_share: float = 0.25,
                       lost_within: float = 1000.0) -> pd.DataFrame:
     """Per line of `lines` (the canal-set edges, EPSG:27700): the share of 20 m samples
-    within `within` metres of a the restricted set line of each class, the restricted set's verdict for it, and
+    within `within` metres of a restricted-set line of each class, the restricted set's verdict for it, and
     the opening year of the best-matching canal record.
 
     `every_line` is the whole network, used to find the restricted set river lines that today's

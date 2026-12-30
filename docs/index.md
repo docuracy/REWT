@@ -35,9 +35,9 @@ read before the data is used. Three matter most:
 | links | 115,806 |
 | length | 93,806 km |
 | outlets to the sea | 892 |
-| links with no route to the sea | 11 (1.2 km), being looked at |
-| hand-traced links | 1,566 (1,396 km) |
-| joins across gaps in the survey | 217 (24 km) |
+| links with no route to the sea | 0 |
+| hand-traced links | 1,568 (1,395 km) |
+| joins across gaps in the survey | 216 (24 km) |
 | links still drawn as canal | 250 (197 km) |
 | links whose surveyed direction is reversed | 303 (155 km) |
 
@@ -78,8 +78,7 @@ work](epochs), and none has been built.
 | [Sources](sources) | every dataset registered, its licence, and the credit it requires |
 | [Background](background) | the proof of concept that came before |
 
-[The map viewer]({{ '/viewer/' | relative_url }}){:target="_blank" rel="noopener"} shows the **modern** network that this one is built from, in an earlier
-build. It does not show the c.1550 network or its flows.
+[The map]({{ '/viewer/' | relative_url }}){:target="_blank" rel="noopener"} shows the c.1550 network, each stretch drawn by its estimated mean annual flow.
 
 ---
 

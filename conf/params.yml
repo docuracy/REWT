@@ -486,8 +486,8 @@ precanal:
   # D-121. "The stream passes under the canal": where the canal cut the water is joined
   # to the nearest place, this close, where the same canal met water that connects.
   under_within_m: 100
-  # D-121, the restricted set's waterways (full mode only). A canal-set edge is on a the restricted set line
-  # when half its 20 m samples are within `restricted_set_within_m` of one. A the restricted set river
+  # D-121, the restricted set's waterways (full mode only). A canal-set edge is on a restricted-set line
+  # when half its 20 m samples are within `restricted_set_within_m` of one. A restricted-set river
   # line commented as bypassed by a canal of the edge's own name, with more than
   # `lost_share` of it more than `restricted_set_within_m` from today's network, is a river
   # course that canal replaced, and canal edges within `replaced_within_m` of it are

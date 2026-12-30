@@ -3397,7 +3397,7 @@ and missed the thematic half, which is where all the variance is — while makin
 that a label must carry its population.
 
 **It reverses the comparison it was raised to test.** Against the network as a whole
-the restricted set is slightly coarser. Against OS canals — the nearest thematic match for a
+The restricted set is slightly coarser. Against OS canals — the nearest thematic match for a
 navigable-water corpus — the restricted set at 62.8 m is about **twice as fine** as the modern product
 at 121.9 m. The remaining hole is that the restricted set's own corpus cannot yet be split into canal
 and improved river: that classification lives in `canalsattributes` in the deposit's Access
@@ -4710,7 +4710,7 @@ from a source that may not be redistributed is a check, not an export.
 *2026-12-07.* Decided by Stephen: "We're not going to redistribute except as a its owner
 publication, and use of the restricted set's data is approved. Yes, use OHM."
 
-the restricted set's deposit may be used to say what each canal or cut was, where it ran and when it
+The restricted set's deposit may be used to say what each canal or cut was, where it ran and when it
 was made. **Until a publication by its owner, nothing taken from it goes into this repository,
 the tracer's task files or the published site**, all of which are public: it stays in
 `data/` (ignored). OpenHistoricalMap is used under the licence of each element: its 2013
@@ -4721,7 +4721,7 @@ clause 5) forbids using online tools, generative AI included, in connection with
 collection without written permission. Whether it binds this copy is not established. No
 further AI processing of the restricted set's data until Stephen has settled it.
 
-**Settled, same day.** Stephen works for its owner and reports its permission for this use.
+**Settled, same day.** Stephen reports the owner's permission for this use.
 Processing resumes. Publication is unchanged: nothing from the deposit goes anywhere public.
 
 ---
@@ -4871,7 +4871,7 @@ aqueduct or portal elsewhere on the waterway; nothing else depending on it (the 
 topological test, with the "needed once other cuts are out" check kept); otherwise
 `undetermined`. A waterway whose edges differ is reported as stretches, each named for
 its lowest link id. A fifth verdict, `replaced`, is kept in the network: a canal that took
-a river's course, shown by a the restricted set river line commented as bypassed by a canal of that
+a river's course, shown by a restricted-set river line commented as bypassed by a canal of that
 name and now largely off the network.
 
 **A navigation's name no longer makes it `adapted`.** On canal form OS draws a
@@ -4881,7 +4881,7 @@ The name now leaves them `undetermined`.
 **Two modes.** `open` reads only open evidence: OS names and form, the Trust's
 structures, the topology, OpenHistoricalMap ways under CC0 or CC BY (NLS), and the
 public-domain or OGL gazetteer rows of `data/interim/canal-dates-draft.csv`. `full` adds
-the restricted set (D-117) and OHM's CC BY-SA ways. Every verdict and date carries a `restricted`
+The restricted set (D-117) and OHM's CC BY-SA ways. Every verdict and date carries a `restricted`
 flag; `open` asserts it is never set. Outputs are in `data/interim/precanal/<mode>/`
 (`edges.csv`, `stretches.csv`, `waterways.csv`, `joins.csv`, `traced.csv`, `checks.csv`).
 `docs/trace/tasks/severed.json` is made in `open` mode by `tools/tracer/gen_severed.py`,
@@ -5022,7 +5022,7 @@ the D-120 build.
 ## D-123 — Site off; the tracer runs locally with the restricted set; the target is before Exeter
 
 **8 December 2026.** Stephen: "Let's switch off the public web site, it's making life
-difficult. the restricted set's data can then go up there." And: "Let's aim for pre-Exeter as our
+difficult. The restricted set's data can then go up there." And: "Let's aim for pre-Exeter as our
 target date, as the model will then cover most of the pre-modern era. The early channeling
 of the Fens and Levels is a complication we can defer. We'll be able to switch Exeter and
 the later works after we have our base framework."
@@ -5031,7 +5031,7 @@ the later works after we have our base framework."
 `site-after-release.yml` are disabled. `bin/trace` serves the tracer from this machine.
 The links to the site in the documents no longer resolve.
 
-**the restricted set.** The tracer's canal list is now made from the full evidence (96 tasks, from
+**The restricted set.** The tracer's canal list is now made from the full evidence (96 tasks, from
 44), and is committed. "Up there" is read as the private repository, there being no site.
 Only the derived list goes up: the restricted set's files stay in `data/raw/`. This reverses the
 "nothing restricted-set-derived is committed" of D-117 and D-118 for one folder,
@@ -5103,7 +5103,7 @@ editor over the full modern network (sea excluded), served only by `bin/trace`. 
 changes: `tools/tracer/DESIGN-D125.md`.
 
 * Tools (as `beat`): draw (T), realign (R), split (S), delete (D), autojoin at nodes and
-  mid-link, undo (Ctrl+Z, a `withdraw`). the restricted set-flagged canals and reservoirs are
+  mid-link, undo (Ctrl+Z, a `withdraw`). restricted-set-flagged canals and reservoirs are
   highlighted; P marks a stand-in (acceptable proxy), X removes, U unreviews. By default a
   flagged link not marked a proxy counts as removed for connectedness (policy selector).
 * OHM channels: a separate, unlinked, hideable layer (O); clicking adopts a section.
@@ -5305,11 +5305,11 @@ are unchanged. Not done: an upstream tidal limit from heights against mean high 
 
 - **Tidal split** (`tools/flowmodel/postprocess.py`): a link that crosses the edge of OpenMap Local `tidal_water` (30 m) once, with 30 m or more each side, is cut there (1,307 links; 169 that cross more than once are left whole). Children are `<id>~s1`, `~s2`, with `split_from`. New nodes take an interpolated height (sigma 6 m). Run after `flow.py`, before the flow model.
 - **Permanent ids** are issued by the same step with `--write-ledger LABEL`, at a release only.
-- **Lost waterways queue** (restricted, D-117): the restricted set lines dated 1600 or earlier, or undated, not within 150 m of any line of the network (102, 503 km). A the restricted set date of 1600 is his earliest slice, not an opening date. Served only with `bin/trace --lost` (or full mode). the restricted set and Oksanen guides (purple dashes, teal dots) are drawn only then. Oksanen (CC BY 4.0, confirmed on ADS 27 Dec) is used for flags and guides, never his geometry in the release.
+- **Lost waterways queue** (restricted, D-117): the restricted set lines dated 1600 or earlier, or undated, not within 150 m of any line of the network (102, 503 km). A restricted-set date of 1600 is his earliest slice, not an opening date. Served only with `bin/trace --lost` (or full mode). The restricted set and Oksanen guides (purple dashes, teal dots) are drawn only then. Oksanen (CC BY 4.0, confirmed on ADS 27 Dec) is used for flags and guides, never his geometry in the release.
 - **Natural England Ancient Woodland** (OGL): attribution kept verbatim in the credits, which names Getmapping/Bluesky, the Woodland Trust and Landmark ("All rights reserved"). Only per-link fractions are derived; no polygons are published. Owner chose option A (27 Dec): accept Natural England's own OGL declaration and keep the floor.
 
 - **Drain hint** (tracer): a channel that drains and has "drain" in its name is drawn pink over the blue; a hint to remove, nothing is decided by it.
-- **Drains, sewers, dykes** (tracer): names with drain, sewer, dyke or dike draw pink where the water drains. Remove takes the whole connected run of such links in one edit (Shift-click takes one). With `--lost`, a link lying along a the restricted set line dated before 1600 (his 1600 is an earliest slice, not a date) or one of Oksanen's pre-1348 courses gets a purple or teal casing, and is left out of a run: early evidence, look first.
+- **Drains, sewers, dykes** (tracer): names with drain, sewer, dyke or dike draw pink where the water drains. Remove takes the whole connected run of such links in one edit (Shift-click takes one). With `--lost`, a link lying along a restricted-set line dated before 1600 (his 1600 is an earliest slice, not a date) or one of Oksanen's pre-1348 courses gets a purple or teal casing, and is left out of a run: early evidence, look first.
 
 - **Adopting Oksanen's lines** (tracer): with his layer on, a click on one of his courses where no link of ours lies adopts that whole part, one at a time (`adopt` with `ohm_id` `oks:<class><row>-<part>`; origin `adopted`, labelled "adopted (Oksanen 2019, CC BY 4.0)" in the exports). They are attributed (source `oksanen_navigation`), kept in the release and not listed for retracing. Where a line coincides exactly with the restricted set's, the owner retraces it instead of adopting it.
 - **Lost waterways: Reviewed** (`review` with `feature_id` `lost:<n>`, verdict `done`) takes an item off the queue without editing; `unset` puts it back.
