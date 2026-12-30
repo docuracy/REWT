@@ -100,13 +100,17 @@ function start() {
       status.textContent = ''; });
 
   // The notional sailing route round Britain, and a curve from each river outlet out to it (route.geojson).
-  const ROUTE_LAYERS = ['route-connectors', 'route-line'];
+  const ROUTE_LAYERS = ['route-snap', 'route-channels', 'route-line'];
   map.on('load', () => {
     map.addSource('route', { type: 'geojson', data: 'route.geojson' });
-    map.addLayer({ id: 'route-connectors', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'connector'],
-      layout: { visibility: 'none' }, paint: { 'line-color': '#b4541a', 'line-width': 0.8, 'line-opacity': 0.7 } });
+    map.addLayer({ id: 'route-snap', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'snap'],
+      layout: { visibility: 'none' }, paint: { 'line-color': '#b4541a', 'line-width': 1, 'line-dasharray': [1, 2], 'line-opacity': 0.8 } });
+    map.addLayer({ id: 'route-channels', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'channel'],
+      layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#b4541a', 'line-opacity': 0.85,
+        'line-width': ['interpolate', ['linear'], ['get', 'mouths'], 1, 0.8, 5, 1.6, 20, 3, 80, 5] } });
     map.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'route'],
-      layout: { visibility: 'none' }, paint: { 'line-color': '#b4541a', 'line-width': 2.2, 'line-dasharray': [3, 2] } });
+      layout: { visibility: 'none' }, paint: { 'line-color': '#7a3a10', 'line-width': 1.6, 'line-dasharray': [3, 2] } });
   });
   const set = (id, fn) => document.getElementById(id).addEventListener('change', (e) => fn(e.target.checked));
   const repaint = () => LAYERS.forEach((l) => {

@@ -5360,3 +5360,7 @@ Output `docs/viewer/route.geojson` (about 340 kB, committed). Not the H3 constru
 validation against recorded voyages; the penalty constants (`NEAR_LAND`, `FAR_KM`) are judgement values.
 31 of 892 outlets are not joined. The navigability profile (docs/evidence.md) is exploratory: a logistic
 regression on area, fall and distance to tide, with documentary searches by web only.
+
+### D-136 addendum — a shared-channel network replaces the connectors (30 Dec 2026)
+
+The independent connectors crossed land in 384 of 861 cases because 730 of 892 outlets lie inside Boundary-Line's land (tidal rivers are land there) and were joined to the nearest water by a straight segment. `tools/router/sea_network.py` replaces them: OS Open Map Local `tidal_water` (OGL) is added as water, with gaps under 40 m closed for bridges; fine cells (10 m) only in tidal water and 100 m elsewhere; one multi-source Dijkstra from the outer bound, then discount of used cells and repeat, so mouths share trunks. Outlets are on water, within 100 m, snapped and flagged (drawn as `snap`), or listed in `data/interim/route/unattached.json` (none). Output `docs/viewer/route.geojson` (route, channel with `mouths` and `trunk`, snap). Independent gate: 5.2 km of 6,186 km over raw land (91 lines, worst 369 m). Known faults: an out-and-back spur into the Wash from the loop's start cell; 33 km of snap over land; 45-degree legs; the discount is a chosen number; tidal polygons are modern. The Routing page became Navigation (rivers and coast); journey times from eRutter are planned, not built.

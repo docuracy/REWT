@@ -176,7 +176,7 @@ computable, down one river, along the coast and up another. That is the journey 
 express.
 
 **The coastal half of that journey has its own page.** This section gives the sea a
-geometry so that a river mouth has something to end on. The [routing surface](routing)
+geometry so that a river mouth has something to end on. The [routing surface](navigation#the-coast-a-notional-sailing-route)
 decides which water a passage may cross at all, on sight of land. That is geometry, not
 history, and anyone can re-derive it from a height and one formula.
 

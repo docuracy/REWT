@@ -512,33 +512,7 @@ can be routed first.
 
 What follows is the open evidence that bears on it.
 
-### What the navigable rivers have in common
-
-Oksanen's heads of navigation (249 points) can be set against the network to ask what the rivers they mark have in common. 237 of the 249 fall within 500 m of a link. Taking the 125 non-tidal heads on directly evidenced courses, the head of navigation typically lies where:
-
-- the catchment is about **195 km²** (the middle half runs from 52 to 925 km²), with a mean annual flow near **1.5 m³/s**;
-- the **fall downstream** is about **0.4 m per km** over the next ten kilometres, against 3.5 m per km for the median non-tidal link and 1.2 m per km for links draining 50 km² or more;
-- the distance to the tide matters little.
-
-A logistic regression over the 34,077 links draining 5 km² or more, with navigated courses as the positive class, gives the same picture. Catchment area counts for navigability, fall counts against it, and distance to the tide adds almost nothing. Scored on rivers held out of the fit, it separates navigated from unnavigated links with an AUC of **0.97**. That figure is flattering: it mostly says that big, slow rivers were navigated and small, fast ones were not. The model does not know about weirs, mills, shoals or politics, and it is trained on a record of where navigation was *noticed*, not on where it happened.
-
-The same model can be turned round to list reaches that look like navigated rivers but carry no evidence in Oksanen. There are 778 such links (1,127 km) on 37 rivers with at least 8 km of candidate reach. For 26 of those reaches a search was made for documentary evidence before 1550, ignoring weirs and bridges. It was a web search and not an archive search, so *none found* means only that.
-
-| Reach | What was found |
-| --- | --- |
-| Great Ouse, Huntingdon to St Ives | Complaints of 1287 and 1370 that boats and ships could no longer pass, quoted on a secondary page whose sources are not given. Nothing above Huntingdon. |
-| Derbyshire Derwent, Trent to Derby | A charter of 1204 said to grant navigation rights (the text found does not say the river was navigable), and a grant of 1378 to build a boat that has been criticised as evidence. Mills at Borrowash from 1268 are said to have ended it by about 1350. Contested. |
-| Ure, Boroughbridge downward | Lead moved "by land and water" from Boroughbridge to York in 1365, on a local-history page that does not name the river. Nothing from Ripon. |
-| Welland, Stamford to Spalding | A county record asserts that it was navigable to Stamford in the Middle Ages, with no date. The Act of 1571 says mills had stopped it. |
-| Nene, Peterborough to Wansford | Wine sent from Peterborough to Cambridge by water in 1258, which shows only that Peterborough was on a water route. |
-| Yorkshire Derwent, to Sutton | A commission of 1462 to mend the river from the Ouse to Sutton, from which navigability is inferred. |
-| Mole, Leatherhead to the Thames | A manor said to have bought a boat of about 16 m in the late thirteenth century, from a Wikipedia footnote that has not been traced. |
-| Teifi, Cardigan; Tywi, Carmarthen; Great Eau, Saltfleet | Medieval harbours at the mouths. Nothing found upstream. |
-| Hampshire Avon, Salisbury to Christchurch | A commission of 1535 to clear weirs, whose purpose is inferred; an order of 1592 refers to boats. |
-| Rye, Irwell, Thame, Medway above Maidstone | A single undated or generic statement each, none a dated record. |
-| Soar, Nidd, Wey, Loddon, Dove, Till, Eden, Waveney, Stour (Suffolk), Tees above Yarm, Avon (Warwickshire), Mersey, Weaver | Nothing found before 1550. Several have an Act or a patent of the seventeenth or eighteenth century. |
-
-**What to make of it.** The rivers that fit the profile and have no record are mostly rivers whose navigation was first improved by Act of Parliament in 1630 to 1730, which is a late date and not evidence that they could not carry a boat earlier. The profile finds the plausible reaches; it cannot say that they were used. The reaches with weak leads (the Ouse above Huntingdon, the Nene, the Welland, the Derwent) are the ones worth taking to the Patent and Close Rolls.
+What the navigable rivers have in common, and which rivers fit the profile without any evidence, is on the [Navigation](navigation) page.
 
 ### Before 1348
 

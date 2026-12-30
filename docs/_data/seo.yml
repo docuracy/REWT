@@ -31,9 +31,9 @@
 "/tracer":
   title: "The tracer: drawing lost river channels from historic Ordnance Survey maps"
   description: "How hand-traced river lines were drawn over the first-edition six-inch Ordnance Survey maps, with snapping to the ink, names, and a record of every edit."
-"/routing":
-  title: "Routing at sea: sight of land and the coast of England and Wales"
-  description: "Planned work on how far a sailor could see land, using a hexagonal grid, to join river mouths to a notional sailing route round the coast of Britain."
+"/navigation":
+  title: "Navigation: what made rivers navigable, and a notional sailing route round Britain"
+  description: "The size and fall of the rivers that carried boats before 1348, the rivers that fit that profile without evidence, and a notional coastal route that keeps land in sight."
 "/sources":
   title: "Sources, licences and credits for the REWT river dataset"
   description: "Every dataset registered with the project, with its licence and the credit it requires, including Ordnance Survey, rainfall, terrain and the National Library of Scotland maps."
