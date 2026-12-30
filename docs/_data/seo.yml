@@ -1,0 +1,54 @@
+# What a search result says about each page: a plain title and a description of 100 to 185 characters,
+# in the words a reader would search for. Keyed by the page's public path. A page not listed here is left
+# out of the sitemap.
+"/":
+  title: "REWT: rivers of England and Wales before the canals (c.1550), open dataset"
+  description: "An open map and dataset of the rivers of England and Wales as they stood before the canals and reservoirs, with an estimated mean flow for every stretch."
+"/limitations":
+  title: "Limitations of the c.1550 river network of England and Wales"
+  description: "What the reconstructed network of English and Welsh rivers does not know: assigned directions, modern rainfall, missing mills and weirs, and how well it matches gauges."
+"/flow":
+  title: "How river flow is estimated for every stretch of England and Wales"
+  description: "How mean annual river flow is worked out for each link of the c.1550 network from drainage area and rainfall, what the data files contain, and which figures to trust."
+"/aims":
+  title: "Aims of the REWT project: a river network of England and Wales over time"
+  description: "Why the project rebuilds the rivers of England and Wales before the canals, what it will and will not do, and how a series of dated networks could follow."
+"/methodology":
+  title: "Methodology: building a river network that water can follow to the sea"
+  description: "How the modern Ordnance Survey river network was repaired, how canals and reservoirs were taken out, and how the c.1550 network was checked from every stretch to the sea."
+"/evidence":
+  title: "Evidence and sources for medieval and early modern rivers of England and Wales"
+  description: "The maps, surveys, registers and licences behind the reconstruction of English and Welsh rivers: what was used, what was rejected, and what each source can date."
+"/regions/":
+  title: "Regional landscapes: Fens, Humber, Somerset Levels and other river regions"
+  description: "Regional notes on rivers that were changed by drainage, navigation and reservoirs in the Fens, the Humber basin, the Somerset Levels and elsewhere in England and Wales."
+"/epochs":
+  title: "Temporality: how dated river networks of England and Wales could follow c.1550"
+  description: "How a series of dated river networks could follow the c.1550 network, with the phases of change from medieval mills and water meadows to canals, reservoirs and drainage."
+"/scale":
+  title: "Scale of the work: canals, reservoirs and mill channels in England and Wales"
+  description: "How many canals, reservoirs and mill channels the reconstruction deals with, what has been traced by hand, and what remains to be done."
+"/tracer":
+  title: "The tracer: drawing lost river channels from historic Ordnance Survey maps"
+  description: "How hand-traced river lines were drawn over the first-edition six-inch Ordnance Survey maps, with snapping to the ink, names, and a record of every edit."
+"/routing":
+  title: "Routing at sea: sight of land and the coast of England and Wales"
+  description: "Planned work on how far a sailor could see land, using a hexagonal grid, to join river mouths to a notional sailing route round the coast of Britain."
+"/sources":
+  title: "Sources, licences and credits for the REWT river dataset"
+  description: "Every dataset registered with the project, with its licence and the credit it requires, including Ordnance Survey, rainfall, terrain and the National Library of Scotland maps."
+"/background":
+  title: "Background: from the Premodern Rivers proof of concept to REWT"
+  description: "How a three-day commission for a river map for Domesday mapping became a rebuilt network, and what the earlier Premodern Rivers work established."
+"/regions/fens":
+  title: "The Fens before drainage: rivers of the Fenland basin reconstructed"
+  description: "What the Fenland rivers looked like before the seventeenth-century drainage, what is known of their courses, and how the reconstructed network treats the Fens."
+"/regions/humber":
+  title: "The Humber basin before drainage and canals: Don, Trent, Ouse and Hatfield Chase"
+  description: "Rivers of the Humber basin before the great drainage schemes and canals, including the Don at Hatfield Chase, and how the reconstruction handles their changes."
+"/regions/somerset":
+  title: "The Somerset Levels: rivers, moors and drainage before the canals"
+  description: "The rivers of the Somerset Levels and Moors as they were before later drainage and navigation, and what is known of their lost and changed courses."
+"/regions/other":
+  title: "Other river regions of England and Wales changed by drainage and navigation"
+  description: "Notes on the rest of England and Wales: the Norfolk Broads, the Trent valley, Romney Marsh, the Hull valley and the Lancashire mosses, where rivers were moved, embanked or drained."

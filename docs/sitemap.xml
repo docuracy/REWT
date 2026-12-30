@@ -1,0 +1,11 @@
+---
+layout: null
+sitemap: false
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{%- for entry in site.data.seo %}
+  <url><loc>{{ entry[0] | absolute_url }}</loc></url>
+{%- endfor %}
+  <url><loc>{{ '/viewer/' | absolute_url }}</loc></url>
+</urlset>
