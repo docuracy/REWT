@@ -182,7 +182,7 @@ Hand-traced lines were drawn by eye with reference to the Ordnance Survey six-in
 
 ## Later work
 
-The its owner navigable-waterways GIS (Max the restricted set) exists, and a future goal is to incorporate it, extending this network in due course into a temporal network model. Nothing from it is included here.
+The CAMPOP navigable-waterways GIS (Max Satchell) exists, and a future goal is to incorporate it, extending this network in due course into a temporal network model. Nothing from it is included here.
 
 ## Contact
 
