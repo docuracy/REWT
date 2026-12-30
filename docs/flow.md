@@ -32,7 +32,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 ## The files
 
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
-`nodes` layer. It has 115,806 links (93,806 km) and 114,927 nodes, 892 of which are outlets.
+`nodes` layer. It has 115,809 links (93,811 km) and 116,238 nodes, 892 of which are outlets.
 
 The files are deposited in an archive, [doi:10.5281/zenodo.25794529](https://doi.org/10.5281/zenodo.25794529){:target="_blank"} for this edition. The concept DOI, [10.5281/zenodo.22248272](https://doi.org/10.5281/zenodo.22248272){:target="_blank"}, always resolves to the newest edition; a result computed from this one should cite the edition's own DOI.
 
@@ -309,3 +309,5 @@ gauge's values are published here.
 The hand-traced lines are released under [Creative Commons Attribution-NonCommercial 4.0](https://creativecommons.org/licenses/by-nc/4.0/){:target="_blank"} (CC BY-NC 4.0). Every other line carries the licence of the survey it comes from, listed below, and every link says which it is (`origin`), so the traced lines can be left out by anyone who needs a release free of the non-commercial condition.
 
 The hand-traced lines were drawn by eye with reference to the Ordnance Survey six-inch first-edition maps, courtesy of the [National Library of Scotland](https://maps.nls.uk/). No map image is reproduced.
+
+The eastward branch of the old Don, from Stainforth past Thorne, is not on the survey. Its course follows the description in the transcript of William White's *History, Gazetteer and Directory of the West Riding of Yorkshire* (1837), entry for Thorne, published by [GENUKI](https://www.genuki.org.uk/big/eng/YKS/WRY/Thorne/Thorne37){:target="_blank"}: the Don divided at Stainforth, one channel going by Seadike bank to Tudworth and another passing close to Thorne, the two uniting to form the old Don, which flowed by Crowle, Eastoft, Haldenby and Fockerby to the Trent at Adlingfleet. The text is cited, not reproduced; the line itself was traced over the maps.

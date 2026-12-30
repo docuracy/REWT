@@ -83,7 +83,7 @@ OS Open Rivers input is pinned.
 
 ## Status
 
-**An early release.** The c.1550 network is built: 115,806 links, 93,806 km, 892 outlets, and every link
+**An early release.** The c.1550 network is built: 115,809 links, 93,811 km, 892 outlets, and every link
 has a route to the sea. Each link carries an estimated mean annual flow and a confidence. It is imperfect,
 and its faults are listed in [caveats and limitations](docs/limitations.md), which should be read before
 the data is used. Flow is a plausibility check against modern gauges, not a calibration: the gauges

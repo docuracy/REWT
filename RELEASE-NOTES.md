@@ -15,8 +15,8 @@ historic maps, and a few gaps in the survey were joined.
 "c.1550" is a label for the state of things before the canals and reservoirs. Almost no evidence from
 before 1565 is held, and this is not a dated reconstruction.
 
-- 115,806 links, 93,806 km, 892 outlets; every link has a route to the sea
-- 1,568 hand-traced links (1,395 km), 216 joins across gaps in the survey (24 km), and 141 links adopted
+- 115,809 links, 93,811 km, 892 outlets; every link has a route to the sea
+- 1,571 hand-traced links (1,400 km), 216 joins across gaps in the survey (24 km), and 141 links adopted
   from Oksanen's pre-1348 navigable courses (CC BY 4.0)
 - 3,147 links are marked as managed water (drains, sewers, dykes, the great Fen cuts, the low Gwent Levels)
 - 294 links (152 km) run against the surveyed direction, and are flagged
@@ -32,7 +32,7 @@ can be improved by others, so its faults are listed rather than hidden.
 
 - Weirs, mills and water meadows are not modelled.
 - The Fens and the Levels have had their modern drains taken out and old courses traced in; links still named
-  as drains, sewers or dykes, and the low Gwent Levels, are low confidence (10,383 links in all).
+  as drains, sewers or dykes, and the low Gwent Levels, are low confidence (10,386 links in all).
 - Flow is mean annual flow from drainage area and 1961-1990 rainfall (HadUK-Grid), less evaporation by
   Turc's formula. It is not the climate or the land use of c.1550. There is no abstraction, pumping or regulation.
 - Water is split equally at the 458 places where a channel divides. This is a placeholder.
@@ -70,6 +70,9 @@ so a release without them can be made by leaving them out. The credits each sour
 [docs/flow.md](docs/flow.md) and on the Sources page of the site. Hand-traced lines were drawn by eye with
 reference to the Ordnance Survey six-inch first-edition maps, courtesy of the National Library of Scotland; no map
 image is included.
+The eastward branch of the old Don past Thorne follows the description in White's *History, Gazetteer and
+Directory of the West Riding of Yorkshire* (1837), as transcribed by GENUKI
+(https://www.genuki.org.uk/big/eng/YKS/WRY/Thorne/Thorne37); the text is cited, not reproduced.
 
 ## Later work
 

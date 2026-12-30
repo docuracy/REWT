@@ -32,11 +32,11 @@ read before the data is used. Three matter most:
 
 | | |
 |---|---:|
-| links | 115,806 |
-| length | 93,806 km |
+| links | 115,809 |
+| length | 93,811 km |
 | outlets to the sea | 892 |
 | links with no route to the sea | 0 |
-| hand-traced links | 1,568 (1,395 km) |
+| hand-traced links | 1,571 (1,400 km) |
 | joins across gaps in the survey | 216 (24 km) |
 | links still drawn as canal | 250 (197 km) |
 | links whose surveyed direction is reversed | 294 (152 km) |
