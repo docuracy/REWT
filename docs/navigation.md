@@ -33,7 +33,7 @@ The same model can be turned round to list reaches that look like navigated rive
 
 ## The coast: a notional sailing route
 
-**The coast is treated as a network of deep channels between river mouths, inside an outer bound that keeps land in sight.** It is the sea half of a network whose other half is the [modern drainage](methodology). It exists so that *port to port* is computable: down one river, along the coast and up another. It is drawn on the [map]({{ '/viewer/' | relative_url }}) under *Notional sailing route*.
+**The coast is treated as a network of deep channels between river mouths, inside an outer bound that keeps land in sight.** It is the sea half of a network whose other half is the [modern drainage](methodology). It exists so that *port to port* is computable: down one river, along the coast and up another. It is drawn on the [map]({{ '/viewer/' | relative_url }}) under *Navigable waterways*, together with the river stretches that Oksanen records as navigable before 1348, so that river and coastal connections can be followed from the head of navigation to the outer bound. The river stretches are our own links that lie along his courses (solid where his evidence is direct, dashed where it is indirect), and not his lines. Sea channels and rivers are drawn in one colour and one width.
 
 **It makes no historical claim.** It is geometry, depth and what can be seen from where. Hulls, seasons, weights and dates are [deferred](epochs), and nothing here requires knowing when. It is not a route that any vessel followed.
 
@@ -49,7 +49,7 @@ There is no blind sailing. The zone's outer edge is the limit of sight of Britai
 
 ### The channels
 
-**Inside the zone, each river mouth is joined to the sea by the cheapest path, and paths that can share a channel do.** A cell costs its length, more in shallow water (the cost is the ratio of a 50 m reference depth to the depth, up to ten times) and more near land. Paths are found together: after each pass, cells already used by many mouths become cheaper, and the paths are found again. This drives neighbouring mouths to share trunks, which is what a chart of deep channels looks like. A channel is drawn thicker the more mouths it serves.
+**Inside the zone, each river mouth is joined to the sea by the cheapest path, and paths that can share a channel do.** A cell costs its length, more in shallow water (the cost is the ratio of a 50 m reference depth to the depth, up to ten times) and more near land. Paths are found together: after each pass, cells already used by many mouths become cheaper, and the paths are found again. This drives neighbouring mouths to share trunks, which is what a chart of deep channels looks like.
 
 The resolution is 100 m in open water and 10 m inside tidal water, because most British river mouths are estuaries narrower than a coarse grid. The tidal-water polygons come from OS Open Map Local (OGL v3), and where they are cut by bridges, gaps of up to 40 m are closed.
 

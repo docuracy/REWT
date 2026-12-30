@@ -100,17 +100,21 @@ function start() {
       status.textContent = ''; });
 
   // The notional sailing route round Britain, and a curve from each river outlet out to it (route.geojson).
-  const ROUTE_LAYERS = ['route-snap', 'route-channels', 'route-line'];
+  // Navigable waterways: the sea channels and outer bound (route.geojson) with the river stretches
+  // Oksanen (2019) records as navigable before 1348 (navigable.geojson), all in one colour so they join.
+  const ROUTE_LAYERS = ['nav-indirect', 'nav-direct', 'route-snap', 'route-channels', 'route-line'];
   map.on('load', () => {
+    const hidden = { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' };
     map.addSource('route', { type: 'geojson', data: 'route.geojson' });
-    map.addLayer({ id: 'route-snap', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'snap'],
-      layout: { visibility: 'none' }, paint: { 'line-color': '#b4541a', 'line-width': 1, 'line-dasharray': [1, 2], 'line-opacity': 0.8 } });
-    map.addLayer({ id: 'route-channels', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'channel'],
-      layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#b4541a', 'line-opacity': 0.85,
-        'line-width': ['interpolate', ['linear'], ['get', 'mouths'], 1, 0.8, 5, 1.6, 20, 3, 80, 5] } });
-    map.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'route'],
-      layout: { visibility: 'none' }, paint: { 'line-color': '#7a3a10', 'line-width': 1.6, 'line-dasharray': [3, 2] } });
+    map.addSource('navigable', { type: 'geojson', data: 'navigable.geojson',
+      attribution: 'Navigable stretches: Oksanen (2019), <a href="https://doi.org/10.5284/1057497" target="_blank" rel="noopener">CC BY 4.0</a>' });
+    const line = (id, src, kind, extra) => map.addLayer({ id, type: 'line', source: src, layout: hidden,
+      filter: ['==', [src === 'route' ? 'get' : 'get', src === 'route' ? 'kind' : 'class'], kind], paint: extra });
+    line('nav-indirect', 'navigable', 'indirect', { 'line-color': '#c8781f', 'line-width': 2.2, 'line-opacity': 0.55, 'line-dasharray': [2, 1.5] });
+    line('nav-direct', 'navigable', 'direct', { 'line-color': '#c8781f', 'line-width': 2.2, 'line-opacity': 0.95 });
+    line('route-snap', 'route', 'snap', { 'line-color': '#c8781f', 'line-width': 1.2, 'line-dasharray': [1, 2], 'line-opacity': 0.8 });
+    line('route-channels', 'route', 'channel', { 'line-color': '#c8781f', 'line-width': 2.2, 'line-opacity': 0.95 });
+    line('route-line', 'route', 'route', { 'line-color': '#7a3a10', 'line-width': 1.4, 'line-dasharray': [3, 2] });
   });
   const set = (id, fn) => document.getElementById(id).addEventListener('change', (e) => fn(e.target.checked));
   const repaint = () => LAYERS.forEach((l) => {
