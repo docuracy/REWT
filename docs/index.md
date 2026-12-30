@@ -32,8 +32,8 @@ read before the data is used. Three matter most:
 
 | | |
 |---|---:|
-| links | 115,829 |
-| length | 93,819 km |
+| links | 115,806 |
+| length | 93,806 km |
 | outlets to the sea | 892 |
 | links with no route to the sea | 11 (1.2 km), being looked at |
 | hand-traced links | 1,566 (1,396 km) |

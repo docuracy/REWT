@@ -34,7 +34,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 ## The files
 
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
-`nodes` layer. It has 115,829 links (93,819 km) and 114,955 nodes, 892 of which are outlets.
+`nodes` layer. It has 115,806 links (93,806 km) and 114,927 nodes, 892 of which are outlets.
 
 The files will be deposited in an archive with a DOI once the site is published; the link will be given here.
 

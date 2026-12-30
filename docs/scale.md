@@ -8,9 +8,9 @@ unavoidable.** The counts are measured; the hours are illustrative, and only mea
 
 ## What has been done
 
-**The c.1550 network is connected.** As built on 29 December 2026 it has 115,829 links and
-93,819 km of channel, and all but 6 links (0.1 km) have a route to one of 892 outlets. Getting there took
-1,566 hand-traced links (1,396 km), 217 short joins across gaps in the survey, and keeping some
+**The c.1550 network is connected.** As built on 30 December 2026 it has 115,806 links and
+93,806 km of channel, and every link has a route to one of 892 outlets. Getting there took
+1,568 hand-traced links (1,395 km), 216 short joins across gaps in the survey, and keeping some
 artificial channels as stand-ins.
 
 **Connected is not the same as right.** The [limitations](limitations) list what is still wrong,
