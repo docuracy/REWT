@@ -6,29 +6,25 @@ networks is what the project's name promises, and it is proposed here as later w
 
 **The major scholarly work that would inform it is Max Satchell's GIS of the navigable waterways of England and Wales.** It dates the waterways it records, which is what a temporal model needs and what this network lacks, and it is one of the principal sources that Oksanen's pre-1348 synthesis draws on. Its existence is acknowledged here, and extending this network in due course into a temporal model, informed by it, is the proposal. Nothing from it is included in the present network.
 
-A series has to say which years it would draw, and why not all of them. The rest of this page is
-that proposal and its reasoning.
+The rest of this page says which years a series would draw, and why not all of them.
 
 ## Why a continuum is not publishable
 
 **Flow is modelled *on* the network.** The water balance is resolved over the network
-itself, so changing which channels exist changes where the water goes: not merely which
-lines are drawn. An epoch is therefore **a complete run of the pipeline, not a query over a
-built one.**
+itself, so changing which channels exist changes where the water goes. An epoch is therefore
+**a complete run of the pipeline, not a query over a built one.**
 
-So a series would mean building the network again for each year, with evidence for that year. It
-would not mean slicing one finished network at any date a reader chose, and nothing here should be
-read as promising that.
+A series would mean building the network again for each year, with evidence for that year. It
+would not mean slicing one finished network at any date a reader chose.
 
 The cost per epoch, as measured in the [scoping exercise](background) and not yet re-earned
 here: roughly half an hour of pipeline, **29 MB of vector tiles** and an **89 MB dataset**.
-Seven epochs is around 200 MB of tiles in a repository served as static pages. That is the constraint, and it is why the answer is **a curated set of dates,
-not a slider**.
+Seven epochs is around 200 MB of tiles in a repository served as static pages. Hence **a curated set of dates, not a slider**.
 
 ## The phases of change
 
-The proposed dates are chosen to sit **between** phases, so that each is a stable state
-rather than a moment mid-transformation.
+The proposed dates sit **between** phases, so that each is a stable state, not a moment
+mid-transformation.
 
 | phase | roughly | what changes |
 |---|---|---|
@@ -52,54 +48,52 @@ rather than a moment mid-transformation.
 {% endfor %}
 {: .epoch-set}
 
-**These are candidates, not holdings.** The project holds no evidence of the kind that would let
-it draw a network at any of the earlier dates. Domesday Book, for instance, counts mills by
-manor and [does not place them](evidence#mills), and says nothing of where a channel ran.
+**These are candidates.** The project holds no evidence that would let it draw a network at
+any of the earlier dates. Domesday Book, for instance, counts mills by manor, [does not place
+them](evidence#mills) and says nothing of where a channel ran.
 
 
 
-**And two that are not in the list.** The **c.1550 network** is not one of these epochs: it
-takes out canals and reservoirs and leaves the great drainage schemes largely as the modern
-survey draws them, so it is a pre-canal network rather than a cross-section at any one date.
-The **modern network** is the datum the whole series would be worked back from. It is not an
-epoch in the sense used here, it makes no historical claim and needs no evidence beyond the survey, but it is
-the cross-section every other one would be measured against, and it is dated by the issue of the
-Ordnance Survey product it repairs rather than by a year in the past.
+**Two networks are not in the list.** The **c.1550 network** is not an epoch. It takes out
+canals and reservoirs and leaves the great drainage schemes largely as the modern survey draws
+them, so it is a pre-canal network, not a cross-section at any one date. The **modern network**
+is the datum the series would be worked back from. It makes no historical claim and needs no
+evidence beyond the survey. Every other cross-section would be measured against it, and it is
+dated by the issue of the Ordnance Survey product it repairs, not by a year in the past.
 
-**If fewer are wanted, 1540 goes first.** It is the least distinct: little changed
-hydrographically between 1500 and 1600 outside the navigations.
+**If fewer are wanted, 1540 goes first.** Little changed hydrographically between 1500 and
+1600 outside the navigations.
 
 **1600 must never be dropped.** It is the last state before the Fens and Humberhead were
-rebuilt, and the single most useful cross-section in the series.
+rebuilt, and the most useful cross-section in the series.
 
 ## Why the datum is not 1348
 
 An earlier reference year of 1348 was not a historical judgement. It was the terminus of
 the navigation synthesis the work leaned on, which carries **no start date on any of its
-652 records**: so 1348 was the one year at which every course it attests is attested *by*
-the date being drawn. The datum was fixed by the weakest constraint in the evidence.
+652 records**. 1348 was the one year by which every course it attests is attested, so the
+weakest constraint in the evidence fixed the datum.
 
 Once courses are traced from dated sources, each carries its own bounds and that constraint
-disappears. 1348 keeps a role as a continuity date, but stops being the year the project is
+disappears. 1348 keeps a role as a continuity date but is no longer the year the project is
 organised around.
 
 ## What a map would do with this
 
 **A stepped selector, not a slider.** A continuous control implies a precision the data does
-not have. A control that moves between *published epochs* claims exactly what is true:
-these are the dates that were built, and there is nothing in between. None has been built yet.
+not have. A control that moves between *published epochs* says only that these dates were
+built and nothing lies between them. None has been built yet.
 
-**And flow cannot be interpolated across epochs.** Each epoch's figures are modelled on its
-own network, so the selector switches datasets rather than animating one. That should be
-visible in the interface rather than buried in a note: a reader moving between two epochs
-is looking at two separate models, and the difference between them is a **finding**, not a
-transition.
+**Flow cannot be interpolated across epochs.** Each epoch's figures are modelled on its own
+network, so the selector switches datasets and does not animate one. The interface should show
+this: a reader moving between two epochs is looking at two separate models, and the difference
+between them is a **finding**, not a transition.
 
 ## Editions and epochs are different axes
 
 *Editions* are how complete the evidence is. *Epochs* are which date is drawn. They are
-independent, and confusing them means either waiting for the research before publishing any
-date, or publishing seven dates of a network that is not yet sound.
+independent. Confusing them means either waiting for the research before publishing any date
+or publishing seven dates of a network that is not yet sound.
 
 **No epoch is published now. Later editions, if the series is taken up, would add both evidence
 and dates.**
@@ -110,15 +104,14 @@ and dates.**
 | **Second** *(proposed)* | old courses from map evidence: the labelled channels, and dates for the canals and drowned valleys the first edition takes out. [Bounded and countable](scale). | 1900, then 1830 and 1700 |
 | **Third and after** *(proposed)* | documentary and cartographic research, released a course at a time. **Never completes.** | + 1600, then 1300 and 1086 |
 
-**An epoch should be published when its evidence supports it and not before.** An empty
-medieval map is worse than no medieval map, because it looks like a finding.
+**An epoch should be published when its evidence supports it.** An empty medieval map is worse
+than none, because it looks like a finding.
 
-**The modern network is not a historical epoch at all**, and labelling it as one would be the
-first misreading to invite. It is the modern survey repaired, so the honest date for it is the
-survey's own issue and not a year in the past. The c.1550 network built from it is named for
-what it takes out, not for any evidence of that year. 1900 is the earliest date the *map* record
-reaches and the first cross-section that has to be reconstructed: which makes it second-edition
-work, not first.
+**The modern network is not a historical epoch.** It is the modern survey repaired, so its
+date is the survey's own issue, not a year in the past. The c.1550 network built from it is
+named for what it takes out, not for any evidence of that year. 1900 is the earliest date the
+*map* record reaches and the first cross-section that has to be reconstructed, which makes it
+second-edition work.
 
 ## What varies between epochs, and what must not
 
@@ -126,33 +119,31 @@ work, not first.
 transcribed Holocene sea-level curves exist; and which attestations are in force.
 
 **Not varying: identity.** A stretch present in 1600 and in 1700 must carry the same
-identifier in both. Epochs are cross-sections of *one* network, not seven networks:
-anything else makes change between them impossible to measure, which is the main reason to
-publish a series at all.
+identifier in both. Epochs are cross-sections of *one* network, not seven networks. Otherwise
+change between them cannot be measured, which is the main reason to publish a series.
 
-This is also what would make incremental release safe, and it has to be designed in rather than
-discovered later:
+Incremental release depends on this, and it has to be designed in from the start:
 
 - **Stable identifiers.** A course added in a later edition must not renumber the
-  network. Identifier churn is what makes a dataset painful to track across versions.
+  network.
 - **Every line should carry its status**, so a reader can take the first edition and ask which
   parts later editions have superseded. Additions are marked as such, never substituted
   silently.
-- **The audit should be published with the data**, dead ends, unreached length, flow
-  anomalies, in the release notes of every edition, so improvement is visible and regression is caught
-  by the reader as well as by the pipeline.
+- **The audit should be published with the data** (dead ends, unreached length, flow
+  anomalies) in the release notes of every edition, so readers can see improvement and catch
+  regression.
 
 ## How a date is recorded
 
-An epoch is a year the project *draws*. It is not the same thing as what the project *knows*
-about a stretch, and conflating the two is how the old 1348 datum came about. Dates on
-evidence would therefore be recorded separately from the dates that get built, in the
+An epoch is a year the project *draws*. What the project *knows* about a stretch is different,
+and conflating the two produced the old 1348 datum. Dates on evidence would therefore be
+recorded separately from the dates that get built, in the
 **[Linked Places Format](https://github.com/LinkedPasts/linked-places-format){:target="_blank"}** `when` object: a set of `timespans`, each with an optional
 `start` and an optional `end`, each of those being either `in` a year or bounded by
 `earliest` and `latest`, with a `certainty` on the whole.
 
-**Both bounds are optional, and that is the point.** Almost every source this project uses
-knows one and not the other:
+**Both bounds are optional.** Almost every source this project uses knows one and not the
+other:
 
 | what a source actually says | recorded as |
 |---|---|
@@ -163,53 +154,47 @@ knows one and not the other:
 | a declared year built that is visibly rounded | `start: {earliest: 1870, latest: 1880}`, `certainty: less-certain` |
 | an attestation with no start date at all | `end` only, **`start` absent** |
 
-The last row is the argument for the whole scheme. **A model that requires a start date
-forces every source to invent the half it does not have**: which is precisely how a datum
-can come to be fixed by the weakest constraint in the evidence. An absent `start` says
-*nobody knows when this began*, which is true and is a publishable fact.
+**A model that requires a start date forces every source to invent the half it does not
+have.** That is how a datum came to be fixed by the weakest constraint in the evidence. An
+absent `start` says *nobody knows when this began*, which is a publishable fact.
 
-**It also puts a finding into the data instead of a footnote.** The whole point about the
-pre-Ordnance-Survey mill mapping is that its year is the *map's* year and not the mill's: a
-terminus ante quem. `start: {latest: 1824}` says that structurally. A `date` column says the
-opposite and needs a paragraph to undo it.
+**It also puts a finding into the data instead of a footnote.** The year on the
+pre-Ordnance-Survey mill mapping is the *map's* year, not the mill's: a terminus ante quem.
+`start: {latest: 1824}` says that structurally. A `date` column says the opposite and needs a
+paragraph to undo it.
 
-**Unknown is not the same as unbounded.** A missing `start` because nobody knows is a
-different statement from a channel deliberately modelled as having no beginning, and the two
-must not be allowed to collapse into the same empty field. Where that distinction has to be
-drawn, it is drawn explicitly.
+**Unknown is not the same as unbounded.** A missing `start` because nobody knows differs from
+a channel deliberately modelled as having no beginning. The two must not collapse into the
+same empty field, and where the distinction matters it is drawn explicitly.
 
-**Two things this must not become.** It is not a licence to interpolate: a bound is a bound,
-and a stretch with `start: {latest: 1600}` and nothing else must not be drawn at 1540 because
-the arithmetic permits it. And **documentary uncertainty must not be blended with model
-uncertainty**: how confident we are that a channel existed in 1700 is a different quantity
-from how confident we are in a modelled flow along it, and one "confidence" number over both
-is worse than neither.
+**Two limits.** It is not a licence to interpolate: a stretch with `start: {latest: 1600}` and
+nothing else must not be drawn at 1540 because the arithmetic permits it. And **documentary
+uncertainty must not be blended with model uncertainty**. Confidence that a channel existed in
+1700 is a different quantity from confidence in a modelled flow along it, and one "confidence"
+number over both is worse than neither.
 
-> **On convergence.** The choice is deliberate rather than convenient. Linked Places is the
-> interchange format for historical gazetteer work, and its current draft both relaxes the
-> requirement for a `start` and carries `certainty` on the timespan: which is exactly what
-> evidence of this kind needs. The [PLATO](https://github.com/docuracy/place-attestation-ontology){:target="_blank"} attestation ontology expresses the same
+> **On convergence.** Linked Places is the interchange format for historical gazetteer work.
+> Its current draft relaxes the requirement for a `start` and carries `certainty` on the
+> timespan, which is what evidence of this kind needs. The [PLATO](https://github.com/docuracy/place-attestation-ontology){:target="_blank"} attestation ontology expresses the same
 > information as a four-date model, `startEarliest` / `startLatest` / `endEarliest` /
 > `endLatest`, aligned with PeriodO, and adds a precision term and an explicit flag for a
 > bound that is *deliberately* open rather than unknown. The two are inter-convertible, and
-> this project's aim is to be expressible in either rather than to invent a third thing. That
-> matters more here than it might elsewhere, because a river reach carrying its own evidence
-> **is** an attestation, and the modelling problem is one other people are already solving.
+> the aim is to be expressible in either, not to invent a third. A river reach carrying its own
+> evidence **is** an attestation, and others are already solving the modelling problem.
 
 ## How a release should be cited
 
 **Deposit in a public archive is intended, after this site is published.** A deposit should hold
-the network itself and not only the code that makes it, or say plainly what it contains.
+the network itself as well as the code, or say plainly what it contains.
 
-**A result computed from a particular release should cite that release**, and not the project in
-general. The figures move from one release to the next, and a citation that does not say which
-one was used cannot be checked.
+**A result computed from a particular release should cite that release.** The figures move
+between releases, and a citation that does not say which was used cannot be checked.
 
 The archive deposit will be cited here once it exists.
 
 ## One consequence worth accepting
 
 The c.1550 network is the modern survey with canals and reservoirs taken out, and some
-readers will take it for a full reconstruction of 1550 whatever the documentation says. The
-defence is that every stretch says where its line came from, the doubtful ones are flagged, and [the
-limits](limitations) are on a page of their own.
+readers will take it for a full reconstruction of 1550 whatever the documentation says. Every
+stretch says where its line came from, the doubtful ones are flagged, and [the
+limits](limitations) have a page of their own.

@@ -25,8 +25,7 @@ abstraction or regulation, under modern rainfall.
    another goes further.
 
 The sums balance: the 2,068 m³/s that runs off the land is what arrives at the outlets, and a
-second method of calculation gives the same flows. That shows the arithmetic is sound, not
-that the figures are right. For that, see [the comparison with modern
+second method of calculation gives the same flows. That shows the arithmetic is sound. For whether the figures are right, see [the comparison with modern
 gauges](limitations#how-well-it-agrees-with-modern-gauges).
 
 ## The files
@@ -116,10 +115,8 @@ does not take account of a reversed direction: 248 of the 303 reversed links are
 
 ## An optional layer: less town, a different woodland
 
-The flow figures above use rainfall and a standard estimate of evaporation, and nothing else about the
-ground. A second set of columns asks what would change if the land were covered as it may have been before
-the canals: no towns, and woodland in other places. **It is off by default.** The main flow column,
-`q_mean_m3s`, is never altered; the new columns sit beside it and say so in their names.
+The flow figures above use only rainfall and a standard estimate of evaporation. A second set of columns asks what would change if the land were covered as it may have been before
+the canals: no towns, and woodland in other places. **It is off by default.** The main column, `q_mean_m3s`, is never altered; the new columns sit beside it and say so in their names.
 
 **What it does.** For every 50 m cell it takes today's woodland and building footprints from OpenMap Local
 (Open Government Licence) and changes the runoff in two ways. Woodland loses more water to evaporation, so
@@ -131,13 +128,11 @@ same way as the rain.
 
 **What the result looks like.** Over England and Wales it lowers mean annual flow by about 3%. It matters
 most where towns are: about 11% on the Thames and 21% on the Lea, and less in the wooded, rural basins of the
-Medway, Arun and Wey (3 to 7%). These are the effects of the assumptions, not measurements. They are not
-calibrated to any gauge, and the urban term is the more generous of the two guesses.
+Medway, Arun and Wey (3 to 7%). These are effects of the assumptions, not measurements. They are not calibrated to any gauge, and the urban term is the more generous guess.
 
 ### The woodland assumption
 
-Nobody measured the woodland of England and Wales in 1550. The layer needs two things it cannot look up:
-how much woodland there was, and where it stood. Each is an assumption, and this is the reasoning.
+Nobody measured the woodland of England and Wales in 1550. The layer needs two figures it cannot look up, how much woodland there was and where it stood. Both are assumptions, explained here.
 
 **How much: 8% of the ground, with 6% and 10% as a low and a high case.** Today's figure, measured the same
 way, is about 11%. The 8% comes from four estimates, none of them for 1550 itself:
@@ -150,14 +145,10 @@ way, is about 11%. The 8% comes from four estimates, none of them for 1550 itsel
 | 1688 | 7.7% of England and Wales | Gregory King: 3 million acres of "woods and coppices" in 39 million, with a further 3 million of forests and parks, only partly wooded |
 | 1905 | 5.2% of England, 4.2% of Wales | the first woodland census |
 
-The two estimates before 1550 disagree, and the two after it agree at about 8%. So the central case is 8%,
-and the low and high cases are the two readings of c.1350. An earlier version of this layer used 9%. That
-is inside the range, but it leaned on the higher reading alone.
+The two estimates before 1550 disagree; the two after it agree at about 8%. The central case is therefore 8%, with the two readings of c.1350 as the low and high cases. An earlier version used 9%, inside the range but leaning on the higher reading alone.
 
 Writers of the time thought wood was running short. Parliament legislated to preserve woods in 1543 and to
-keep ironworks from timber in 1559, and William Harrison complained of the loss in 1577. These tell us that
-people were worried, and that woods near ironworks, towns and navigable water were under pressure. They do
-not give an area, and an ironworks that coppiced its woods had a reason to keep them.
+keep ironworks from timber in 1559, and William Harrison complained of the loss in 1577. These show that people were worried and that woods near ironworks, towns and navigable water were under pressure. They give no area, and an ironworks that coppiced its woods had a reason to keep them.
 
 **Where: three steps, from the firmest to the weakest.**
 
@@ -168,8 +159,7 @@ not give an area, and an ironworks that coppiced its woods had a reason to keep 
 2. *The rest has been lost, and is placed by two clues.* To reach 8% a further 5% of the ground has to be
    wooded, on land that is not woodland of that age now. The layer puts it where the place-names speak of
    wood and where ancient woods survive nearby, on the reasoning that lost woods stood in the same
-   countrysides as the ones that remain. Half the weight goes to each clue. This step is a guess at a
-   pattern. It cannot say that any one field was a wood.
+   countrysides as the ones that remain. Each clue has half the weight. This step guesses at a pattern and cannot say that any one field was a wood.
 3. *Today's other woodland is not counted as evidence.* Woodland that is not in an inventory grew up or was
    planted after 1600, or cannot be shown otherwise, and the largest blocks are twentieth-century conifer
    plantations on moor and heath. An earlier version let today's woodland steer half the placing, which put
@@ -190,7 +180,7 @@ the woods themselves, so a wood standing in 1900 raises the rank where it stands
 **What changing the assumption does.** Very little to the national figure: the fall in mean flow is 2.8% at
 6% woodland and 3.3% at 10%, against 3.0% at 8%, because the urban term is the larger one. The columns
 `q_mean_landcover_wood_low_m3s` and `q_mean_landcover_wood_high_m3s` carry the two cases for every link.
-Locally it matters more, and the *where* matters more than the *how much*. The Tyne's catchment is 20%
+Locally it matters more, and *where* matters more than *how much*. The Tyne's catchment is 20%
 woodland today and under 6% in the scenario, because Kielder was moor. The Medway's goes from 19% to 24%.
 
 **What would change it.** Three kinds of evidence would improve the placing, and none is used yet. The
@@ -217,9 +207,7 @@ Sources for the figures: Forest Research, *Forestry Statistics 2021*, table 1.2;
 ## Tides (an order-of-magnitude layer)
 
 The mean flows in the network are freshwater flows, as if the sea stood at low water at every outlet. Where
-the water is tidal, the flow that matters to a mill, a ferry or a ship is the tide itself, and for most of
-the day it is larger than the river's. A separate layer estimates it, for the 7,604 links in the tidal
-extent. It does not change the freshwater figures.
+the water is tidal, the flow that matters to a mill, a ferry or a ship is the tide itself, which is larger than the river's for most of the day. A separate layer estimates it for the 7,604 links in the tidal extent and does not change the freshwater figures.
 
 **Method.** The tidal range at each link comes from EOT20, a global tide model fitted to satellite altimetry
 (CC BY 4.0): the mean range is twice the M2 amplitude and the mean spring range twice M2 plus S2. The water
@@ -245,10 +233,10 @@ It also marks two areas known from the literature, not computed: **double high w
 Southampton Water, and **double low water** from Poole Harbour to Weymouth. Those boxes are approximate.
 
 **The sea stood differently against the land.** Two things have moved since about 1550. The sea has risen,
-almost all of it since 1900: about 0.2 m worldwide. And the land is still adjusting to the loss of the ice
+almost all of it since 1900: about 0.2 m worldwide. The land is also still adjusting to the loss of the ice
 sheets, ten thousand years on. Scotland and the north-west of England, where the ice lay thick, are rising
 against the sea by up to a millimetre and a half a year; the south and east of England, on the bulge around
-the ice, are sinking by half a millimetre to a millimetre a year. This is measured, not assumed. Dated
+the ice, are sinking by half a millimetre to a millimetre a year. These rates are measured. Dated
 shoreline deposits, tide gauges and satellite positioning agree on the pattern, and differ by a few tenths of
 a millimetre a year on the amounts. Over 470 years a sinking of 0.7 mm a year comes to a third of a metre,
 more than the rise of the sea itself.
@@ -283,13 +271,13 @@ What the figures leave out: they are changes in mean sea level against the land,
 has not changed. In embanked and dredged estuaries it has: on the Thames in London high water has risen
 faster than the sea. Marsh and fen that was drained has also sunk as its peat and silt compacted, locally by more
 than everything above. The two kinds of evidence disagree by 0.3 to 0.6 mm a year on the Tyne, the Humber
-and in Devon, which is most of the stated range. And the Bristol Channel and west Wales have no site of their
+and in Devon, which is most of the stated range. The Bristol Channel and west Wales have no site of their
 own in the geological list; their figures are interpolated from Devon, Hampshire and Anglesey, as
 Northumberland north of the Tyne is from the Tyne and Dunbar.
 
 **Coast and channel change.** Coasts retreated and estuaries changed shape. Holderness and the cliffs of East
 Anglia lost land; the Wash, the Humber, the Thames and the Severn levels were embanked and reclaimed. Both
-changed the area of water, and so the prism, in ways this layer does not try to measure. Reclamation would
+changed the area of water, and so the prism, in ways this layer does not measure. Reclamation would
 make the c.1550 prism larger than the figures given here, the lower sea smaller; the two do not cancel in
 any place we can quantify.
 
@@ -306,7 +294,7 @@ any place we can quantify.
 does not use. The gauges of the National River Flow Archive were used only for comparison; no
 gauge's values are published here.
 
-The hand-traced lines are released under [Creative Commons Attribution-NonCommercial 4.0](https://creativecommons.org/licenses/by-nc/4.0/){:target="_blank"} (CC BY-NC 4.0). Every other line carries the licence of the survey it comes from, listed below, and every link says which it is (`origin`), so the traced lines can be left out by anyone who needs a release free of the non-commercial condition.
+The hand-traced lines are released under [Creative Commons Attribution-NonCommercial 4.0](https://creativecommons.org/licenses/by-nc/4.0/){:target="_blank"} (CC BY-NC 4.0). Every other line carries the licence of the survey it comes from, listed below. Every link says which it is (`origin`), so anyone who needs a release free of the non-commercial condition can leave the traced lines out.
 
 The hand-traced lines were drawn by eye with reference to the Ordnance Survey six-inch first-edition maps, courtesy of the [National Library of Scotland](https://maps.nls.uk/). No map image is reproduced.
 

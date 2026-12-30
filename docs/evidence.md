@@ -12,10 +12,10 @@ were examined for what they could add later, and are not in it.
 
 **[OS Open Rivers](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}** (Ordnance Survey, Open Government Licence) is the spine: a national
 watercourse network with names and topology. It is a *cartographic* product and does not
-claim to be hydrologically routable: which is the whole of the first phase's work.
+claim to be hydrologically routable. Making it so is the whole of the first phase's work.
 
-It says nothing whatever about premodern courses, and is treated as the least reliable
-evidence in the places where most has changed.
+It says nothing about premodern courses, and is the least reliable evidence where most
+has changed.
 
 ## The map record
 
@@ -51,19 +51,19 @@ centuries before that.
 
 ### Mills
 
-**What is needed of mills is a settlement, not a channel.** The economic questions this network is meant to serve ask which places had mills, how many, and on what water. For those, the name of the settlement is enough. The leat that fed a mill does not have to be traced, and this project does not try to trace the four thousand or so mill channels that the six-inch sheets label. They are left on the survey as it draws them.
+**What is needed of mills is a settlement, not a channel.** The economic questions this network serves ask which places had mills, how many, and on what water. The settlement's name is enough for that. This project does not try to trace the four thousand or so mill channels the six-inch sheets label; they are left as the survey draws them.
 
 **What is missing is the mills themselves.** No geolocated dataset of medieval mills exists yet. The sources that locate mills are late: Mills of Britain begins with maps of the 1720s, and the six-inch labels are of about 1900. The sources that are early do not locate them well: Domesday counts mills per manor, not per site, and the national heritage registers are rich in mills but give no usable date. A late mill is evidence for an earlier one only where something else says so.
 
-**The author is building that dataset from calendared sources**, the printed calendars of medieval records, in which a mill is named with the settlement it belonged to. Each is tied to its settlement by name, and located by the place. When it is ready it will be published separately, and can be joined to this network by place and by drainage basin, so that a settlement's mills sit beside the flow of the water that served it. Mills of Britain and the six-inch labels then serve as a check on it, and not as the thing to be found.
+**The author is building that dataset from calendared sources**, the printed calendars of medieval records, in which a mill is named with the settlement it belonged to. Each is tied to its settlement by name, and located by the place. When it is ready it will be published separately, and can be joined to this network by place and by drainage basin, so that a settlement's mills sit beside the flow of the water that served it. Mills of Britain and the six-inch labels then serve as a check on it.
 
-**It does not, in the end, check the register.** The hope was that an archaeologically
+**It does not check the register.** The hope was that an archaeologically
 recorded locator for Welsh impoundments, owing nothing to the undertaker's declaration on a
 registration form, could test those declared dates. It cannot. The two sources barely
-overlap, most registered reservoirs having no monument record anywhere near them; and where
+overlap, most registered reservoirs having no monument record anywhere near them; where
 they do meet, the monument record's *period* is a category spanning centuries and cannot
 contradict a year. A test that cannot distinguish a disagreement from a coarse category is
-not a test, and the declared years remain untested.
+not a test. The declared years remain untested.
 
 **What it holds instead is a slice of the population every other source excludes.** A majority
 of its reservoir and dam records have no counterpart in the statutory register or the
@@ -71,7 +71,7 @@ hydrological inventory: impoundments below the statutory threshold, or disused, 
 known only archaeologically. Each carries a period, a note of how the site is known, and a
 permanent link to its entry.
 
-**It is a real addition and a modest one**, and the qualifier matters more than the count.
+**It is a real addition and a modest one.**
 Barely a fifth of those records sit on standing water in the modern network at all: most are
 drained, silted, or too small to have been mapped as water, so they are records of *where an
 impoundment was* rather than of a lake to route around. About half sit on a modern
@@ -79,43 +79,40 @@ watercourse, roughly a quarter carry industrial names, collieries, quarries, iro
 same population problem as the leats in a milder form, and only a handful carry a period
 earlier than the nineteenth century.
 
-**And how many of them are additional depends on a choice nobody can make principledly.**
+**How many are additional depends on a choice with no principled answer.**
 Whether a monument record and a register entry describe the same reservoir is decided by how
 far apart they are allowed to be, and for a large reservoir the two sources point at different
-things: the archaeological record marks the *dam*, the register the body of water. Move the
-radius across the range a reasonable person would accept and the answer moves by more than
-half. That sensitivity is the honest finding, and a single number here would be a claim that
-the choice did not matter.
+things: the archaeological record marks the *dam*, the register the body of water. With the
+radius moved across the range a reasonable person would accept, the answer moves by more than
+half, so no single number is given.
 
 One structural limit applies throughout: a linear site is recorded as a **point**, at a grid
 reference taken somewhere along it, so nothing in this source can be traced from.
 
-**And its own terms contradict themselves.** Traced past the hosting platform to the body
+**Its own terms contradict themselves.** Traced past the hosting platform to the body
 that made the data, the statement says its digital site data may be used under the Open
 Government Licence v2.0, *"which allows the commercial reuse of the data"*, and, in the same
 passage, that to use information derived from it *"to compile resources for commercial or
 organisational use, prior permission must be obtained in writing"*. Those cannot both govern
 the same records. The passage repeats the permission requirement a second time, scoped
 explicitly to the **archive** records, the photographs, drawings and manuscripts, which are
-under the Non-Commercial Government Licence 1.0 and are not open at all: and that is the only
+under the Non-Commercial Government Licence 1.0 and are not open at all. That is the only
 reading under which the whole is coherent.
 
 **This project takes that reading**: the Open Government Licence governs the site data, and
 the written-permission requirement governs the archive. Three things support it: the
 permission clause is stated a second time in the same passage with the archive named
 explicitly; both operative licences are real and correctly versioned; and the open statement
-is the one attached to the download route. **The ambiguity is in the publisher's text, not in
-this project's position**: the reading is settled here and recorded as a reading, so that
-anyone who goes to the source and finds the contradiction knows it was seen rather than
-missed. Anything derived from the site data must acknowledge it as *"Derived from information
+is the one attached to the download route. **The ambiguity is in the publisher's text.**
+The reading is recorded as a reading, so that anyone who finds the contradiction at the
+source knows it was seen. Anything derived from the site data must acknowledge it as *"Derived from information
 compiled by RCAHMW and/or Crown copyright."* The exposure either way is small: the site data
 is described on this page and rejected on its content, so nothing downstream rests on it.
 
 Two practical points follow. The archive and the site data sit behind one search interface, so
 a link followed from a site record lands among material under the restrictive terms. And this
-is the fifth time on this page that a licence has had to be traced past whoever was
-re-publishing it: but the first where the **owner's own** statement is the one that
-disagrees with itself, which is a different problem from a re-publisher being careless.
+is the fifth time on this page that a licence has had to be traced past its re-publisher,
+and the first where the **owner's own** statement disagrees with itself.
 
 <figure class="sheet-figure">
   <div class="frames">
@@ -133,7 +130,7 @@ disagrees with itself, which is a different problem from a re-publisher being ca
 
 The **first series** matters where the second is too late: much of Victorian water supply
 predates 1888, so for a valley drowned in the 1870s the second series shows the lake and
-not the river. It is county-by-county rather than a single national mosaic, which is why it
+not the river. It is county-by-county rather than a single national mosaic, so it
 is more work: and it is georeferenced less consistently, which is why a trace has to record
 *which sheet* each vertex came from.
 
@@ -148,9 +145,9 @@ them, in England and Wales:
 
 **A label is not a channel.** The Ordnance Survey repeated a name along the feature it
 named, so the second column collapses labels reading the same thing within a kilometre of
-each other into one place. The correction is smaller than it sounds, repeated captions are
-set 1.7 km apart on average, and no two *Old Course* labels lie within 300 m, but the
-counts are counts of places, and are labelled as such.
+each other into one place. The correction is smaller than it sounds: repeated captions are
+set 1.7 km apart on average, and no two *Old Course* labels lie within 300 m. The
+counts are of places, and labelled as such.
 
 Two figures need saying plainly. The labels come from the **CC0 raw dump**, never from the
 published gazetteers, which are CC-BY-SA and would carry share-alike into this project's
@@ -166,18 +163,17 @@ counted by place, which is a small enough number to work through completely, aga
 4,068 judgements, which is not. That difference drives the [order of work](aims#in-what-order), and
 [the scale page](scale) sets out what follows from it.
 
-**And the labels are a lower bound on the sheets.** A surveyor captioned a superseded
+**The labels are a lower bound on the sheets.** A surveyor captioned a superseded
 channel where the fact seemed worth recording, which is nowhere near everywhere a river has
-moved: so the transcription finds the assertions and misses the silent majority. The sheets
-themselves record the course *everywhere they cover*, and reading them systematically along
-each river, rather than only where a label points, is a different and much larger body of
+moved. The sheets themselves record the course *everywhere they cover*. Reading them
+systematically along each river, not only where a label points, is a much larger body of
 evidence from the same paper. [The methodology](methodology) sets out how that sweep is meant
 to work and why its threshold has to be set above OS Open Rivers' own generalisation.
 
 A **second population is not labelled at all: channels drowned by reservoirs.** A drowned
-valley is not a channel that ceased to exist, it is one that is under water, and its course
-is recoverable from a map made before the dam. **The network cannot find them by name**, which is not the same as
-their being absent from it. Of 24,146 standing-water links, 18,104 are unnamed; of the rest,
+valley is a channel that is under water, not one that ceased to exist, and its course
+is recoverable from a map made before the dam. **The network cannot find them by name**, though
+they are not absent from it. Of 24,146 standing-water links, 18,104 are unnamed; of the rest,
 about 68% carry a running-water name and fewer than 5% a standing-water one, and none at all
 contains the word *Reservoir*. That is guaranteed by the specification rather than
 discovered in the data: **OS Open Rivers has no water-body feature type at all.** It has two
@@ -187,7 +183,7 @@ and the name field names the watercourse. A reservoir has nowhere in the schema 
 So **the reservoirs are in the network, under the names of the valleys they drowned**: Kielder
 Water's links are still *Belling Burn* and *Cranecleugh Burn*. A gazetteer of named places is needed, and has to be declared before any count from it
 can be quoted; the scoping exercise's 606 reservoirs over 1,834 links was obtained that way
-and is inherited here, not earned.
+and is inherited here.
 
 **Their dates can be looked up, for the large ones.** The [CEH inventory of UK
 reservoirs](https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38){:target="_blank"} (Open Government Licence) holds 273, of which 233 are
@@ -205,15 +201,15 @@ water* test, far closer to "this drowned a valley" than a storage threshold is, 
 reaches well below the hydrological inventory. **Natural Resources Wales publishes the Welsh
 register as open data** under the Open Government Licence, 400 reservoirs, 316 impounding,
 365 with a year built, and 366 of them smaller than the hydrological inventory's threshold,
-which is to say it holds the tail that the inventory is built to exclude. **The Environment
+so it holds the tail the inventory excludes. **The Environment
 Agency does not publish the English one**: it must be requested by letter, email or
-telephone. Treat a registered year as what it is, a declaration made by the
-undertaker on a regulatory form, with no source recorded: and not as the same kind of
+telephone. Treat a registered year as a declaration made by the
+undertaker on a regulatory form, with no source recorded, not as the same kind of
 evidence as the inventory's flagged and referenced dates.
 
 **What the date buys is the edition.** Compared against the County Series survey dates for
-the county, a completion year says which map shows the valley before it was flooded: and
-two in five of the impounding reservoirs in England and Wales need the first edition or
+the county, a completion year says which map shows the valley before it was flooded. Two
+in five of the impounding reservoirs in England and Wales need the first edition or
 earlier, with nineteen predating both. [The scale page](scale) gives the breakdown. Where
 no date exists the map comparison still answers it, a valley drawn as a river on the first
 edition and as water on the second having been flooded between the two surveys; the
@@ -221,7 +217,7 @@ inventory only means the tracer knows which sheet to send for.
 
 **Beware the same trap as GB1900 here.** Wikipedia's list of UK reservoirs is the identical
 content, the same 273 rows, sourced from the same inventory, under CC-BY-SA. The
-share-alike version of an open dataset is not a convenience; it is a licence this project
+share-alike version of an open dataset carries a licence this project
 cannot take. Use the original.
 
 Distinguishing a reservoir from a merely wide river is otherwise tractable: measured channel
@@ -231,11 +227,10 @@ routed across rather than along.
 
 ### Maps that show the valley before the dam
 
-The six-inch is the base case and its limit is now measured rather than assumed: two in five
+The six-inch is the base case and its limit is now measured: two in five
 of the impounding reservoirs in England and Wales need the first edition or earlier, and in
 Wales, where the county first editions were surveyed late, mostly 1873–1888, a large
-minority of reservoirs predate **both** editions. So the question "what shows the valley
-before the dam" has to be answered below the six-inch, and this is what is on the shelf.
+minority of reservoirs predate **both** editions. Below the six-inch, this is what is on the shelf.
 
 | source | what it shows | state |
 |---|---|---|
@@ -277,30 +272,29 @@ the coarser drawing is often the more directly useful one, because a single stro
 to follow and two banks are two lines with the answer in between: an ink-following tool
 locks to one bank and sits half a channel-width out.
 
-**And the colour cannot be predicted from the scale.** Where water is washed blue it is easy
+**Colour cannot be predicted from the scale.** Where water is washed blue it is easy
 to see, but whether a sheet is coloured
-varies sheet by sheet **and it varies in both directions**. At Northwich the 25-inch carries
+varies sheet by sheet, in both directions. At Northwich the 25-inch carries
 the wash and the six-inch does not; at Marston, above, it is exactly the other way round. A
 tool must test the sheet in front of it rather than infer from the series or the scale.
 
-**Which makes the two sheets complementary in a way that is worth building on.** A line
+**The two sheets are complementary.** A line
 traced from the six-inch is a *course*; the 25-inch holds the *width* of the same channel and
 cannot easily be traced, because there is no single line on it to follow. But a course is the
 instrument for reading a width: given a well-placed centreline, one could step along it,
 cut across the channel at right angles at intervals, and measure the distance between the two
 banks. **This has not been done.** It needs the ink read by machine, and the patchy colouring and
 the likeness of water to roads and other lines make that unreliable. **One traced line would then yield two
-measurements**, the second of them obtained without anybody tracing the finer sheet at all,
-and channel width is a quantity this project has no other open historical source for.
+measurements**, the second without anybody tracing the finer sheet,
+and this project has no other open historical source for channel width.
 
 Four conditions on that, and the first is the one that bites. **The measurement inherits the
 trace's error**: a centreline half a channel out returns a width that is wrong and looks
-entirely reasonable, so this is a use for [carefully placed traces](tracer) and not for rough
-ones. It works only where the 25-inch covers the reach, only where the channel is wide enough
+entirely reasonable, so it needs [carefully placed traces](tracer). It works only where the 25-inch covers the reach, only where the channel is wide enough
 to be drawn as two banks at that scale, a narrow leat is a single stroke there too, and the
 sheet has to be classified first, since whether the water is tinted varies between sheets in
-both directions. And what it measures is the channel **as drawn at that survey**, which is a
-historical width and not a present one; that is the point of wanting it.
+both directions. What it measures is the channel **as drawn at that survey**, a
+historical width, which is the point of wanting it.
 
 Two practical notes. Coverage is a few points short of the six-inch, sampled against
 network midpoints inside three historic counties, 88–96% against the six-inch's 94–100%,
@@ -321,7 +315,7 @@ survey dates for fourteen of the largest reservoirs in England and Wales, the fi
 1886 against 1965. The only case where survey and construction overlap at all is Lake Vyrnwy,
 surveyed 1885 against a dam of 1881–88, and even there the sheet carries the valley.
 
-**Vyrnwy is worth looking at because it shows exactly what one edition holds and the next does
+**Vyrnwy shows what one edition holds and the next does
 not.** On the 1885 sheet the floor of the valley carries the village of Llanwddyn entire: St
 John the Baptist's church and vicarage, the Powis Arms, two Methodist chapels, a school, a
 post office, two more public houses, a disused corn mill, and the bridges Pont Cedig and Pont
@@ -349,31 +343,31 @@ simply not there.
 **But the edition number is not the rule; the survey date is.** At the Elan Valley the second
 edition, surveyed 1902–04 while the dams were going up, draws *both at once*, the reservoirs
 annotated **in course of construction**, and the Afon Elan still running as a continuous
-channel through ground that was about to go under. So the honest statement is: **the last
+channel through ground that was about to go under. So: **the last
 survey taken before the reservoir filled carries the channel, and carries it whether or not
 the works are already on the sheet.** Once the water is in, Ordnance Survey records the lake
 and stops; the drowned channel is neither drawn nor annotated. For England and Wales that
 last-before-filling survey is the first edition nearly everywhere, which is why it is the
 default, but the sheet's own date is what settles it.
 
-**And one thing survives the water.** On the 1900 Vyrnwy sheet a single dotted line crosses
+**One thing survives the water.** On the 1900 Vyrnwy sheet a single dotted line crosses
 the lake: a parish boundary, which is a legal object and does not drown. Where a boundary
-followed a river, it is a witness to the channel after the channel is gone. That is a general
-possibility rather than a demonstrated one, this particular boundary runs *near* the Efyrnwy
-rather than along it, and one place is not a sample, but it is the only linear feature on
+followed a river, it is a witness to the channel after the channel is gone. That is a
+possibility, not a demonstration: this boundary runs *near* the Efyrnwy,
+not along it, and one place is not a sample. It is, though, the only linear feature on
 that sheet that outlived the flooding.
 
 **The deposited plans are the best-evidenced route on that list, and water schemes are what
 the series was created for.** From **1793**, Standing Orders required an application for a
 local Act to be accompanied by a detailed plan deposited with the Clerk of the Peace of every
-county affected: and the requirement covered **canals and waterworks**, railways only being
+county affected. The requirement covered **canals and waterworks**, railways only being
 added in 1803. Each plan came with a *book of reference* naming the owner and occupier of
 every parcel of land the scheme would take. That is the argument this page already makes
 about navigation legislation, in its strongest form: a compulsory purchase is a legal act
 over specific ground, drawn at large scale by someone who had to be accurate about it. It is
 the only source here that would show a **channel** rather than a valley.
 
-**The index exists, it is national, and it is one catalogue.** The obvious fear, that
+**The index is national and is one catalogue.** The obvious fear, that
 finding a plan means working through county record offices one at a time, is wrong. The
 National Archives' [Discovery](https://discovery.nationalarchives.gov.uk/){:target="_blank"} catalogue aggregates the county record offices
 alongside its own holdings, so a single search reaches Bolton, Derbyshire, Leicestershire and
@@ -386,8 +380,8 @@ eleven return a catalogued record naming the place, the deposited plan and refer
 for the 1843 Belmont Reservoir extension is at Bolton, and *Belmont Reservoirs* of the same
 session is at Kew. Two of the four misses close when the search is the *undertaking* instead
 of the reservoir: Tittesworth returns nothing under its own name and the Staffordshire
-Potteries Waterworks deposits of 1847 and 1849 are there under the company's. **That is the
-practical lesson, a nineteenth-century plan is titled for the company and the Act, because
+Potteries Waterworks deposits of 1847 and 1849 are there under the company's. **The
+practical lesson: a nineteenth-century plan is titled for the company and the Act, because
 the reservoir frequently had no name yet.**
 
 **Four things temper it.** A catalogue hit is a *mention*, not a confirmed plan for that
@@ -407,19 +401,18 @@ once, which is worth knowing before either is costed separately.
 
 ### Take the method, not the data
 
-One answer keeps coming out of licence problems, and it is worth naming because it will come
-up again. A source that cannot be republished may still have a **method** that can: its method
-is not its data.
+One answer keeps coming out of licence problems: a source that cannot be republished may
+still have a **method** that can, because its method is not its data.
 
 A sea-routing graph inherits the terms of the coastline it is built over: a derived database
 of share-alike data is share-alike whatever anyone intends. But the *routing method* carries
 nothing, and coastlines are interchangeable: several open ones exist, and [Boundary-Line's
 `high_water`](#terrain) is Open Government Licence and already in hand.
 
-**An author's willingness is not the binding constraint when an input already imposed one**,
-which is the same lesson as the share-alike gazetteers, arriving from another direction. The
-corollary is the useful part: **ask what a dataset is made of
-before asking who owns it.** Sometimes the answer is that the constraint does not bind at all:
+**An author's willingness does not override a constraint an input already imposed**,
+as with the share-alike gazetteers. The
+corollary: **ask what a dataset is made of
+before asking who owns it.** Sometimes the constraint does not bind at all:
 a component can be swapped for an open equivalent, or the encumbered layer covers ground this
 project never enters.
 
@@ -437,19 +430,17 @@ England and Wales layers; the tilesets' own metadata carries an `attribution` na
 rendering software and no rights statement; the WMTS and WFS capabilities documents contain no
 licence, access-constraint or fee element at all; and there is no licence file in the bucket.
 **So the sheets above are used as CC-BY by this project's own ruling, not by a statement from
-the Library**: recorded that way deliberately, on a page arguing that licences must be traced
-rather than assumed. That ruling covers *rights*. It does not cover the Library's separate
+the Library**: recorded that way deliberately. That ruling covers *rights*. It does not cover the Library's separate
 request that these layers be used locally rather than served from a public site, which is a
 request about their infrastructure and is a different question with a different answer.
 
-> A trap worth naming, because it is the shape this page keeps meeting. The tilesets' metadata
-> *does* carry a populated `attribution` field: and it credits the rendering software. **A
-> populated field is not a rights statement**: a well-formed value, in the right-looking place,
-> answering a different question.
+> A trap this page keeps meeting. The tilesets' metadata
+> *does* carry a populated `attribution` field, but it credits the rendering software. **A
+> populated field is not a rights statement**; it answers a different question.
 
 ### What has been looked for and not yet found
 
-Named so that nobody repeats the search, and so that anyone who can close one of these knows
+Named so that nobody repeats the search and anyone who can close one knows
 it is wanted:
 
 - **An open source enumerating the English large raised reservoirs with locations.** The
@@ -463,15 +454,14 @@ it is wanted:
   records naming a place; only the document says what it draws.
 - **An openly licensed, dated navigability layer.** None has been found.
 
-**And one deliberately deferred.** The *Victoria County History* will often date a mill or a
+**One is deliberately deferred.** The *Victoria County History* will often date a mill or a
 reservoir where the maps only locate one, and it is noted here as a fallback rather than
-investigated. Two reasons, and the second is the one that generalises. Its coverage is
+investigated, for two reasons. Its coverage is
 England only and partial, so it cannot answer at national scale. And **being able to read a
 source is not the same as being able to republish it**: a text can support a curated
 judgement, a `reason` in words with an `evidence` string naming a volume and a page, while
-its own words may not travel into an export. Nothing on this page yet occupies that category,
-the terms have not been established for the VCH, and describing it as available would imply
-an answer to a question nobody has asked yet.
+its own words may not travel into an export. The terms have not been established for the VCH,
+so it is not described as available.
 
 ## The documentary record
 
@@ -490,7 +480,7 @@ powers in 1662 is a firm bound on when work *could* have begun, and a firm bound
 proposed [date model](epochs#how-a-date-is-recorded) is built to carry.
 
 Their under-used value is different: a compulsory purchase is a legal act over **specific
-ground**, and a new cut had to be located relative to the channel it replaced: so the
+ground**, and a new cut had to be located relative to the channel it replaced, so the
 plans and awards behind it can show the river *before* the work. How reliably is an open
 question: survival is uneven, and many plans depict only what was proposed. Worth testing
 on a sample before it is relied on.
@@ -498,7 +488,7 @@ on a sample before it is relied on.
 **Regional studies**, the Fenland Survey, the [Humber Wetlands Project](https://archaeologydataservice.ac.uk/){:target="_blank"}, the Somerset
 Levels literature, answer locally what no national rule can: which channels are older than
 they look, and which are engineering. National pattern rules that date a channel by its
-name, *drain*, *cut*, *sewer*, answer it crudely and should say so: in the Somerset Levels
+name, *drain*, *cut*, *sewer*, answer it crudely and should say so. In the Somerset Levels
 and Romney Marsh a *sewer* is a drainage channel and many have medieval origins even where
 the present cut is later.
 
@@ -511,14 +501,14 @@ were carried out, and the sources that record what was there before.
 ## Navigation
 
 **This is a strand of the proposed later work.** The c.1550 network carries no navigability,
-and nothing in it is dated. But the project's name is a pun on *route*, and that is not decoration: a great deal
+and nothing in it is dated. The project's name is a pun on *route*, and a great deal
 of what the modern network looks like was done to make water carry things. River
 improvement in the late seventeenth century was driven above all by the need to get
 **coal** to towns where hauling it overland made it dear: so where a river ran, and from
 when it could be worked, is an input to questions about commerce and industrialisation as
 much as to questions about landscape. A dated navigable network is a different object from
-a dated hydrography, and navigability is a property of a **route**: it needs a network that
-can be routed before it can be carried at all.
+a dated hydrography, and navigability is a property of a **route**, so it needs a network that
+can be routed first.
 
 What follows is the open evidence that bears on it.
 
@@ -528,14 +518,14 @@ The principal work behind this strand is Max Satchell's GIS of the navigable wat
 
 [Oksanen's *Inland Navigation in England and Wales before 1348*](https://doi.org/10.5284/1057497){:target="_blank"}, the
 scholarly GIS of pre-1348 navigation, deposited with the Archaeology Data Service, is to be
-used as an **index and a check**: where to look, and whether a trace is corroborated: and
+used as an **index and a check** (where to look, whether a trace is corroborated) and
 **not** as geometry. Merging a national synthesis with a traced line means reconciling two
 orders of accuracy at every junction, silently, in exactly the places nobody is looking.
 
 The numbers behind that judgement: **652 records**, a median continuous part of **3.6 km**,
 and where a course is boundary-derived it sits a median **236 m** from the modern channel.
-That 236 m is the historical signal rather than an error, the boundary remembers where the
-river was, which is exactly why it should be sharpened by retracing the underlying
+That 236 m is the historical signal, not an error: the boundary remembers where the
+river was, so it should be sharpened by retracing the underlying
 material, not resampled from the synthesis.
 
 One further limitation matters for any dated model: the corpus carries **no start date on
@@ -581,9 +571,9 @@ its licence, and the exact attribution its publisher requires. That page is gene
 from the manifest the code reads, so it cannot credit something this project has stopped
 using or omit something it has started.
 
-Nothing was carried across from earlier work except deliberately and after checking, and
-the check was the cheaper of the two possible orders: deciding what a source permits before
-reading it costs an hour, and deciding afterwards costs the work built on it.
+Nothing was carried across from earlier work except deliberately and after checking.
+Deciding what a source permits before reading it costs an hour; deciding afterwards costs
+the work built on it.
 
 **Is a traced line a derivative of the sheet it was traced from?** Someone working in the
 [tracing tool](tracer) reads a georeferenced historic sheet and draws a watercourse from it. What
@@ -595,8 +585,7 @@ that the traced lines can be told apart from the rest and treated separately.
 The project's decision is to release the traced lines under CC BY-NC 4.0, the more cautious course while the sheets' terms are unsettled; the `origin` of each link lets them be separated.
 
 Every source is declared with its licence and attribution before anything reads it. An
-unregistered source is a hard error, not a warning: unattributed provenance is not
-provenance.
+unregistered source is a hard error, not a warning.
 
 ---
 

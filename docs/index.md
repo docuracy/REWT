@@ -14,13 +14,9 @@ out wherever they are not needed for every stretch to reach the sea. Where takin
 would leave water with no way out, the channel is kept as a stand-in for a lost medieval one,
 or a line is traced by hand from historic maps. A few gaps in the survey are joined.
 
-**It is labelled c.1550, and that is a label rather than a date.** It names the state of
-things before the canal and reservoir era. Almost no evidence from before 1565 is held, so
-this is not a reconstruction of the rivers in a particular year.
+**It is labelled c.1550, but that is a label, not a date.** It names the state before the canal and reservoir era. Almost no evidence from before 1565 is held, so it does not reconstruct the rivers of a particular year.
 
-**It is imperfect, and published anyway.** As far as we know there is nothing like it, open or
-closed, for modelling how late medieval rivers flowed in the absence of pumping, abstraction
-and the like. Its faults are listed in [caveats and limitations](limitations), which should be
+**It is imperfect, and published anyway.** As far as we know nothing like it exists, open or closed, for modelling how late medieval rivers flowed without pumping or abstraction. Its faults are listed in [caveats and limitations](limitations), which should be
 read before the data is used. Three matter most:
 
 - The Fens and the Levels have had their modern drains taken out and old courses traced in,
@@ -47,19 +43,13 @@ The hand-traced lines are licensed CC BY-NC 4.0; see [the flow files](flow#what-
 
 ## Why a network, and not a map of lines
 
-Most historical river mapping draws lines. Here every channel is joined to the next, so
-questions can be asked that lines cannot answer: how much land drains to this point, how much
-water passes it, and how far the river falls. Those bear on milling, settlement and industry
-as much as on rivers. [The methodology](methodology) explains how the network is made.
+Most historical river mapping draws lines. Here every channel is joined to the next, so it can answer questions that lines cannot: how much land drains to this point, how much water passes it, how far the river falls. These bear on milling, settlement and industry as well as on rivers. [The methodology](methodology) explains how the network is made.
 
-It is difficult because the rivers of lowland England are to a large extent the work of the
-last four centuries. Channels have been straightened, embanked, cut anew and diverted, and in
-the Fens and the Humberhead Levels very largely replaced. The modern survey is the least
-reliable guide exactly where most has changed.
+It is difficult because the rivers of lowland England are largely the work of the last four centuries. Channels have been straightened, embanked, cut anew and diverted, and in the Fens and the Humberhead Levels mostly replaced. The modern survey is least reliable where most has changed.
 
 ## The name
 
-*Temporally* states an aim, not a feature. A series of dated networks is [proposed as later
+*Temporally* is an aim. A series of dated networks is [proposed as later
 work](epochs), and none has been built.
 
 ## Where to start

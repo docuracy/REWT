@@ -1,18 +1,15 @@
 # Caveats and limitations
 
-**Read this before using the network.** The c.1550 network is published in an imperfect
-state, on purpose. This page says what it is, what is wrong with it, what it leaves out, and
-why it is published anyway.
+**Read this before using the network.** The c.1550 network is published in an imperfect state, on purpose. This page says what it is, what is wrong with it, what it leaves out and why it is published.
 
 ## What it is
 
 **A topological network of England and Wales, derived primarily from modern water channels.**
 The channels are those of [OS Open Rivers](https://www.ordnancesurvey.co.uk/products/os-open-rivers){:target="_blank"}, the current Ordnance Survey product.
 Canals, other artificial channels and reservoirs have been taken out wherever they are not
-needed for the network to work, and *work* has one meaning here: water in every stretch can
-be followed downstream to the sea.
+needed for the network to work. Here *work* means that water in every stretch can be followed downstream to the sea.
 
-Three kinds of thing in it are not the modern survey's rivers:
+Three kinds of line in it are not the modern survey's rivers:
 
 - **Stand-ins.** Some artificial channels are kept because the water has no other way out
   without them. Each stands in for a lost channel whose course is not known.
@@ -28,8 +25,7 @@ post-medieval canals ([Gadd (2019)](https://doi.org/10.1080/01440365.2019.157634
 
 **It is not a dated reconstruction.** Almost no evidence from before 1565 is held. The
 network rests on a modern survey, on nineteenth-century maps and on judgements about which
-channels are artificial. Nothing in it shows that a given channel was there in 1550, and
-nothing in it rests on Domesday Book or any other medieval record. A river that moved
+channels are artificial. Nothing in it shows that a given channel was there in 1550 or rests on Domesday Book or any other medieval record. A river that moved
 between 1550 and the modern survey is, unless someone noticed, drawn where it runs now.
 
 ## What the network gets wrong or leaves out
@@ -67,8 +63,7 @@ between 1550 and the modern survey is, unless someone noticed, drawn where it ru
 - **Land use is not modelled.** No change in woodland, farming or towns is allowed for.
 - **There is no abstraction, pumping or regulation**, by design. This is the flow the land
   would yield if none of them happened.
-- **Where a channel divides, the water is split equally.** There are 446 such places. The
-  equal split is a placeholder, not an estimate, and every link below one is flagged.
+- **Where a channel divides, the water is split equally.** There are 446 such places. The equal split is a placeholder, and every link below one is flagged.
 - **Tidal links carry fresh water only.** The model assumes permanent low water at every
   outlet: no tide comes in, and nothing backs up. An allowance for the tide could be added
   later.
@@ -95,28 +90,20 @@ the figures are plausible. **Nothing has been calibrated to them.**
 | Typical error in flow (median absolute log error) | 0.19 |
 | The same error with the rainfall shuffled at random between links | 0.45 to 0.59 |
 
-**The area result is not a good one.** At about two gauges in five the nearest link does not
-have the gauge's drainage area. Some of that is matching, because the nearest link can be a
-side channel, and some may be the network; the two have not been separated.
+**The area result is poor.** At about two gauges in five the nearest link does not have the gauge's drainage area. Some of that is matching, since the nearest link can be a side channel; some may be the network. The two have not been separated.
 
-**The flow result is encouraging and small.** It rests on 27 gauges, and for those the link was
-chosen, among the ones nearby, as the closest in drainage area. It shows that the
-rainfall and evaporation estimates are reasonable where the basin is right. It does not
-show that the basin is right everywhere.
+**The flow result is encouraging but small.** It rests on 27 gauges, with the link chosen from those nearby as the closest in drainage area. It shows that the rainfall and evaporation estimates are reasonable where the basin is right. It does not show that the basin is right everywhere.
 
 ## The coast and the sea have moved
 
-The network is drawn on the modern coast. Since about 1550 the sea has risen against the land along most of
-it, and not evenly, because the land itself is moving. Britain is still recovering from the weight of the
+The network is drawn on the modern coast. Since about 1550 the sea has risen against the land along most of it, unevenly, because the land itself is moving. Britain is still recovering from the weight of the
 last ice sheets: Scotland and the north-west of England are rising, and the south and east are sinking by
 half a millimetre to a millimetre a year. Added to a rise in the sea of about 0.2 m, nearly all since 1900,
 that puts high water in c.1550 about 0.45 m lower than today from the Humber round to Kent, 0.35 to 0.4 m
 lower along the south coast and the Bristol Channel, 0.2 m lower on the Mersey and the Tyne, and slightly
 *higher* than today in Morecambe Bay and Cumbria, where the land has outpaced the sea. The figures come from
 tide gauges and dated shoreline deposits and are likely to be right within about 0.15 m; the
-[tidal layer](flow) gives them link by link and says where they come from. They are changes in the sea
-against the land. They do not include the sinking of drained marsh and fen, or the higher tides that
-embanking and dredging have made in some estuaries, either of which can be larger locally.
+[tidal layer](flow) gives them link by link and says where they come from. They are changes in the sea against the land only. The sinking of drained marsh and fen and the higher tides made by embanking and dredging in some estuaries are not included, and can be larger locally.
 
 Coasts have also retreated, most notably Holderness and parts of East Anglia, where whole settlements have
 been lost. Estuaries, the Wash, the Humber, the Thames and the Severn levels were embanked and reclaimed,
@@ -135,10 +122,6 @@ network for modelling how the rivers of late medieval England and Wales would ha
 without pumping, abstraction and the rest of the modern management of water. Good networks of
 the present exist, but they describe the present.
 
-**A network that is open, connected and documented can be improved by other people.** One held
-back until the Fens are undone and every mill is placed would not be published at all. So it
-is released with its faults listed and, where possible, flagged on the links themselves, so
-that a user can leave out what they do not trust.
+**An open, connected, documented network can be improved by other people.** One held back until the Fens are undone and every mill is placed would never be published. This one is released with its faults listed and, where possible, flagged on the links, so that users can leave out what they do not trust.
 
-It is suited to national and regional questions, and to being corrected. It is not suited to
-settling where a particular river ran in a particular year.
+It suits national and regional questions and correction. It cannot settle where a particular river ran in a particular year.
