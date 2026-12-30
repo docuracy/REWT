@@ -8,7 +8,7 @@
 
 Water is accumulated down the directed network in topological order. A link's flow is its own local
 runoff plus its share of what reaches its upstream node; at a node that divides, the flow splits EVENLY
-between the links leaving it (a placeholder: braid and distributary shares are not surveyed, so every
+between the links leaving it (except a ruled weight, and a hand-drawn side link beside a surveyed exit: FREE_SHARE) (a placeholder: braid and distributary shares are not surveyed, so every
 link below a split is flagged `split_above` and is low confidence).
 
 SCOPE. `flow_scope = via_scotland` where any downstream path enters Scotland: those links have no inflow
@@ -40,6 +40,7 @@ OUT = ROOT / "data/interim/flow"
 BDL = ROOT / "data/raw/os_boundary_line/extracted/Data/bdline_gb.gpkg"
 IDD = next((ROOT / "data/raw/ada_idd").glob("*.gpkg"), None)
 YEAR = 365.25 * 86400
+FREE_SHARE = 0.1                    # a hand-drawn side link beside a surveyed exit takes this weight against 1 at a divide
 STUB_M = 100.0                      # a branch this short from its outlet carries no share of a split
 DRAINS = r"Hundred Foot|Bedford River|Sixteen Foot|Forty Foot|Middle Level|Counter Drain|Hobhole|Welland Outfall|Sutton Gault|Vermuyden|Sixteen-Foot|Forty-Foot|New Cut|Nene Washes|Ouse Washes"
 GWENT = shapely.box(300000, 170000, 350000, 200000)          # the Gwent Levels, E and N (m)
@@ -125,7 +126,16 @@ def main() -> dict:
     stub = (reach < STUB_M) & (outdeg[fu] > 1)
     longest = np.zeros(n); np.maximum.at(longest, fu, np.where(stub, 0.0, reach))
     stub &= longest[fu] >= STUB_M                                # a node whose every branch is short keeps them all
-    share = np.where(stub, 0.0, 1.0)
+    # A divide gives each exit an equal share, with two exceptions. A documented ruling may state a weight
+    # (`share_weight`). And a hand-drawn side link (direction assigned, not surveyed) beside a surveyed or
+    # ruled exit takes FREE_SHARE of an equal share: it is a gap-filler, and nothing says it carries half.
+    free = (L.direction_source == "assigned").to_numpy()
+    n_fixed_out = np.bincount(fu[~free & ~stub], minlength=n)
+    weight = np.where(free & (n_fixed_out[fu] > 0), FREE_SHARE, 1.0)
+    if "share_weight" in L:
+        sw = L.share_weight.to_numpy(float)
+        weight = np.where(np.isfinite(sw), sw, weight)
+    share = np.where(stub, 0.0, weight)
     # ---- accumulate ----
     local_m3s = loc.local_runoff_m3yr.to_numpy() / YEAR
     local_area = loc.local_area_km2.to_numpy()
@@ -152,6 +162,7 @@ def main() -> dict:
     out["tidal"] = tidal                             # OS Open Rivers' own label
     out["tidal_extent"] = tidal | tidal_mapped       # OS's label or inside OpenMap Local's tidal water
     out["stub_branch"] = stub
+    out["share"] = share
     out["split_above"] = split
     out["managed"] = managed
     out["stand_in"] = stand_in

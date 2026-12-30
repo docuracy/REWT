@@ -28,14 +28,14 @@ read before the data is used. Three matter most:
 
 | | |
 |---|---:|
-| links | 115,809 |
-| length | 93,811 km |
+| links | 115,810 |
+| length | 93,812 km |
 | outlets to the sea | 892 |
 | links with no route to the sea | 0 |
 | hand-traced links | 1,571 (1,400 km) |
 | joins across gaps in the survey | 216 (24 km) |
 | links still drawn as canal | 250 (197 km) |
-| links whose surveyed direction is reversed | 294 (152 km) |
+| links whose surveyed direction is reversed | 299 (151 km) |
 
 <small>From the network as built on 27 December 2026.</small>
 

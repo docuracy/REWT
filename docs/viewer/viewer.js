@@ -94,7 +94,7 @@ function start() {
 
   // An absent file is said out loud, not drawn as an empty map.
   new pmtiles.PMTiles(TILES).getHeader().then(
-    () => { status.textContent = '115,809 links, 93,811 km. Zoom in: small streams appear as you go.'; },
+    () => { status.textContent = '115,810 links, 93,812 km. Zoom in: small streams appear as you go.'; },
     () => { const f = document.getElementById('fallback'); f.hidden = false;
       f.innerHTML = '<h2>The network data is not on this copy of the site</h2><p>The map reads <code>data/rewt-c1550-flow.pmtiles</code>, which is published with each release. It is missing here.</p>';
       status.textContent = ''; });

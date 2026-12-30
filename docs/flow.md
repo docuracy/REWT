@@ -13,7 +13,12 @@ abstraction or regulation, under modern rainfall.
 
 1. **Direction.** Each link has an upstream and a downstream end. Ordnance Survey's direction
    is kept wherever the water can then reach the sea, and reversed, with a flag, where it
-   cannot.
+   cannot. Hand-traced lines and joins have no direction of their own. They take the way that
+   leads to the sea by the shortest channel in metres, with tidal water counted at a hundredth
+   of its length so that the tide is the base level. A traced line feeds the head of a surveyed
+   river and does not leave it, a stretch in series is one channel running one way, and a height
+   difference beyond three standard errors counts against a direction. A short table of
+   documented directions overrides all of this (`conf/directions.csv`).
 2. **Drainage area.** The network's non-tidal channels are cut into a 50 m terrain model, and
    each cell of ground is followed downhill to the first channel it meets.
 3. **Rainfall.** The mean annual rainfall of 1961–1990, on a 1 km grid.
@@ -21,8 +26,9 @@ abstraction or regulation, under modern rainfall.
    temperature is estimated from the height of the ground. The formula is not fitted to any
    river gauge.
 5. **Adding up.** Flow and area are passed downstream. Where a channel divides, each branch
-   takes an equal share, except that a branch reaching an outlet within 100 m takes none if
-   another goes further.
+   takes an equal share, with three exceptions. A branch reaching an outlet within 100 m takes
+   none if another goes further. A hand-traced side branch beside a surveyed exit takes a tenth
+   of an equal share. A documented direction may state its own weight.
 
 The sums balance: the 2,068 m³/s that runs off the land is what arrives at the outlets, and a
 second method of calculation gives the same flows. That shows the arithmetic is sound. For whether the figures are right, see [the comparison with modern
@@ -31,7 +37,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 ## The files
 
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
-`nodes` layer. It has 115,809 links (93,811 km) and 116,238 nodes, 892 of which are outlets.
+`nodes` layer. It has 115,810 links (93,812 km) and 116,238 nodes, 892 of which are outlets.
 
 The files are deposited in an archive, [doi:10.5281/zenodo.25794529](https://doi.org/10.5281/zenodo.25794529){:target="_blank"} for this edition. The concept DOI, [10.5281/zenodo.22248272](https://doi.org/10.5281/zenodo.22248272){:target="_blank"}, always resolves to the newest edition; a result computed from this one should cite the edition's own DOI.
 
@@ -55,7 +61,7 @@ The files are deposited in an archive, [doi:10.5281/zenodo.25794529](https://doi
 |---|---|
 | `from_node`, `to_node` | the upstream and downstream ends; the line is drawn in that direction |
 | `outlet_node` | the outlet its water was routed to when direction was decided |
-| `direction_source` | `os` (as surveyed), `os-flipped` (reversed), `two-way` (level canal), `assigned` (traced or adopted lines) or `free` (joins) |
+| `direction_source` | `os` (as surveyed), `os-flipped` (reversed), `two-way` (level canal), `ruled` (a documented direction), `assigned` (traced or adopted lines) or `free` (joins) |
 | `reversed`, `reversal_reason` | whether the surveyed direction was reversed, and why: `topology`, to reach the sea, or `cycle`, to break a loop |
 | `uphill_m` | how far the downstream end stands above the upstream end; 0 if it does not |
 | `dem_flag` | true where the heights along the channel clearly contradict its direction |

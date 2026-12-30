@@ -48,7 +48,7 @@ These are kept separate, so that nothing waits for the research to finish.
 | | |
 |---|---|
 | **The modern network** | the modern survey repaired into a working drainage network. Makes no historical claim; released already as early alpha versions. |
-| **c.1550** | this network. Canals and reservoirs taken out wherever they are not needed for the water to reach the sea; some kept as stand-ins, and some lines traced by hand. 115,809 links, 93,811 km, all of them draining to the sea. Fen and Levels drainage not undone. |
+| **c.1550** | this network. Canals and reservoirs taken out wherever they are not needed for the water to reach the sea; some kept as stand-ins, and some lines traced by hand. 115,810 links, 93,812 km, all of them draining to the sea. Fen and Levels drainage not undone. |
 | **Flow** | mean annual flow on every link of the c.1550 network, from drainage area and modern rainfall. [How, and how far to trust it](flow). |
 | **Later, proposed** | a [dated series](epochs): the same network at several dates, each cross-section a separate build, released only when its evidence supports it. Not being built now. |
 

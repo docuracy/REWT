@@ -15,11 +15,11 @@ historic maps, and a few gaps in the survey were joined.
 "c.1550" is a label for the state of things before the canals and reservoirs. Almost no evidence from
 before 1565 is held, and this is not a dated reconstruction.
 
-- 115,809 links, 93,811 km, 892 outlets; every link has a route to the sea
+- 115,810 links, 93,812 km, 892 outlets; every link has a route to the sea
 - 1,571 hand-traced links (1,400 km), 216 joins across gaps in the survey (24 km), and 141 links adopted
   from Oksanen's pre-1348 navigable courses (CC BY 4.0)
 - 3,147 links are marked as managed water (drains, sewers, dykes, the great Fen cuts, the low Gwent Levels)
-- 294 links (152 km) run against the surveyed direction, and are flagged
+- 299 links (151 km) run against the surveyed direction, and are flagged
 - every link carries an estimated mean annual flow (`q_mean_m3s`), the drainage area above it, and a confidence
 
 ## Why it is released in this state
@@ -47,7 +47,7 @@ can be improved by others, so its faults are listed rather than hidden.
 
 A check of plausibility, not a calibration: the gauges measure today's regulated rivers, and the network here is a
 different one. At the 27 gauges with no recorded influences, the median ratio of modelled to gauged flow is 0.91, and
-85% are within a factor of 1.5. The median error (log scale) is 0.19, against 0.45 to 0.59 when the rainfall is shuffled
+85% are within a factor of 1.5. The median error (log scale) is 0.19, against 0.41 to 0.54 when the rainfall is shuffled
 at random. For these comparisons the link was chosen as the nearby one closest in drainage area, which makes the
 area agreement (92% of 408 gauges within 5%) weak evidence; with the nearest link alone it is 57%.
 

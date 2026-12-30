@@ -1,0 +1,4 @@
+from_x,from_y,to_x,to_y,share,citation
+464055.7,412100.5,466705.0,418158.7,,"The Don's northward channel from Stainforth towards Turnbridge and the Aire. White's History, Gazetteer and Directory of the West Riding of Yorkshire (1837), entry for Thorne, via GENUKI (https://www.genuki.org.uk/big/eng/YKS/WRY/Thorne/Thorne37): the Don divided at Stainforth, the largest channel joining the Aire at Turnbridge."
+464055.7,412100.5,468508.3,412048.5,,"The Don's eastward channel leaves Stainforth by Thorne for Crowle and Eastoft (the same source). Not given as the largest, so no share is stated and the model splits the flow equally."
+468508.3,412048.5,472344.5,409471.2,,"The eastward channel continued (the same source)."

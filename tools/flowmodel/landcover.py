@@ -483,7 +483,7 @@ def run() -> dict:
     assert (L.link_id.values == links.link_id.values).all()
     idx = {k: i for i, k in enumerate(N.node_id)}
     fu = L.from_node.map(idx).to_numpy(); fv = L.to_node.map(idx).to_numpy()
-    share = np.where(links.stub_branch.to_numpy(), 0.0, 1.0)
+    share = links.share.to_numpy(float) if "share" in links else np.where(links.stub_branch.to_numpy(), 0.0, 1.0)
     local = {k: v[1:] for k, v in acc.items()}
     res = scenario(local, fu, fv, len(N), links.q_mean_m3s.to_numpy(), p, share)
     df = pd.DataFrame({"link_id": links.link_id.values, **res})

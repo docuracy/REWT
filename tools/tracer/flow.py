@@ -201,24 +201,47 @@ def build(model=None, events=None):
     tid[s.outlets] = True
     isout = np.zeros(s.n, bool); isout[s.outlets] = True
     z, zsrc, zsig = EL.fill(s.xy, z0, tid, U, V, isout)
-    # a chain's heights tilt the price of turning a link: cheap where they contradict it (3 sigma), dear
-    # where they agree. They never turn a link by themselves.
     usable = np.isin(form, ["inlandRiver"]) & fixed
-    fall, fsig = height_evidence(s.n, U, V, z, zsig, usable)
-    cost = np.full(len(U), FLIP_COST)
-    cost[np.isfinite(fall) & (fall < -3 * fsig)] = FLIP_COST * 0.2
-    cost[np.isfinite(fall) & (fall > 3 * fsig)] = FLIP_COST * 3.0
-    why = np.empty(len(U), object)
-    flip, root, tree, dist = orient(s.n, U, V, fixed, s.outlets, cost, why)
+    fall, fsig = height_evidence(s.n, U, V, z, zsig, usable)      # reported per link (dem_flag, uphill_m)
+    # documented directions (conf/directions.csv) stand: the link is fixed in the stated direction
+    ruled = np.zeros(len(U), bool); rshare = np.full(len(U), np.nan)
+    RD = ROOT / "conf" / "directions.csv"
+    if RD.exists():
+        for r in pd.read_csv(RD).itertuples():
+            a, b = np.array([r.from_x, r.from_y]), np.array([r.to_x, r.to_y])
+            da = np.hypot(*(s.xy[U] - a).T) < 2.0; db = np.hypot(*(s.xy[V] - b).T) < 2.0
+            ra = np.hypot(*(s.xy[U] - b).T) < 2.0; rb = np.hypot(*(s.xy[V] - a).T) < 2.0
+            hit = np.flatnonzero(((da & db) | (ra & rb)) & (kind == 0))
+            if len(hit) != 1:
+                raise SystemExit(f"directions.csv: {len(hit)} links join ({r.from_x},{r.from_y}) and ({r.to_x},{r.to_y}); expected 1")
+            j = int(hit[0])
+            if ra[j] and rb[j]:
+                U[j], V[j] = V[j], U[j]
+            ruled[j] = True; fixed[j] = True; src[j] = "ruled"
+            if pd.notna(r.share):
+                rshare[j] = float(r.share)
+    # length of every link, and which are tidal or lakes
+    import shapely as _sh
+    L = np.zeros(len(U))
+    for k, (j, kd) in enumerate(zip(rowid.tolist(), kind.tolist())):
+        if kd == 1:
+            L[k] = float(np.hypot(*(s.xy[U[k]] - s.xy[V[k]])))
+        else:
+            L[k] = float((model.net.lines[j] if j < N else s.x_lines[j - N]).length)
+    from orient_hydro import orient_hydro
+    R = orient_hydro(s.n, U, V, fixed, L, form == "tidalRiver", z, zsig, zsrc, s.outlets,
+                     form == "lake", ruled=ruled)
+    flip, tree, dist, why = R["flip"], R["tree"], R["dist"], R["why"]
+    assert not (flip & ruled).any(), "a documented direction was turned"
+    root = np.where(np.isfinite(dist[U]) & np.isfinite(dist[V]), R["srcs"][U], -1)
     flowU = np.where(flip, V, U); flowV = np.where(flip, U, V)
     # which links are exported: England and Wales, plus the tree path to the outlet of each
     ew = np.concatenate([s.ew[idx], np.zeros(len(J), bool)])
     ew |= (kind == 1)  # joins are decided below
     keep = ew.copy()
     pred_link = {}
-    inc = np.flatnonzero(tree)
-    for i in inc.tolist():
-        pred_link[int(flowU[i])] = i           # a tree link leaves its child node
+    for i in np.argsort(-dist[flowV], kind="stable").tolist():   # the exit nearest base level wins
+        pred_link[int(flowU[i])] = i
     cur = np.unique(np.concatenate([flowU[ew], flowV[ew]]))
     seen = set()
     while len(cur):
@@ -238,7 +261,7 @@ def build(model=None, events=None):
     # NOTE: the 3 adopted OpenHistoricalMap lines (5.6 km, CC BY-SA 2.0) are KEPT: leaving them out strands 34
     # links (18 km). They carry origin "adopted"; the owner must credit and licence them or retrace them.
     return dict(model=model, s=s, events=events, idx=idx, U=U, V=V, fixed=fixed, src=src, kind=kind,
-                rowid=rowid, flip=flip, root=root, tree=tree, flowU=flowU, flowV=flowV, keep=keep,
+                rowid=rowid, rshare=rshare, flip=flip, root=root, tree=tree, flowU=flowU, flowV=flowV, keep=keep,
                 z=z, zsrc=zsrc, zsig=zsig, fall=fall, fsig=fsig, why=why, form=form,
                 ew=ew & (kind == 0))
 
@@ -288,7 +311,7 @@ def export(out: Path | None = None) -> dict:
                  "water": "drains" if s.connected[i] else ("cut off" if lostpiece[s.piece[s.u[i]]] else "isolated")}
         sc = "free"
         if kind[j] == 0:
-            sc = {"os": "os", "two-way": "two-way", "free": "assigned"}[str(src[j])]
+            sc = {"os": "os", "two-way": "two-way", "free": "assigned", "ruled": "ruled"}[str(src[j])]
         if flip[j] and fixed[j]:
             sc = "os-flipped"
         elif flip[j] and not fixed[j]:
@@ -302,10 +325,11 @@ def export(out: Path | None = None) -> dict:
                   "reversal_reason": str(B["why"][j] or "") if (flip[j] and fixed[j]) else "",
                   "uphill_m": round(float(max(0.0, zt - zf)), 1) if np.isfinite(zf) and np.isfinite(zt) else None,
                   "dem_flag": bool(np.isfinite(along) and along < -3 * B["fsig"][j]),
-                  "direction_confidence": ("low" if (flip[j] and fixed[j]) or sc in ("free", "assigned")
+                  "direction_confidence": ("medium" if sc == "ruled" else "low" if (flip[j] and fixed[j]) or sc in ("free", "assigned")
                                            else "medium" if (np.isfinite(along) and along < -3 * B["fsig"][j]) else "high"),
                   "context": bool(not B["ew"][j]) and kind[j] == 0,
                   "outlet_node": (ids.point(*s.xy[int(B["root"][j])]) if B["root"][j] >= 0 else ""),
+                  "share_weight": (float(B["rshare"][j]) if np.isfinite(B["rshare"][j]) else np.nan),
                   "length_m": round(float(line.length), 1)})
         rows.append(r); geoms.append(line)
     gl = gpd.GeoDataFrame(rows, geometry=geoms, crs="EPSG:27700")

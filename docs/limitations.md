@@ -43,11 +43,15 @@ between 1550 and the modern survey is, unless someone noticed, drawn where it ru
   of the larger ones. Smaller reservoirs, and those finished before the first six-inch
   survey, may remain as the modern map draws them.
 - **Some directions are assigned, not surveyed.** Traced lines, joins and level canals
-  carry no direction of their own, so they were given the one that lets the water drain.
-- **Some surveyed directions are reversed.** 294 links (152 km) run against the direction
+  carry no direction of their own, so they were given the one that lets the water drain by the
+  shortest channel to the sea. A few directions are taken from documents (`ruled`): the Don
+  below Stainforth follows White's *History, Gazetteer and Directory of the West Riding of
+  Yorkshire* (1837). Where a river divides, equal shares are a placeholder, and a hand-traced
+  side branch gets a tenth of an equal share.
+- **Some surveyed directions are reversed.** 299 links (151 km) run against the direction
   Ordnance Survey gives, because the water could not otherwise reach the sea or would have
   gone round in a loop. Each is flagged, with the reason.
-- **Some links run uphill.** On 592 links (494 km) the downstream end is more than 2 m higher
+- **Some links run uphill.** On 588 links (487 km) the downstream end is more than 2 m higher
   than the upstream end, by the heights held. Some of these are errors in the heights and
   some may be errors in the direction. The rise is recorded on the link.
 
@@ -88,7 +92,7 @@ the figures are plausible. **Nothing has been calibrated to them.**
 | Modelled flow ÷ gauged flow, median of the 27 | **0.91** |
 | Modelled flow within a factor of 1.5 of the gauged, of the 27 | 85% |
 | Typical error in flow (median absolute log error) | 0.19 |
-| The same error with the rainfall shuffled at random between links | 0.45 to 0.59 |
+| The same error with the rainfall shuffled at random between links | 0.41 to 0.54 |
 
 **The area result is poor.** At about two gauges in five the nearest link does not have the gauge's drainage area. Some of that is matching, since the nearest link can be a side channel; some may be the network. The two have not been separated.
 
