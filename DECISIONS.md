@@ -5349,3 +5349,14 @@ Stephen, having removed many modern drains and traced old rivers: the Fens and L
 ## D-135 — Direction by hydrology, not by link count (30 Dec 2026)
 
 `orient()` chose each free link's direction from a Dijkstra tree in which every link cost 1. The survey cuts tidal reaches into many short links, so the count decided nothing hydrological, and it ran the Don's north branch below Stainforth INTO the Don, leaving it no flow. Replaced in `build()` by `tools/tracer/orient_hydro.py` (proposed by a Fable review, prototyped and tested): cost in metres with tidal water at 1%; the survey's direction stands, turning it costing more the more surveyed river lies upstream, tilted by chain heights; a free link feeds the head of a surveyed river and does not leave it; a chain of links in series is one channel; open free chains are decided by height, then the dry end, then base level (listed for review); documented directions in `conf/directions.csv` (the Don, White 1837 via GENUKI) are never turned. Shares at a divide: a hand-traced side link beside a surveyed exit takes `FREE_SHARE` = 0.1 of an equal share, and a ruling may state `share_weight` (tools/flowmodel/model.py; the weight is exported as `share` and used by the land-cover layer). `direction_source` gains `ruled`. `orient()` stays as the simple reference the old tests use. Judgement values (tidal factor 0.01, 3 sigma, FREE_SHARE 0.1) need a sensitivity run. The Fens changes were not checked against sources: review them.
+
+## D-136 — A notional sailing route on the map, and a navigability profile (30 Dec 2026)
+
+`tools/router/notional_route.py` finds one closed loop round Britain over a 500 m raster: usable cells are at
+least `sea.clearance_m` deep (EMODnet) and within sight of British land (12 km masthead term plus the land's
+`3.7945 sqrt(h)`), costed up near land and in shallow water, with a mild penalty far from Britain so the loop
+does not go round Ireland. Each outlet is joined to it by a least-cost curve over any water, priced to avoid land.
+Output `docs/viewer/route.geojson` (about 340 kB, committed). Not the H3 construction of docs/routing.md; no
+validation against recorded voyages; the penalty constants (`NEAR_LAND`, `FAR_KM`) are judgement values.
+31 of 892 outlets are not joined. The navigability profile (docs/evidence.md) is exploratory: a logistic
+regression on area, fall and distance to tide, with documentary searches by web only.

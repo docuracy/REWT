@@ -99,6 +99,15 @@ function start() {
       f.innerHTML = '<h2>The network data is not on this copy of the site</h2><p>The map reads <code>data/rewt-c1550-flow.pmtiles</code>, which is published with each release. It is missing here.</p>';
       status.textContent = ''; });
 
+  // The notional sailing route round Britain, and a curve from each river outlet out to it (route.geojson).
+  const ROUTE_LAYERS = ['route-connectors', 'route-line'];
+  map.on('load', () => {
+    map.addSource('route', { type: 'geojson', data: 'route.geojson' });
+    map.addLayer({ id: 'route-connectors', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'connector'],
+      layout: { visibility: 'none' }, paint: { 'line-color': '#b4541a', 'line-width': 0.8, 'line-opacity': 0.7 } });
+    map.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['get', 'kind'], 'route'],
+      layout: { visibility: 'none' }, paint: { 'line-color': '#b4541a', 'line-width': 2.2, 'line-dasharray': [3, 2] } });
+  });
   const set = (id, fn) => document.getElementById(id).addEventListener('change', (e) => fn(e.target.checked));
   const repaint = () => LAYERS.forEach((l) => {
     map.setPaintProperty(l, 'line-color', lineColour());
@@ -108,6 +117,7 @@ function start() {
   set('land', (on) => { mode.land = on; repaint(); });
   set('tides', (on) => { mode.tides = on; repaint(); document.getElementById('legend').classList.toggle('tides', on); });
   set('mark', (on) => { marked = on; repaint(); });
+  set('route', (on) => ROUTE_LAYERS.forEach((l) => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')));
 
   const popup = new maplibregl.Popup({ closeButton: true, maxWidth: '300px' });
   map.on('click', (e) => {

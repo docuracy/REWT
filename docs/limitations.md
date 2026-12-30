@@ -36,8 +36,10 @@ between 1550 and the modern survey is, unless someone noticed, drawn where it ru
   Levels are marked `managed` and given low confidence. Where the old courses are not known the
   network is thinner than the land was wet. [The rebuilt landscapes](regions/) says what
   undoing them would take.
-- **Weirs and mills are not modelled.** Nothing represents water held back, ponded or
-  diverted by them.
+- **Weirs, mills and bridges are not modelled.** Nothing represents water held back, ponded or
+  diverted by them, and nothing marks where they obstruct boats. The plan is to show them on
+  the map, from a separate dataset of medieval features, following the completion of another
+  project currently under way.
 - **Water meadows are not modelled**, nor any other deliberate flooding or irrigation.
 - **Not every reservoir has been considered.** Those examined came from a national inventory
   of the larger ones. Smaller reservoirs, and those finished before the first six-inch

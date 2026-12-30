@@ -5,7 +5,7 @@ mouths of the rivers.** It is the sea half of a network whose other half is the 
 drainage](methodology). It exists so that *port to port* is computable: down one river, along
 the coast and up another.
 
-**Planned imminently.** The routing is not part of the current release. It is the next piece of work, and this page describes the method that earlier work established.
+**A first version is on the [map]({{ '/viewer/' | relative_url }}).** Tick *Notional sailing route* to see one route round Britain, about 3,250 km, with a curve from each of 861 river mouths out to it. It is a raster calculation and not the hexagon construction described below: 500 m cells, a sea cell counted as usable when it is at least `sea.clearance_m` deep (EMODnet) and some British land can be seen from it by the rule on this page (a masthead of 10 m, and the land's own height), and the cheapest closed loop through those cells that winds once round Britain. A cell costs more near land, and more again in shallow water. The curve from a river mouth runs over any water, priced to keep away from the coast, so it takes the middle of an estuary. The route is a line for orientation, not a track that any vessel followed. It makes no claim about ships, seasons or dates, and it has not been checked against any recorded voyage. The median connector is 38 km and the longest 294 km: the long ones belong to mouths in the Severn estuary and on the Irish Sea coast, where the sighted water is far away. 31 mouths could not be reached from water.
 
 **A note on the words *cell* and *hexagon*.** The sea is divided into hexagonal cells of equal size, using the [H3](https://h3geo.org/){:target="_blank"} grid, which tiles the globe with them. For each cell the question is how far land is in sight, and so whether the water is part of a coastal route. H3 is used to compute those sighted ranges. Where this page says *cell*, it means one of those hexagons.
 
@@ -129,9 +129,7 @@ whoever in fact made it.
 
 ## Looking at it
 
-**The surface is not drawn on the site's map.** The [map]({{ '/viewer/' | relative_url }}) shows the c.1550 river network and its
-flows. A picture of this surface, showing where sight reaches far out and where it clings to the shore, was part
-of an earlier build of the map and is not in this release.
+**The sighted surface is not drawn on the site's map.** The [map]({{ '/viewer/' | relative_url }}) draws the route and its connectors only. A picture of the surface itself, showing where sight reaches far out and where it clings to the shore, was part of an earlier build of the map and is not in this release.
 
 ---
 

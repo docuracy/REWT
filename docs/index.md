@@ -21,7 +21,7 @@ read before the data is used. Three matter most:
 
 - The Fens and the Levels have had their modern drains taken out and old courses traced in,
   but links still named as drains, sewers or dykes, and the low Gwent Levels, are low confidence.
-- The effects of weirs, mills and water meadows are not modelled.
+- The effects of weirs, mills and water meadows are not modelled. Weirs, mills and bridges are planned for the map, from a separate dataset, following the completion of another project currently under way.
 - Flow is estimated from modern rainfall (1961–1990), not the climate of the time.
 
 ## The network in figures
