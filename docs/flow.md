@@ -39,7 +39,7 @@ gauges](limitations#how-well-it-agrees-with-modern-gauges).
 The network is a GeoPackage in British National Grid (EPSG:27700), with a `links` layer and a
 `nodes` layer. It has 115,810 links (93,812 km) and 116,238 nodes, 892 of which are outlets.
 
-The files are deposited in an archive, [doi:10.5281/zenodo.25794529](https://doi.org/10.5281/zenodo.25794529){:target="_blank"} for this edition. The concept DOI, [10.5281/zenodo.22248272](https://doi.org/10.5281/zenodo.22248272){:target="_blank"}, always resolves to the newest edition; a result computed from this one should cite the edition's own DOI.
+The files are deposited in an archive, [doi:10.5281/zenodo.25817028](https://doi.org/10.5281/zenodo.25817028){:target="_blank"} for this edition. The concept DOI, [10.5281/zenodo.22248272](https://doi.org/10.5281/zenodo.22248272){:target="_blank"}, always resolves to the newest edition; a result computed from this one should cite the edition's own DOI.
 
 ### The link itself
 
