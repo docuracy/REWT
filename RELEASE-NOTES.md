@@ -3,6 +3,9 @@
 A connected network of the rivers of England and Wales as an approximation to how they stood before
 the canals and the reservoirs, with an estimate of the mean annual flow on every link.
 
+This edition, v0.3.1, adds the navigable-waterways files, and the direction of flow is decided by hydrology (distance in metres, with
+documented rulings in `conf/directions.csv`) and not by the fewest links. The Don now divides at Stainforth.
+
 Figures are from `flow.json`, `flowmodel.json` and `validation.json`, built on 30 December 2026.
 
 ## What it is
@@ -35,7 +38,7 @@ can be improved by others, so its faults are listed rather than hidden.
   as drains, sewers or dykes, and the low Gwent Levels, are low confidence (10,386 links in all).
 - Flow is mean annual flow from drainage area and 1961-1990 rainfall (HadUK-Grid), less evaporation by
   Turc's formula. It is not the climate or the land use of c.1550. There is no abstraction, pumping or regulation.
-- Water is split equally at the 458 places where a channel divides. This is a placeholder.
+- Water is split equally at the 446 places where a channel divides, except that a hand-traced side branch beside a surveyed exit takes a tenth of an equal share. This is a placeholder.
 - Tidal links carry fresh water only, assuming permanent low water at every outlet.
 - 584 links (501 km) drain through Scotland and are flagged to be ignored.
 - 3.8% of the land of England and Wales drains to the sea beside no mapped channel.
@@ -58,6 +61,11 @@ area agreement (92% of 408 gauges within 5%) weak evidence; with the nearest lin
 - `rewt-c1550-open-flowmodel.gpkg`: the same with the flow model's columns. [docs/flow.md](docs/flow.md) describes each.
 - `rewt-c1550-open-infrastructure.gpkg`: weirs, locks, bridges and other points on or near the network, for reference.
 - `rewt-c1550-flow.pmtiles`: the tiles behind the site's map.
+- `route.geojson`: a notional sailing route round Britain and a shared network of deep channels joining the river mouths (a
+  geometric construction, not a historical route; see the Navigation page). Built from EMODnet bathymetry (CC BY 4.0) and
+  OS data (OGL v3).
+- `navigable.geojson`: our links that lie along the courses Oksanen (2019) records as navigable before 1348 (CC BY 4.0), solid
+  where his evidence is direct and dashed where it is indirect. His lines are not included.
 - `flow.json`, `flowmodel.json`, `manifest.json`: the build's checks and provenance.
 - `conf/link_ids.csv` (in the repository): the permanent identifier of every link, `rewt_id`. A later release
   never reuses one; a link that is split or replaced retires its id and says what became of it.
