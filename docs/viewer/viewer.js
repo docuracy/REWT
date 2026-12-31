@@ -42,31 +42,62 @@ let marked = false;
 const lineColour = () => (marked
   ? ['match', ['get', 'kind'], ['traced', 'join', 'adopted'], '#e8590c', colourExpr()] : colourExpr());
 
-/* The background is the project's own fallback basemap (docuracy/britain-basemap, served from its GitHub Pages):
- * a vector map of Great Britain built from OpenStreetMap (ODbL). Its published style is fetched and our layers
- * are put on top of it, with a "veil" of the page colour between them that the Fade switch raises or lowers. */
+/* The background is OpenStreetMap's raster tiles, faded by a "veil" of the page colour that the Fade switch raises
+ * or lowers. If those tiles are not available (a preflight request fails or times out, or the map reports tile
+ * errors before any has loaded) the project's own fallback basemap, docuracy/britain-basemap, is swapped in: a
+ * vector map of Great Britain built from OpenStreetMap (ODbL) and served from that repository's GitHub Pages. */
 const BASEMAP_STYLE = 'https://docuracy.github.io/britain-basemap/style.json';
 const VEIL = 'veil';
 const VEIL_OPACITY = 0.55;
+const OSM_PROBE = 'https://tile.openstreetmap.org/0/0/0.png';
 
-function buildStyle(base) {
-  const own = {
-    net: { type: 'vector', url: 'pmtiles://' + TILES, maxzoom: 12,
-           attribution: 'Network: REWT c.1550, derived from OS Open Rivers © Crown copyright and database right, <a href="https://www.ordnancesurvey.co.uk/business-government/licensing-agreements/open-government-licence" target="_blank" rel="noopener">OGL v3</a>' },
-  };
+function buildStyle() {
   return {
     version: 8,
-    glyphs: base ? base.glyphs : undefined,
-    sources: { ...(base ? base.sources : {}), ...own },
+    sources: {
+      osm: { type: 'raster', tileSize: 256, maxzoom: 17,
+             tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+             attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' },
+      net: { type: 'vector', url: 'pmtiles://' + TILES, maxzoom: 12,
+             attribution: 'Network: REWT c.1550, derived from OS Open Rivers © Crown copyright and database right, <a href="https://www.ordnancesurvey.co.uk/business-government/licensing-agreements/open-government-licence" target="_blank" rel="noopener">OGL v3</a>' },
+    },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#f4f1e8' } },
-      ...(base ? base.layers.filter((l) => l.type !== 'background') : []),
+      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.3 } },
       { id: VEIL, type: 'background', paint: { 'background-color': '#f4f1e8', 'background-opacity': VEIL_OPACITY } },
       ...LAYERS.map((l) => ({ id: l, type: 'line', source: 'net', 'source-layer': l,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': lineColour(), 'line-width': widthExpr(), 'line-opacity': 0.95 } })),
     ],
   };
+}
+
+let usingFallback = false;
+async function useFallbackBasemap(map) {
+  if (usingFallback) return;
+  usingFallback = true;
+  try {
+    const base = await (await fetch(BASEMAP_STYLE)).json();
+    if (map.getLayer('osm')) map.removeLayer('osm');
+    if (map.getSource('osm')) map.removeSource('osm');
+    map.setGlyphs(base.glyphs);
+    for (const [id, src] of Object.entries(base.sources)) if (!map.getSource(id)) map.addSource(id, src);
+    for (const l of base.layers) if (l.type !== 'background') map.addLayer(l, VEIL);
+    console.info('OpenStreetMap tiles unavailable: using the britain-basemap fallback');
+  } catch (e) {
+    console.warn('fallback basemap not loaded; plain background', e);
+  }
+}
+
+/* Is OSM's tile server reachable? Resolves false after a failed load or three seconds. */
+function osmReachable() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const done = (ok) => { img.onload = img.onerror = null; resolve(ok); };
+    img.onload = () => done(true); img.onerror = () => done(false);
+    setTimeout(() => done(false), 3000);
+    img.src = OSM_PROBE + '?probe=' + Date.now();
+  });
 }
 
 function fmtQ(v) {
@@ -90,10 +121,8 @@ function legend() {
     `<div class="step${v >= 1000 ? ' tideonly' : ''}"><span class="sw"><i style="height:${Math.max(1.5, w(v) * 1.1)}px;background:${c(v)}"></i></span><span class="lab">${t}</span></div>`).join('');
 }
 
-async function start() {
-  let base = null;
-  try { base = await (await fetch(BASEMAP_STYLE)).json(); } catch (e) { console.warn('basemap style not loaded; plain background', e); }
-  const style = buildStyle(base);
+function start() {
+  const style = buildStyle();
   legend();
   const pm = new pmtiles.Protocol();
   maplibregl.addProtocol('pmtiles', pm.tile);
@@ -102,6 +131,12 @@ async function start() {
     center: [-1.6, 52.9], zoom: 5.6, minZoom: 4, maxZoom: 17, attributionControl: { compact: true } });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+  let osmErrors = 0, osmLoaded = false;
+  map.on('data', (e) => { if (e.sourceId === 'osm' && e.tile) osmLoaded = true; });
+  map.on('error', (e) => { if (e.sourceId === 'osm' && !osmLoaded && ++osmErrors >= 3) useFallbackBasemap(map); });
+  osmReachable().then((ok) => { if (ok) return;
+    if (map.loaded()) useFallbackBasemap(map); else map.once('load', () => useFallbackBasemap(map)); });
 
   // An absent file is said out loud, not drawn as an empty map.
   new pmtiles.PMTiles(TILES).getHeader().then(
