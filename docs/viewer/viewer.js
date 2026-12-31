@@ -42,24 +42,32 @@ let marked = false;
 const lineColour = () => (marked
   ? ['match', ['get', 'kind'], ['traced', 'join', 'adopted'], '#e8590c', colourExpr()] : colourExpr());
 
-const style = {
-  version: 8,
-  sources: {
-    osm: { type: 'raster', tileSize: 256, maxzoom: 17,
-           tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-           attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' },
+/* The background is the project's own fallback basemap (docuracy/britain-basemap, served from its GitHub Pages):
+ * a vector map of Great Britain built from OpenStreetMap (ODbL). Its published style is fetched and our layers
+ * are put on top of it, with a "veil" of the page colour between them that the Fade switch raises or lowers. */
+const BASEMAP_STYLE = 'https://docuracy.github.io/britain-basemap/style.json';
+const VEIL = 'veil';
+const VEIL_OPACITY = 0.55;
+
+function buildStyle(base) {
+  const own = {
     net: { type: 'vector', url: 'pmtiles://' + TILES, maxzoom: 12,
            attribution: 'Network: REWT c.1550, derived from OS Open Rivers © Crown copyright and database right, <a href="https://www.ordnancesurvey.co.uk/business-government/licensing-agreements/open-government-licence" target="_blank" rel="noopener">OGL v3</a>' },
-  },
-  layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#f4f1e8' } },
-    { id: 'osm', type: 'raster', source: 'osm',
-      paint: { 'raster-saturation': -0.85, 'raster-brightness-min': 0.55, 'raster-opacity': 0.55 } },
-    ...LAYERS.map((l) => ({ id: l, type: 'line', source: 'net', 'source-layer': l,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': lineColour(), 'line-width': widthExpr(), 'line-opacity': 0.95 } })),
-  ],
-};
+  };
+  return {
+    version: 8,
+    glyphs: base ? base.glyphs : undefined,
+    sources: { ...(base ? base.sources : {}), ...own },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#f4f1e8' } },
+      ...(base ? base.layers.filter((l) => l.type !== 'background') : []),
+      { id: VEIL, type: 'background', paint: { 'background-color': '#f4f1e8', 'background-opacity': VEIL_OPACITY } },
+      ...LAYERS.map((l) => ({ id: l, type: 'line', source: 'net', 'source-layer': l,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': lineColour(), 'line-width': widthExpr(), 'line-opacity': 0.95 } })),
+    ],
+  };
+}
 
 function fmtQ(v) {
   v = +v;
@@ -82,7 +90,10 @@ function legend() {
     `<div class="step${v >= 1000 ? ' tideonly' : ''}"><span class="sw"><i style="height:${Math.max(1.5, w(v) * 1.1)}px;background:${c(v)}"></i></span><span class="lab">${t}</span></div>`).join('');
 }
 
-function start() {
+async function start() {
+  let base = null;
+  try { base = await (await fetch(BASEMAP_STYLE)).json(); } catch (e) { console.warn('basemap style not loaded; plain background', e); }
+  const style = buildStyle(base);
   legend();
   const pm = new pmtiles.Protocol();
   maplibregl.addProtocol('pmtiles', pm.tile);
@@ -121,7 +132,7 @@ function start() {
     map.setPaintProperty(l, 'line-color', lineColour());
     map.setPaintProperty(l, 'line-width', widthExpr());
   });
-  set('shade', (on) => map.setPaintProperty('osm', 'raster-opacity', on ? 0.55 : 1));
+  set('shade', (on) => map.setPaintProperty(VEIL, 'background-opacity', on ? VEIL_OPACITY : 0));
   set('land', (on) => { mode.land = on; repaint(); });
   set('tides', (on) => { mode.tides = on; repaint(); document.getElementById('legend').classList.toggle('tides', on); });
   set('mark', (on) => { marked = on; repaint(); });
