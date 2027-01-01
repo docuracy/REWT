@@ -39,13 +39,25 @@ The same model can be turned round to list reaches that look like navigated rive
 
 ### The sailing zone
 
-**Water is in the zone only if it is deep enough and land can be seen from it.** The depth is `sea.clearance_m` (2 m below the lowest tide) read from the EMODnet bathymetry. It is a margin against the grid and the survey and not a vessel's draught, since a draught implies a hull and a hull implies a period. The sight rule is the geometric one. Land of height *h* metres drops below the horizon at
+**The zone is the sea from which a sailor could see land, where the water is also deep enough to sail in.**
 
-**{{ site.data.routing.horizon.constant_km_per_sqrt_m }} × √*h* kilometres**, with a refraction coefficient of {{ site.data.routing.horizon.refraction_k }}.
+*How far can land be seen?* The Earth is round, so the sea hides the foot of a faraway hill and leaves only its top showing. Two things decide how far away land can be seen. The first is how high the lookout stands, because a lookout up a mast sees farther round the curve than one on deck. The second is how high the land is, because a tall hill sticks up farther above the curve than a flat shore. Add the two distances together and you have the farthest the land can be seen from.
 
-An observer on a masthead 10 m up sees a further **{{ site.data.routing.horizon.observer_term_km }} km** beyond that. The zone is therefore not a buffer round the coastline: a high headland projects sight much further than flat shore beside it. The assumption of a lookout at 10 m is the one choice that comes close to describing a ship. A lookout on deck would see about {{ site.data.routing.horizon.deck_sees_less_km }} km less.
+Some examples, for a lookout 10 m up a mast (which sees to a horizon about {{ site.data.routing.horizon.observer_term_km }} km away):
 
-There is no blind sailing. The zone's outer edge is the limit of sight of Britain's own land, and a crossing out of sight of land is not a passage this network can make, whoever in fact made it. The outer edge is drawn as a dashed line on the map. It is a single loop round Britain, about 3,250 km long, and is best read as the **outer bound of the zone** and not as a track. Ireland and France are not used to keep the route in sight.
+- a low shore 5 m high can be seen from about 20 km;
+- a hill 100 m high can be seen from about 50 km;
+- a mountain 1,000 m high can be seen from about 130 km.
+
+The sums use the usual formula for the distance to the horizon, {{ site.data.routing.horizon.constant_km_per_sqrt_m }} × √(height in metres) kilometres. That figure already allows for light bending a little round the curve, which makes things visible about 6% farther than plain geometry says. A lookout on deck, 2 m up, would see about {{ site.data.routing.horizon.deck_sees_less_km }} km less, so the choice of a masthead lookout is the one assumption on this page that starts to describe a ship.
+
+*Drawing the zone.* Round every 500 m square of land we draw a circle. The circle is as wide as the land in that square can be seen from, so high ground gets a big circle and low ground a small one. Where the circles cover the sea, a ship could see land. Joined together, they make the zone. Each square is treated at its own height. An earlier version grouped heights into bands and gave every square in a band the range of the lowest, which understated how far some land could be seen, by up to about a third. The calculation is now exact, and a test checks it against drawing every circle one by one.
+
+*What it leaves out.* If a nearer hill hides a farther one, the nearer hill is itself in sight, so hiding never removes a place from the zone, and the calculation doesn't need to deal with it. Fog, rain, haze and night do matter, and are ignored: this is where land could be seen in good weather and daylight.
+
+*Deep enough.* Water counts only if it is at least `sea.clearance_m` deep (2 m below the lowest tide, read from the EMODnet sea-floor survey). That is a margin against errors in the survey. It is not the depth a ship needs, because a ship's depth needs a date.
+
+There is no blind sailing. The zone's outer edge is the limit of sight of Britain's own land, and a crossing out of sight of land is not a passage this network can make, whoever in fact made it. The edge is drawn as a dashed line on the map, a single loop round Britain about 3,250 km long. It is best read as the **outer bound of the zone** and not as a track. Ireland and France are not used to keep the route in sight.
 
 ### The channels
 
@@ -56,7 +68,7 @@ The resolution is 100 m in open water and 10 m inside tidal water, because most 
 In the national run:
 
 - **All 892 outlets are accounted for.** 426 lie on water, 423 are within 100 m of it, 43 had to be joined across land and are drawn as dotted *snap* lines, and none is left unattached.
-- **The independent paths summed to 30,511 km.** One shared tree is 6,224 km. The channel layer is 1,562 lines and 6,186 km, of which 131 are trunks carrying nine or more mouths, and the largest carries 76.
+- **The independent paths summed to 30,540 km.** One shared tree is 6,225 km. The channel layer is 1,562 lines and 6,187 km, of which 131 are trunks carrying nine or more mouths, and the largest carries 76.
 - **81% of the channel length is in water at least 2 m deep.**
 - **No channel crosses land** by the script's own test. An independent test against the raw polygons found 5.2 km in 91 lines over ground that the bridge-gap closing treated as water, the worst 369 m.
 

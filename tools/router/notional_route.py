@@ -38,6 +38,8 @@ from skimage.graph import MCP_Geometric
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sight  # noqa: E402
 TIF = ROOT / "data/interim/route/emodnet_bng500.tif"
 OUT = ROOT / "docs/viewer/route.geojson"
 CELL = 500.0
@@ -74,11 +76,7 @@ def surface():
     d_km = ndi.distance_transform_edt(~land) * CELL / 1000.0           # distance to land, km
     d_gb = ndi.distance_transform_edt(~land_bl) * CELL / 1000.0        # distance to Britain, km
     h = np.where(land_bl, np.maximum(z, 0), 0)                          # Britain's land only: the route keeps Britain in view
-    sighted = np.zeros((H, W), bool)
-    for lo in (0.5, 5, 20, 50, 100, 200, 400, 800, 1400):
-        mask = land_bl & (h >= lo)
-        if mask.any():
-            sighted |= ndi.distance_transform_edt(~mask) * CELL / 1000.0 <= OBSERVER_TERM_KM + HORIZON_KM_PER_SQRT_M * np.sqrt(lo)
+    sighted = sight.sighted(h, CELL, observer_m=10.0)               # exact: tools/router/sight.py
     deep = (~land) & (~nodata) & (z <= -clearance)
     return dict(z=z, nodata=nodata, land=land, d_km=d_km, d_gb=d_gb, sighted=sighted, deep=deep, clearance=clearance,
                 deep_ref=deep_ref, H=H, W=W)
